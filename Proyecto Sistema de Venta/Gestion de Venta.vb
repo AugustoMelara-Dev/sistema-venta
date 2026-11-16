@@ -1,0 +1,633 @@
+﻿Imports System.Globalization
+
+''' <summary>
+''' Pantalla de ventas (punto de venta).
+''' - El lector de código de barras USB funciona como un teclado: escribe el código en
+'''   la caja "Código" y envía Enter, por eso esa caja siempre recupera el foco.
+''' - El celular envía los códigos por la red (ver ServidorEscaner) y llegan a CodigoDesdeCelular.
+''' - El carrito vive en memoria; la venta se guarda en MySQL al cobrar.
+''' </summary>
+Public Class Gestion_de_Venta
+
+    Private ReadOnly _carrito As New DataTable()
+    Private _subtotal As Decimal
+    Private _descuento As Decimal
+    Private _impuesto As Decimal
+    Private _total As Decimal
+    Private _ultimoTicket As DatosTicket = Nothing
+    Private _metodo As String = "Efectivo"
+    Private _botonesPago() As Button
+
+    Private ReadOnly ColorNormal As Color = Tema.Texto
+    Private ReadOnly ColorBien As Color = Tema.Exito
+    Private ReadOnly ColorMal As Color = Tema.Peligro
+
+    ' ------------------------------------------------------------------
+    ' Inicio
+    ' ------------------------------------------------------------------
+
+    Private Sub Gestion_de_Venta_Load(sender As Object, e As EventArgs) Handles MyBase.Load
+        ConfigurarCarrito()
+        txtcajero.Text = Seguridad.UsuarioActual
+        CheckBox1.Text = "Descuento del " & AppConfig.DescuentoPorc.ToString("0.##") & "%"
+        If AppConfig.ImpuestoPorc > 0 Then
+            LabelImpuesto.Text = "Impuesto (" & AppConfig.ImpuestoPorc.ToString("0.##") & "%)"
+        Else
+            LabelImpuesto.Text = "Impuesto"
+        End If
+        chkImprimir.Checked = ImpresorTicket.HayImpresora
+        CrearSelectorPago()
+        LectorCodigos.Registrar(Me, AddressOf CodigoDesdeCelular)
+        ActualizarEstadoLector()
+        MostrarNumeroFactura()
+        Recalcular()
+        TxtCodigoP.Select()
+    End Sub
+
+    Private Sub Gestion_de_Venta_Disposed(sender As Object, e As EventArgs) Handles Me.Disposed
+        LectorCodigos.Quitar(Me)
+    End Sub
+
+    Private Sub ConfigurarCarrito()
+        _carrito.Columns.Add("Codigo", GetType(String))
+        _carrito.Columns.Add("Producto", GetType(String))
+        _carrito.Columns.Add("Cantidad", GetType(Integer))
+        _carrito.Columns.Add("Precio", GetType(Decimal))
+        _carrito.Columns.Add("Importe", GetType(Decimal), "Cantidad * Precio")
+        _carrito.Columns.Add("Stock", GetType(Integer))
+
+        DataGridView1.AutoGenerateColumns = True
+        DataGridView1.DataSource = _carrito
+        DataGridView1.Columns("Stock").Visible = False
+        DataGridView1.Columns("Codigo").HeaderText = "Código"
+        DataGridView1.Columns("Codigo").FillWeight = 18
+        DataGridView1.Columns("Producto").FillWeight = 46
+        DataGridView1.Columns("Cantidad").FillWeight = 12
+        DataGridView1.Columns("Precio").FillWeight = 12
+        DataGridView1.Columns("Importe").FillWeight = 12
+        For Each col As DataGridViewColumn In DataGridView1.Columns
+            col.ReadOnly = (col.Name <> "Cantidad")
+            col.SortMode = DataGridViewColumnSortMode.NotSortable
+        Next
+        For Each nombre As String In New String() {"Cantidad", "Precio", "Importe"}
+            DataGridView1.Columns(nombre).DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight
+            DataGridView1.Columns(nombre).HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight
+        Next
+        DataGridView1.Columns("Precio").DefaultCellStyle.Format = "N2"
+        DataGridView1.Columns("Importe").DefaultCellStyle.Format = "N2"
+        DataGridView1.Columns("Cantidad").DefaultCellStyle.BackColor = Color.FromArgb(254, 252, 232)
+    End Sub
+
+    ''' <summary>
+    ''' Agrega los botones de forma de pago debajo del total y reacomoda el resto del panel.
+    ''' Se hace por código para no tocar el diseñador; los tamaños se escalan con el panel.
+    ''' </summary>
+    Private Sub CrearSelectorPago()
+        Dim esc As Double = PanelTotales.Width / 300.0
+        Dim px = Function(v As Integer) CInt(Math.Round(v * esc))
+        Dim inicio As Integer = LineaPago.Bottom + px(12)
+        Dim alto As Integer = px(62)
+
+        For Each c As Control In PanelTotales.Controls
+            If c.Top > LineaPago.Top Then c.Top += alto
+        Next
+
+        ' Reimprimir y vista previa quedan lado a lado para ganar espacio.
+        Dim mitad As Integer = (btnCobrar.Width - px(8)) \ 2
+        btnimprimirticket.Width = mitad
+        btnimprimirticket.Text = "Reimprimir último"
+        btnVistaPrevia.Top = btnimprimirticket.Top
+        btnVistaPrevia.Left = btnimprimirticket.Right + px(8)
+        btnVistaPrevia.Width = mitad
+        btnVistaPrevia.Text = "Vista previa"
+        lblEstado.Top = btnimprimirticket.Bottom + px(12)
+        lblEstado.Height = Math.Max(px(40), PanelTotales.ClientSize.Height - lblEstado.Top - px(10))
+
+        Dim titulo As New Label()
+        titulo.Text = "Forma de pago"
+        titulo.ForeColor = Tema.Tenue
+        titulo.BackColor = Color.Transparent
+        titulo.Font = Label17.Font
+        titulo.SetBounds(Label17.Left, inicio, px(200), px(20))
+        PanelTotales.Controls.Add(titulo)
+
+        Dim nombres As String() = Ventas.MetodosPago
+        Dim cortos As String() = {"Efectivo", "Tarjeta", "Transfer."}
+        Dim teclas As String() = {"F5", "F6", "F7"}
+        Dim ancho As Integer = (btnCobrar.Width - px(6) * (nombres.Length - 1)) \ nombres.Length
+        _botonesPago = New Button(nombres.Length - 1) {}
+        Dim tip As New ToolTip()
+        For i As Integer = 0 To nombres.Length - 1
+            Dim b As New Button()
+            b.FlatStyle = FlatStyle.Flat
+            b.UseVisualStyleBackColor = False
+            b.Font = New Font("Segoe UI Semibold", 9.0F)
+            b.Text = cortos(i)
+            b.Tag = nombres(i)
+            b.TabStop = False
+            b.SetBounds(btnCobrar.Left + i * (ancho + px(6)), inicio + px(22), ancho, px(32))
+            Dim metodo As String = nombres(i)
+            AddHandler b.Click, Sub(snd As Object, ev As EventArgs)
+                                    ElegirPago(metodo)
+                                    If metodo = "Efectivo" Then txtr.Focus() Else TxtCodigoP.Focus()
+                                End Sub
+            tip.SetToolTip(b, nombres(i) & " (" & teclas(i) & ")")
+            PanelTotales.Controls.Add(b)
+            _botonesPago(i) = b
+        Next
+        Tema.Aplicar(PanelTotales)
+        ElegirPago("Efectivo")
+    End Sub
+
+    Private Sub ElegirPago(metodo As String)
+        _metodo = metodo
+        For Each b As Button In _botonesPago
+            Dim activo As Boolean = String.Equals(Convert.ToString(b.Tag), metodo, StringComparison.OrdinalIgnoreCase)
+            b.BackColor = If(activo, Tema.Acento, Color.White)
+            b.ForeColor = If(activo, Color.White, Color.FromArgb(31, 41, 55))
+            b.FlatAppearance.BorderColor = Color.FromArgb(209, 213, 219)
+            b.FlatAppearance.BorderSize = If(activo, 0, 1)
+            b.Invalidate()
+        Next
+        Dim efectivo As Boolean = EsEfectivo()
+        txtr.Enabled = efectivo
+        If Not efectivo Then txtr.Clear()
+        Label17.Text = If(efectivo, "Recibido", "Recibido (" & metodo.ToLowerInvariant() & ")")
+        CalcularCambio()
+    End Sub
+
+    Private Function EsEfectivo() As Boolean
+        Return String.Equals(_metodo, "Efectivo", StringComparison.OrdinalIgnoreCase)
+    End Function
+
+    ''' <summary>Si la caja está cerrada ofrece abrirla. Devuelve False si se debe cancelar el cobro.</summary>
+    Private Function CajaLista() As Boolean
+        Try
+            If Caja.TurnoAbiertoId() > 0 Then Return True
+        Catch ex As Exception
+            Avisar(BD.MensajeError(ex), False)
+            Return False
+        End Try
+        Dim nada As String = ""
+        Dim monto As Decimal? = Ui.PedirMonto(Me, "Abrir caja",
+            "La caja está cerrada. Para cobrar, ábrala con el efectivo que hay en el cajón:", nada, False, "0")
+        If Not monto.HasValue Then
+            Avisar("Venta no cobrada: la caja está cerrada.", False)
+            Return False
+        End If
+        Try
+            Caja.Abrir(monto.Value)
+            Return True
+        Catch ex As Exception
+            Avisar(BD.MensajeError(ex), False)
+            Return False
+        End Try
+    End Function
+
+    Private Sub MostrarNumeroFactura()
+        Try
+            lblFactura.Text = "Factura N° " & Ventas.SiguienteNumero().ToString("000000")
+        Catch ex As Exception
+            lblFactura.Text = "Sin conexión a MySQL"
+            Avisar(BD.MensajeError(ex), False)
+        End Try
+    End Sub
+
+    Private Sub Avisar(mensaje As String, bien As Boolean)
+        lblProducto.Text = mensaje
+        lblProducto.ForeColor = If(bien, ColorBien, ColorMal)
+        If Not bien Then System.Media.SystemSounds.Exclamation.Play()
+    End Sub
+
+    ' ------------------------------------------------------------------
+    ' Agregar productos (teclado, lector USB o celular)
+    ' ------------------------------------------------------------------
+
+    ''' <summary>Busca el producto por código o código de barras y lo suma al carrito.</summary>
+    Private Function AgregarProducto(texto As String, cantidad As Integer) As ResultadoLectura
+        texto = texto.Trim()
+        If texto = "" Then Return New ResultadoLectura(False, "Escriba o escanee un código.")
+
+        Dim encontrados As DataTable
+        Try
+            encontrados = BD.Consultar(
+                "SELECT codigo, descripcion, precio, stock FROM productos WHERE codigo = @c OR codigo_barras = @c LIMIT 1", "@c", texto)
+        Catch ex As Exception
+            Return New ResultadoLectura(False, BD.MensajeError(ex))
+        End Try
+        If encontrados.Rows.Count = 0 Then Return New ResultadoLectura(False, "No existe un producto con el código " & texto)
+
+        Dim p As DataRow = encontrados.Rows(0)
+        Dim codigo As String = Convert.ToString(p("codigo"))
+        Dim descripcion As String = Convert.ToString(p("descripcion"))
+        Dim precio As Decimal = Convert.ToDecimal(p("precio"))
+        Dim stock As Integer = Convert.ToInt32(p("stock"))
+
+        Dim fila As DataRow = Nothing
+        For Each f As DataRow In _carrito.Rows
+            If String.Equals(Convert.ToString(f("Codigo")), codigo, StringComparison.OrdinalIgnoreCase) Then fila = f
+        Next
+        Dim enCarrito As Integer = If(fila Is Nothing, 0, Convert.ToInt32(fila("Cantidad")))
+
+        If stock <= 0 Then Return New ResultadoLectura(False, descripcion & ": producto agotado.")
+        If enCarrito + cantidad > stock Then
+            Return New ResultadoLectura(False, descripcion & ": solo hay " & stock.ToString() & " en stock.")
+        End If
+
+        If fila Is Nothing Then
+            _carrito.Rows.Add(codigo, descripcion, cantidad, precio, Nothing, stock)
+        Else
+            fila("Cantidad") = enCarrito + cantidad
+            fila("Precio") = precio
+            fila("Stock") = stock
+        End If
+        Recalcular()
+        Return New ResultadoLectura(True, descripcion & "  x" & (enCarrito + cantidad).ToString() & "  " & ImpresorTicket.Dinero(precio))
+    End Function
+
+    ''' <summary>Agrega lo que está escrito en la caja de código (Enter, botón Agregar o lector USB).</summary>
+    Private Sub AgregarDesdeCaja()
+        Dim cantidad As Integer
+        If Not Integer.TryParse(TxtCantidadP.Text.Trim(), cantidad) OrElse cantidad < 1 Then cantidad = 1
+
+        Dim texto As String = TxtCodigoP.Text.Trim()
+        If texto = "" Then
+            TxtCodigoP.Focus()
+            Return
+        End If
+
+        Dim r As ResultadoLectura = AgregarProducto(texto, cantidad)
+        If Not r.Ok AndAlso r.Mensaje.StartsWith("No existe") Then
+            ' No es un código: se busca por nombre para elegir de la lista.
+            Dim elegido As String = SelectorProducto.Elegir(Me, texto)
+            If elegido IsNot Nothing Then r = AgregarProducto(elegido, cantidad)
+        End If
+
+        Avisar(r.Mensaje, r.Ok)
+        TxtCodigoP.Clear()
+        TxtCantidadP.Text = "1"
+        TxtCodigoP.Focus()
+    End Sub
+
+    ''' <summary>Llega un código leído con la cámara del celular.</summary>
+    Private Function CodigoDesdeCelular(codigo As String) As ResultadoLectura
+        Dim r As ResultadoLectura = AgregarProducto(codigo, 1)
+        Avisar(r.Mensaje, r.Ok)
+        Return r
+    End Function
+
+    Private Sub TxtCodigoP_KeyDown(sender As Object, e As KeyEventArgs) Handles TxtCodigoP.KeyDown, TxtCantidadP.KeyDown
+        If e.KeyCode = Keys.Enter Then
+            e.SuppressKeyPress = True
+            AgregarDesdeCaja()
+        End If
+    End Sub
+
+    Private Sub btnAgregar_Click(sender As Object, e As EventArgs) Handles btnAgregar.Click
+        AgregarDesdeCaja()
+    End Sub
+
+    Private Sub BtnBuscarP_Click(sender As Object, e As EventArgs) Handles BtnBuscarP.Click
+        Dim cantidad As Integer
+        If Not Integer.TryParse(TxtCantidadP.Text.Trim(), cantidad) OrElse cantidad < 1 Then cantidad = 1
+        Dim elegido As String = SelectorProducto.Elegir(Me, TxtCodigoP.Text.Trim())
+        If elegido IsNot Nothing Then
+            Dim r As ResultadoLectura = AgregarProducto(elegido, cantidad)
+            Avisar(r.Mensaje, r.Ok)
+            TxtCodigoP.Clear()
+            TxtCantidadP.Text = "1"
+        End If
+        TxtCodigoP.Focus()
+    End Sub
+
+    Private Sub TxtCantidadP_KeyPress(sender As Object, e As KeyPressEventArgs) Handles TxtCantidadP.KeyPress
+        If Not Char.IsDigit(e.KeyChar) AndAlso Not Char.IsControl(e.KeyChar) Then e.Handled = True
+    End Sub
+
+    ' ------------------------------------------------------------------
+    ' Carrito
+    ' ------------------------------------------------------------------
+
+    Private Sub DataGridView1_CellEndEdit(sender As Object, e As DataGridViewCellEventArgs) Handles DataGridView1.CellEndEdit
+        If e.RowIndex < 0 OrElse e.RowIndex >= _carrito.Rows.Count Then Return
+        Dim fila As DataRow = _carrito.Rows(e.RowIndex)
+        Dim cantidad As Integer = If(fila.IsNull("Cantidad"), 1, Convert.ToInt32(fila("Cantidad")))
+        Dim stock As Integer = Convert.ToInt32(fila("Stock"))
+        If cantidad < 1 Then cantidad = 1
+        If cantidad > stock Then
+            cantidad = stock
+            Avisar(Convert.ToString(fila("Producto")) & ": solo hay " & stock.ToString() & " en stock.", False)
+        End If
+        fila("Cantidad") = cantidad
+        Recalcular()
+    End Sub
+
+    Private Sub DataGridView1_DataError(sender As Object, e As DataGridViewDataErrorEventArgs) Handles DataGridView1.DataError
+        ' Si escriben letras en Cantidad se cancela la edición en lugar de mostrar un error técnico.
+        e.Cancel = False
+        DataGridView1.CancelEdit()
+    End Sub
+
+    Private Sub btneliminar_Click(sender As Object, e As EventArgs) Handles btneliminar.Click
+        QuitarSeleccionado()
+    End Sub
+
+    Private Sub QuitarSeleccionado()
+        If DataGridView1.CurrentRow Is Nothing Then
+            Avisar("Seleccione el producto que quiere quitar.", False)
+            Return
+        End If
+        _carrito.Rows.RemoveAt(DataGridView1.CurrentRow.Index)
+        Recalcular()
+        TxtCodigoP.Focus()
+    End Sub
+
+    Private Sub buttonNuevo_Click(sender As Object, e As EventArgs) Handles buttonNuevo.Click
+        If _carrito.Rows.Count > 0 Then
+            If MessageBox.Show("¿Descartar los productos de esta venta y empezar una nueva?", "Nueva venta",
+                               MessageBoxButtons.YesNo, MessageBoxIcon.Question) <> System.Windows.Forms.DialogResult.Yes Then Return
+        End If
+        LimpiarVenta()
+        lblProducto.Text = "Listo para escanear."
+        lblProducto.ForeColor = ColorNormal
+    End Sub
+
+    Private Sub LimpiarVenta()
+        _carrito.Rows.Clear()
+        TxtCodigoDC.Clear()
+        TxtNombreDC.Clear()
+        TxtRucDC.Clear()
+        TxtDniDC.Clear()
+        TxtCodigoP.Clear()
+        TxtCantidadP.Text = "1"
+        txtr.Clear()
+        txtcambio.Clear()
+        CheckBox1.Checked = False
+        If _botonesPago IsNot Nothing Then ElegirPago("Efectivo")
+        Recalcular()
+        MostrarNumeroFactura()
+        TxtCodigoP.Focus()
+    End Sub
+
+    ' ------------------------------------------------------------------
+    ' Totales
+    ' ------------------------------------------------------------------
+
+    Private Sub Recalcular()
+        _subtotal = 0D
+        For Each f As DataRow In _carrito.Rows
+            _subtotal += Convert.ToInt32(f("Cantidad")) * Convert.ToDecimal(f("Precio"))
+        Next
+        _descuento = If(CheckBox1.Checked, Math.Round(_subtotal * AppConfig.DescuentoPorc / 100D, 2), 0D)
+        _impuesto = Math.Round((_subtotal - _descuento) * AppConfig.ImpuestoPorc / 100D, 2)
+        _total = _subtotal - _descuento + _impuesto
+
+        TxtSubTotal.Text = _subtotal.ToString("N2")
+        TxtDescuento.Text = If(_descuento > 0, "-" & _descuento.ToString("N2"), 0D.ToString("N2"))
+        TxtImpuesto.Text = _impuesto.ToString("N2")
+        TxtTotal.Text = _total.ToString("N2")
+        CalcularCambio()
+    End Sub
+
+    ''' <summary>Convierte el texto de "Total Recibido" a número. Vacío cuenta como pago exacto.</summary>
+    Private Function LeerRecibido(ByRef recibido As Decimal) As Boolean
+        Dim texto As String = txtr.Text.Trim()
+        If texto = "" OrElse Not EsEfectivo() Then
+            recibido = _total
+            Return True
+        End If
+        Return Util.LeerDecimal(texto, recibido) AndAlso recibido >= 0
+    End Function
+
+    Private Sub CalcularCambio()
+        Dim recibido As Decimal
+        If txtr.Text.Trim() <> "" AndAlso LeerRecibido(recibido) AndAlso recibido >= _total Then
+            txtcambio.Text = (recibido - _total).ToString("N2")
+        Else
+            txtcambio.Text = ""
+        End If
+    End Sub
+
+    Private Sub CheckBox1_CheckedChanged(sender As Object, e As EventArgs) Handles CheckBox1.CheckedChanged
+        Recalcular()
+    End Sub
+
+    Private Sub txtr_TextChanged(sender As Object, e As EventArgs) Handles txtr.TextChanged
+        CalcularCambio()
+    End Sub
+
+    Private Sub txtr_KeyDown(sender As Object, e As KeyEventArgs) Handles txtr.KeyDown
+        If e.KeyCode = Keys.Enter Then
+            e.SuppressKeyPress = True
+            Cobrar()
+        End If
+    End Sub
+
+    ' ------------------------------------------------------------------
+    ' Cliente
+    ' ------------------------------------------------------------------
+
+    Private Sub BtnBuscar_Click(sender As Object, e As EventArgs) Handles BtnBuscar.Click
+        Dim codigo As String = TxtCodigoDC.Text.Trim()
+        Dim nombre As String = TxtNombreDC.Text.Trim()
+        If codigo = "" AndAlso nombre = "" Then
+            Avisar("Escriba el código o parte del nombre del cliente.", False)
+            Return
+        End If
+        Try
+            Dim t As DataTable
+            If codigo <> "" Then
+                t = BD.Consultar("SELECT codigo, nombre, ruc, dni FROM clientes WHERE codigo = @c", "@c", codigo)
+            Else
+                t = BD.Consultar("SELECT codigo, nombre, ruc, dni FROM clientes WHERE nombre LIKE @n ORDER BY nombre LIMIT 1", "@n", "%" & nombre & "%")
+            End If
+            If t.Rows.Count = 0 Then
+                Avisar("No se encontró el cliente.", False)
+                Return
+            End If
+            TxtCodigoDC.Text = Convert.ToString(t.Rows(0)("codigo"))
+            TxtNombreDC.Text = Convert.ToString(t.Rows(0)("nombre"))
+            TxtRucDC.Text = Convert.ToString(t.Rows(0)("ruc"))
+            TxtDniDC.Text = Convert.ToString(t.Rows(0)("dni"))
+            Avisar("Cliente: " & TxtNombreDC.Text, True)
+        Catch ex As Exception
+            Avisar(BD.MensajeError(ex), False)
+        End Try
+    End Sub
+
+    Private Sub TxtCodigoDC_KeyDown(sender As Object, e As KeyEventArgs) Handles TxtCodigoDC.KeyDown
+        If e.KeyCode = Keys.Enter Then
+            e.SuppressKeyPress = True
+            BtnBuscar.PerformClick()
+        End If
+    End Sub
+
+    ' ------------------------------------------------------------------
+    ' Cobro e impresión
+    ' ------------------------------------------------------------------
+
+    Private Function ArmarTicket() As DatosTicket
+        Dim t As New DatosTicket()
+        t.Fecha = DateTime.Now
+        t.Cajero = txtcajero.Text.Trim()
+        t.ClienteNombre = TxtNombreDC.Text.Trim()
+        t.ClienteRuc = TxtRucDC.Text.Trim()
+        For Each f As DataRow In _carrito.Rows
+            Dim l As New LineaVenta()
+            l.Codigo = Convert.ToString(f("Codigo"))
+            l.Descripcion = Convert.ToString(f("Producto"))
+            l.Cantidad = Convert.ToInt32(f("Cantidad"))
+            l.Precio = Convert.ToDecimal(f("Precio"))
+            t.Lineas.Add(l)
+        Next
+        t.Subtotal = _subtotal
+        t.Descuento = _descuento
+        t.Impuesto = _impuesto
+        t.ImpuestoPorc = AppConfig.ImpuestoPorc
+        t.Total = _total
+        Dim recibido As Decimal
+        If Not LeerRecibido(recibido) Then recibido = _total
+        t.Recibido = recibido
+        t.Cambio = Math.Max(0D, recibido - _total)
+        t.MetodoPago = _metodo
+        Return t
+    End Function
+
+    Private Sub Cobrar()
+        DataGridView1.EndEdit()
+        If _carrito.Rows.Count = 0 Then
+            Avisar("Agregue al menos un producto antes de cobrar.", False)
+            TxtCodigoP.Focus()
+            Return
+        End If
+        Dim recibido As Decimal
+        If Not LeerRecibido(recibido) Then
+            Avisar("El total recibido no es un número válido.", False)
+            txtr.Focus()
+            Return
+        End If
+        If recibido < _total Then
+            Avisar("La cantidad de efectivo no es suficiente. Faltan " & ImpresorTicket.Dinero(_total - recibido), False)
+            txtr.Focus()
+            Return
+        End If
+
+        If Not CajaLista() Then Return
+
+        Dim ticket As DatosTicket = ArmarTicket()
+        Try
+            Ventas.Guardar(ticket, TxtCodigoDC.Text)
+        Catch ex As Exception
+            MessageBox.Show("No se guardó la venta." & vbCrLf & BD.MensajeError(ex), "Cobrar", MessageBoxButtons.OK, MessageBoxIcon.Error)
+            Return
+        End Try
+        _ultimoTicket = ticket
+
+        Dim aviso As String = "Venta N° " & ticket.Numero.ToString("000000") & " guardada (" & ticket.MetodoPago.ToLowerInvariant() & "). Total " &
+                              ImpresorTicket.Dinero(ticket.Total) & If(EsEfectivo(), ".  Cambio: " & ImpresorTicket.Dinero(ticket.Cambio), ".")
+        Dim bien As Boolean = True
+        If chkImprimir.Checked Then
+            Try
+                ImpresorTicket.Imprimir(ImpresorTicket.Componer(ticket), AppConfig.AbrirCajon)
+            Catch ex As Exception
+                aviso &= vbCrLf & "No se imprimió el ticket: " & ex.Message
+                bien = False
+            End Try
+        End If
+
+        LimpiarVenta()
+        Avisar(aviso, bien)
+    End Sub
+
+    Private Sub btnCobrar_Click(sender As Object, e As EventArgs) Handles btnCobrar.Click
+        Cobrar()
+    End Sub
+
+    Private Sub btnimprimirticket_Click(sender As Object, e As EventArgs) Handles btnimprimirticket.Click
+        Try
+            If _ultimoTicket Is Nothing Then
+                Dim ultimo As Integer = Ventas.UltimoNumero()
+                If ultimo > 0 Then _ultimoTicket = Ventas.Cargar(ultimo)
+            End If
+            If _ultimoTicket Is Nothing Then
+                Avisar("Todavía no hay ventas para reimprimir.", False)
+                Return
+            End If
+            ImpresorTicket.Imprimir(ImpresorTicket.Componer(_ultimoTicket))
+            Avisar("Se reimprimió el ticket N° " & _ultimoTicket.Numero.ToString("000000"), True)
+        Catch ex As Exception
+            Avisar("No se pudo imprimir: " & BD.MensajeError(ex), False)
+        End Try
+    End Sub
+
+    Private Sub btnVistaPrevia_Click(sender As Object, e As EventArgs) Handles btnVistaPrevia.Click
+        Try
+            Dim ticket As DatosTicket
+            If _carrito.Rows.Count > 0 Then
+                DataGridView1.EndEdit()
+                ticket = ArmarTicket()
+                ticket.Numero = Ventas.SiguienteNumero()
+            Else
+                If _ultimoTicket Is Nothing Then
+                    Dim ultimo As Integer = Ventas.UltimoNumero()
+                    If ultimo > 0 Then _ultimoTicket = Ventas.Cargar(ultimo)
+                End If
+                ticket = _ultimoTicket
+            End If
+            If ticket Is Nothing Then
+                Avisar("Agregue productos para ver cómo queda el ticket.", False)
+                Return
+            End If
+            ImpresorTicket.VistaPrevia(Me, ImpresorTicket.Componer(ticket))
+        Catch ex As Exception
+            Avisar(BD.MensajeError(ex), False)
+        End Try
+    End Sub
+
+    ' ------------------------------------------------------------------
+    ' Teclas rápidas y estado del lector
+    ' ------------------------------------------------------------------
+
+    Private Sub Gestion_de_Venta_KeyDown(sender As Object, e As KeyEventArgs) Handles MyBase.KeyDown
+        Select Case e.KeyCode
+            Case Keys.F12
+                e.Handled = True
+                Cobrar()
+            Case Keys.F2
+                e.Handled = True
+                BtnBuscarP.PerformClick()
+            Case Keys.F3
+                e.Handled = True
+                TxtCodigoDC.Focus()
+            Case Keys.F4
+                e.Handled = True
+                CheckBox1.Checked = Not CheckBox1.Checked
+            Case Keys.F5, Keys.F6, Keys.F7
+                e.Handled = True
+                ElegirPago(Ventas.MetodosPago(e.KeyCode - Keys.F5))
+                If EsEfectivo() Then txtr.Focus()
+            Case Keys.Delete
+                If DataGridView1.Focused AndAlso Not DataGridView1.IsCurrentCellInEditMode Then
+                    e.Handled = True
+                    QuitarSeleccionado()
+                End If
+        End Select
+    End Sub
+
+    Private Const Atajos As String = vbCrLf & "F2 buscar · F3 cliente · F4 descuento" & vbCrLf & "F5 efectivo · F6 tarjeta · F7 transfer. · F12 cobrar"
+
+    Private Sub ActualizarEstadoLector()
+        If ServidorEscaner.Activo Then
+            lblEstado.Text = "Lector con celular: ENCENDIDO." & Atajos
+            lblEstado.ForeColor = ColorBien
+        Else
+            lblEstado.Text = "Lector con celular: apagado." & Atajos
+            lblEstado.ForeColor = Tema.Tenue
+        End If
+    End Sub
+
+    Private Sub Timer1_Tick(sender As Object, e As EventArgs) Handles Timer1.Tick
+        ActualizarEstadoLector()
+    End Sub
+
+End Class

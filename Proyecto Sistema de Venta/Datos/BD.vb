@@ -1,0 +1,211 @@
+﻿Imports System.IO
+Imports System.Reflection
+Imports System.Text.RegularExpressions
+Imports MySql.Data.MySqlClient
+
+''' <summary>
+''' Acceso a la base de datos MySQL. Todas las pantallas usan estas funciones,
+''' así la cadena de conexión vive en un solo lugar (Configuración).
+''' Los parámetros se pasan en pares: "@nombre", valor, "@otro", valor...
+''' </summary>
+Public Module BD
+
+    Public Function CadenaConexion(Optional conBase As Boolean = True) As String
+        Dim b As New MySqlConnectionStringBuilder()
+        b.Server = AppConfig.BdServidor
+        b.Port = CUInt(AppConfig.BdPuerto)
+        b.UserID = AppConfig.BdUsuario
+        b.Password = AppConfig.BdClave
+        If conBase Then b.Database = AppConfig.BdNombre
+        b.CharacterSet = "utf8mb4"
+        b.SslMode = MySqlSslMode.None
+        b.ConnectionTimeout = 8
+        Return b.ConnectionString
+    End Function
+
+    Public Function Abrir() As MySqlConnection
+        Dim cn As New MySqlConnection(CadenaConexion())
+        cn.Open()
+        Return cn
+    End Function
+
+    Private Sub AgregarParametros(cmd As MySqlCommand, parametros() As Object)
+        If parametros Is Nothing Then Return
+        If parametros.Length Mod 2 <> 0 Then Throw New ArgumentException("Los parámetros van en pares: nombre, valor.")
+        For i As Integer = 0 To parametros.Length - 1 Step 2
+            Dim valor As Object = parametros(i + 1)
+            If valor Is Nothing Then valor = DBNull.Value
+            cmd.Parameters.AddWithValue(CStr(parametros(i)), valor)
+        Next
+    End Sub
+
+    ''' <summary>Ejecuta un SELECT y devuelve las filas.</summary>
+    Public Function Consultar(sql As String, ParamArray parametros() As Object) As DataTable
+        Using cn As MySqlConnection = Abrir()
+            Using cmd As New MySqlCommand(sql, cn)
+                AgregarParametros(cmd, parametros)
+                Using da As New MySqlDataAdapter(cmd)
+                    Dim tabla As New DataTable()
+                    da.Fill(tabla)
+                    Return tabla
+                End Using
+            End Using
+        End Using
+    End Function
+
+    ''' <summary>Ejecuta INSERT, UPDATE o DELETE y devuelve las filas afectadas.</summary>
+    Public Function Ejecutar(sql As String, ParamArray parametros() As Object) As Integer
+        Using cn As MySqlConnection = Abrir()
+            Using cmd As New MySqlCommand(sql, cn)
+                AgregarParametros(cmd, parametros)
+                Return cmd.ExecuteNonQuery()
+            End Using
+        End Using
+    End Function
+
+    ''' <summary>Devuelve el primer valor del resultado (o Nothing si no hay filas).</summary>
+    Public Function Escalar(sql As String, ParamArray parametros() As Object) As Object
+        Using cn As MySqlConnection = Abrir()
+            Using cmd As New MySqlCommand(sql, cn)
+                AgregarParametros(cmd, parametros)
+                Dim r As Object = cmd.ExecuteScalar()
+                If r Is DBNull.Value Then Return Nothing
+                Return r
+            End Using
+        End Using
+    End Function
+
+    ''' <summary>Igual que Ejecutar pero dentro de una transacción ya abierta.</summary>
+    Public Function EjecutarEn(cn As MySqlConnection, tx As MySqlTransaction, sql As String, ParamArray parametros() As Object) As Integer
+        Using cmd As New MySqlCommand(sql, cn, tx)
+            AgregarParametros(cmd, parametros)
+            Return cmd.ExecuteNonQuery()
+        End Using
+    End Function
+
+    ''' <summary>Convierte errores de MySQL en mensajes que entiende el usuario.</summary>
+    Public Function MensajeError(ex As Exception) As String
+        Dim errorSql As MySqlException = TryCast(ex, MySqlException)
+        If errorSql IsNot Nothing Then
+            Select Case errorSql.Number
+                Case 1062
+                    Return "Ya existe un registro con ese código (o ese código de barras)."
+                Case 1045
+                    Return "MySQL rechazó el usuario o la clave. Revise la Configuración."
+                Case 1042, 0
+                    Return "No se pudo conectar con MySQL. Verifique que el servidor esté encendido (XAMPP) y revise la Configuración." & vbCrLf & errorSql.Message
+                Case 1451
+                    Return "No se puede eliminar porque tiene registros relacionados."
+            End Select
+        End If
+        Return ex.Message
+    End Function
+
+    ' ------------------------------------------------------------------
+    ' Creación automática de la base de datos
+    ' ------------------------------------------------------------------
+
+    Private Function LeerRecurso(nombre As String) As String
+        Dim asm As Assembly = Assembly.GetExecutingAssembly()
+        Using s As Stream = asm.GetManifestResourceStream(nombre)
+            If s Is Nothing Then Throw New InvalidOperationException("Falta el recurso incrustado " & nombre)
+            Using r As New StreamReader(s, System.Text.Encoding.UTF8)
+                Return r.ReadToEnd()
+            End Using
+        End Using
+    End Function
+
+    Private Sub EjecutarScript(cn As MySqlConnection, script As String)
+        ' Quita los comentarios "-- ..." y separa por punto y coma al final de línea.
+        Dim limpio As String = Regex.Replace(script, "^\s*--.*$", "", RegexOptions.Multiline)
+        For Each sentencia As String In Regex.Split(limpio, ";\s*(?:\r?\n|$)")
+            If sentencia.Trim() = "" Then Continue For
+            Using cmd As New MySqlCommand(sentencia, cn)
+                cmd.ExecuteNonQuery()
+            End Using
+        Next
+    End Sub
+
+    ''' <summary>
+    ''' Crea la base de datos y las tablas si no existen. La primera vez carga
+    ''' los datos que tenía el sistema original en Access.
+    ''' </summary>
+    Public Sub AsegurarEsquema()
+        Dim nombreBd As String = AppConfig.BdNombre
+        If Not Regex.IsMatch(nombreBd, "^[A-Za-z0-9_]{1,60}$") Then
+            Throw New InvalidOperationException("El nombre de la base de datos solo puede tener letras, números y guion bajo.")
+        End If
+
+        Using cn As New MySqlConnection(CadenaConexion(False))
+            cn.Open()
+            Using cmd As New MySqlCommand("CREATE DATABASE IF NOT EXISTS `" & nombreBd & "` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci", cn)
+                cmd.ExecuteNonQuery()
+            End Using
+            cn.ChangeDatabase(nombreBd)
+            EjecutarScript(cn, LeerRecurso("esquema.sql"))
+            Migrar(cn, nombreBd)
+
+            Dim cuantos As Long
+            Using cmd As New MySqlCommand("SELECT COUNT(*) FROM usuarios", cn)
+                cuantos = Convert.ToInt64(cmd.ExecuteScalar())
+            End Using
+            If cuantos = 0 Then
+                EjecutarScript(cn, LeerRecurso("datos_iniciales.sql"))
+                CrearUsuariosIniciales(cn)
+            End If
+        End Using
+    End Sub
+
+    ''' <summary>
+    ''' Agrega columnas nuevas a tablas que ya existían en versiones anteriores del programa.
+    ''' Se revisa information_schema para que funcione igual en MySQL y en MariaDB.
+    ''' </summary>
+    Private Sub Migrar(cn As MySqlConnection, nombreBd As String)
+        AsegurarColumna(cn, nombreBd, "ventas", "metodo_pago", "VARCHAR(20) NOT NULL DEFAULT 'Efectivo'")
+        AsegurarColumna(cn, nombreBd, "ventas", "estado", "VARCHAR(12) NOT NULL DEFAULT 'Completada'")
+        AsegurarColumna(cn, nombreBd, "ventas", "turno_id", "INT NULL")
+        AsegurarColumna(cn, nombreBd, "ventas", "anulada_por", "VARCHAR(80) NOT NULL DEFAULT ''")
+        AsegurarColumna(cn, nombreBd, "ventas", "anulada_fecha", "DATETIME NULL")
+        AsegurarColumna(cn, nombreBd, "ventas", "anulada_motivo", "VARCHAR(255) NOT NULL DEFAULT ''")
+        AsegurarColumna(cn, nombreBd, "productos", "costo", "DECIMAL(12,2) NOT NULL DEFAULT 0")
+    End Sub
+
+    Private Sub AsegurarColumna(cn As MySqlConnection, nombreBd As String, tabla As String, columna As String, definicion As String)
+        Using cmd As New MySqlCommand(
+            "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = @b AND TABLE_NAME = @t AND COLUMN_NAME = @c", cn)
+            cmd.Parameters.AddWithValue("@b", nombreBd)
+            cmd.Parameters.AddWithValue("@t", tabla)
+            cmd.Parameters.AddWithValue("@c", columna)
+            If Convert.ToInt64(cmd.ExecuteScalar()) > 0 Then Return
+        End Using
+        ' Los nombres vienen de este archivo (no del usuario), por eso se pueden concatenar.
+        Using cmd As New MySqlCommand("ALTER TABLE `" & tabla & "` ADD COLUMN `" & columna & "` " & definicion, cn)
+            cmd.ExecuteNonQuery()
+        End Using
+    End Sub
+
+    Private Sub CrearUsuariosIniciales(cn As MySqlConnection)
+        ' Usuarios del sistema original (código, nombre, clave, tipo).
+        Dim usuarios(,) As String = {
+            {"UR001", "Augusto", "admin", "Administrador"},
+            {"UR002", "Nahun", "usuario", "Empleado"},
+            {"UR003", "Oniel", "usuario", "Empleado"},
+            {"UR004", "Heber", "usuario", "Empleado"},
+            {"UR005", "Eslin", "usuario", "Empleado"},
+            {"UR006", "Alejandra", "usuario", "Empleado"},
+            {"UR007", "Anner Orester", "Empleado", "Empleado"},
+            {"UR008", "maria", "123", "Empleado"},
+            {"UR0011", "INEZ", "11", "Empleado"}
+        }
+        For i As Integer = 0 To usuarios.GetLength(0) - 1
+            Using cmd As New MySqlCommand("INSERT IGNORE INTO usuarios (codigo, nombre, clave_hash, tipo) VALUES (@c, @n, @h, @t)", cn)
+                cmd.Parameters.AddWithValue("@c", usuarios(i, 0))
+                cmd.Parameters.AddWithValue("@n", usuarios(i, 1))
+                cmd.Parameters.AddWithValue("@h", Seguridad.CrearHash(usuarios(i, 2)))
+                cmd.Parameters.AddWithValue("@t", usuarios(i, 3))
+                cmd.ExecuteNonQuery()
+            End Using
+        Next
+    End Sub
+
+End Module

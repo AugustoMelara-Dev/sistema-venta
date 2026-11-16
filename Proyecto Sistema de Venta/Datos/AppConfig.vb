@@ -1,0 +1,317 @@
+﻿Imports System.IO
+Imports System.Text
+Imports System.Globalization
+Imports System.Security.Cryptography
+
+''' <summary>
+''' Configuración local del sistema. Se guarda en
+''' %AppData%\SistemaVentaPcPlanet\config.ini (una línea "clave=valor" por dato).
+''' </summary>
+Public NotInheritable Class AppConfig
+
+    Private Shared ReadOnly _valores As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
+    Private Shared _cargado As Boolean = False
+
+    Private Sub New()
+    End Sub
+
+    Public Shared ReadOnly Property Carpeta As String
+        Get
+            Dim c As String = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SistemaVentaPcPlanet")
+            If Not Directory.Exists(c) Then Directory.CreateDirectory(c)
+            Return c
+        End Get
+    End Property
+
+    Public Shared ReadOnly Property Archivo As String
+        Get
+            Return Path.Combine(Carpeta, "config.ini")
+        End Get
+    End Property
+
+    Private Shared Sub Cargar()
+        If _cargado Then Return
+        _cargado = True
+        _valores.Clear()
+        If Not File.Exists(Archivo) Then Return
+        For Each linea As String In File.ReadAllLines(Archivo, Encoding.UTF8)
+            Dim i As Integer = linea.IndexOf("="c)
+            If i <= 0 OrElse linea.StartsWith("#") Then Continue For
+            _valores(linea.Substring(0, i).Trim()) = linea.Substring(i + 1)
+        Next
+    End Sub
+
+    Public Shared Sub Guardar()
+        Cargar()
+        Dim sb As New StringBuilder()
+        sb.AppendLine("# Configuración del Sistema de Venta (no editar mientras el programa está abierto)")
+        For Each par In _valores
+            sb.AppendLine(par.Key & "=" & par.Value)
+        Next
+        File.WriteAllText(Archivo, sb.ToString(), Encoding.UTF8)
+    End Sub
+
+    ''' <summary>
+    ''' Guarda un solo dato en el archivo sin tocar los demás: así no se guardan por accidente
+    ''' cambios que el usuario escribió en Configuración pero todavía no confirmó.
+    ''' </summary>
+    Private Shared Sub GuardarSolo(clave As String, valor As String)
+        Dim lineas As New List(Of String)()
+        If File.Exists(Archivo) Then lineas.AddRange(File.ReadAllLines(Archivo, Encoding.UTF8))
+        lineas.RemoveAll(Function(l) l.StartsWith(clave & "=", StringComparison.OrdinalIgnoreCase))
+        lineas.Add(clave & "=" & valor)
+        File.WriteAllLines(Archivo, lineas.ToArray(), Encoding.UTF8)
+    End Sub
+
+    Private Shared Function Leer(clave As String, defecto As String) As String
+        Cargar()
+        Dim v As String = Nothing
+        If _valores.TryGetValue(clave, v) Then Return v
+        Return defecto
+    End Function
+
+    Private Shared Sub Escribir(clave As String, valor As String)
+        Cargar()
+        If valor Is Nothing Then valor = ""
+        _valores(clave) = valor.Replace(vbCr, " ").Replace(vbLf, " ")
+    End Sub
+
+    Private Shared Function LeerEntero(clave As String, defecto As Integer) As Integer
+        Dim n As Integer
+        If Integer.TryParse(Leer(clave, ""), n) Then Return n
+        Return defecto
+    End Function
+
+    Private Shared Function LeerDecimal(clave As String, defecto As Decimal) As Decimal
+        Dim n As Decimal
+        If Decimal.TryParse(Leer(clave, ""), NumberStyles.Number, CultureInfo.InvariantCulture, n) Then Return n
+        Return defecto
+    End Function
+
+    Private Shared Function LeerBool(clave As String, defecto As Boolean) As Boolean
+        Dim v As String = Leer(clave, "")
+        If v = "1" Then Return True
+        If v = "0" Then Return False
+        Return defecto
+    End Function
+
+    ' ------------------------------------------------------------------ MySQL
+    Public Shared Property BdServidor As String
+        Get
+            Return Leer("bd.servidor", "localhost")
+        End Get
+        Set(value As String)
+            Escribir("bd.servidor", value)
+        End Set
+    End Property
+
+    Public Shared Property BdPuerto As Integer
+        Get
+            Return LeerEntero("bd.puerto", 3306)
+        End Get
+        Set(value As Integer)
+            Escribir("bd.puerto", value.ToString())
+        End Set
+    End Property
+
+    Public Shared Property BdUsuario As String
+        Get
+            Return Leer("bd.usuario", "root")
+        End Get
+        Set(value As String)
+            Escribir("bd.usuario", value)
+        End Set
+    End Property
+
+    ''' <summary>La clave de MySQL se guarda cifrada para el usuario de Windows actual.</summary>
+    Public Shared Property BdClave As String
+        Get
+            Dim cifrada As String = Leer("bd.clave", "")
+            If cifrada = "" Then Return ""
+            Try
+                Dim datos() As Byte = ProtectedData.Unprotect(Convert.FromBase64String(cifrada), Nothing, DataProtectionScope.CurrentUser)
+                Return Encoding.UTF8.GetString(datos)
+            Catch ex As Exception
+                Return ""
+            End Try
+        End Get
+        Set(value As String)
+            If String.IsNullOrEmpty(value) Then
+                Escribir("bd.clave", "")
+            Else
+                Dim datos() As Byte = ProtectedData.Protect(Encoding.UTF8.GetBytes(value), Nothing, DataProtectionScope.CurrentUser)
+                Escribir("bd.clave", Convert.ToBase64String(datos))
+            End If
+        End Set
+    End Property
+
+    Public Shared Property BdNombre As String
+        Get
+            Return Leer("bd.nombre", "sistema_venta")
+        End Get
+        Set(value As String)
+            Escribir("bd.nombre", value)
+        End Set
+    End Property
+
+    ' ---------------------------------------------------------------- Negocio
+    Public Shared Property NegocioNombre As String
+        Get
+            Return Leer("negocio.nombre", "PcPlanet")
+        End Get
+        Set(value As String)
+            Escribir("negocio.nombre", value)
+        End Set
+    End Property
+
+    Public Shared Property NegocioDireccion As String
+        Get
+            Return Leer("negocio.direccion", "")
+        End Get
+        Set(value As String)
+            Escribir("negocio.direccion", value)
+        End Set
+    End Property
+
+    Public Shared Property NegocioTelefono As String
+        Get
+            Return Leer("negocio.telefono", "")
+        End Get
+        Set(value As String)
+            Escribir("negocio.telefono", value)
+        End Set
+    End Property
+
+    Public Shared Property NegocioRuc As String
+        Get
+            Return Leer("negocio.ruc", "")
+        End Get
+        Set(value As String)
+            Escribir("negocio.ruc", value)
+        End Set
+    End Property
+
+    Public Shared Property TicketMensaje As String
+        Get
+            Return Leer("ticket.mensaje", "¡Gracias por su compra!")
+        End Get
+        Set(value As String)
+            Escribir("ticket.mensaje", value)
+        End Set
+    End Property
+
+    Public Shared Property Moneda As String
+        Get
+            Return Leer("negocio.moneda", NumberFormatInfo.CurrentInfo.CurrencySymbol)
+        End Get
+        Set(value As String)
+            Escribir("negocio.moneda", value)
+        End Set
+    End Property
+
+    ''' <summary>Porcentaje de impuesto que se suma a la venta (0 = sin impuesto).</summary>
+    Public Shared Property ImpuestoPorc As Decimal
+        Get
+            Return LeerDecimal("venta.impuesto", 0D)
+        End Get
+        Set(value As Decimal)
+            Escribir("venta.impuesto", value.ToString(CultureInfo.InvariantCulture))
+        End Set
+    End Property
+
+    ''' <summary>Porcentaje del descuento opcional de la pantalla de ventas.</summary>
+    Public Shared Property DescuentoPorc As Decimal
+        Get
+            Return LeerDecimal("venta.descuento", 15D)
+        End Get
+        Set(value As Decimal)
+            Escribir("venta.descuento", value.ToString(CultureInfo.InvariantCulture))
+        End Set
+    End Property
+
+    ' -------------------------------------------------------------- Impresora
+    Public Shared Property ImpresoraNombre As String
+        Get
+            Return Leer("impresora.nombre", "")
+        End Get
+        Set(value As String)
+            Escribir("impresora.nombre", value)
+        End Set
+    End Property
+
+    ''' <summary>"ESCPOS" = envío directo a impresora térmica. "WINDOWS" = usa el controlador de Windows.</summary>
+    Public Shared Property ImpresoraModo As String
+        Get
+            Return Leer("impresora.modo", "ESCPOS")
+        End Get
+        Set(value As String)
+            Escribir("impresora.modo", value)
+        End Set
+    End Property
+
+    ''' <summary>Ancho del papel en milímetros (80 o 58).</summary>
+    Public Shared Property PapelMm As Integer
+        Get
+            Dim n As Integer = LeerEntero("impresora.papel", 80)
+            If n <> 58 Then n = 80
+            Return n
+        End Get
+        Set(value As Integer)
+            Escribir("impresora.papel", value.ToString())
+        End Set
+    End Property
+
+    ''' <summary>Caracteres por línea según el ancho del papel.</summary>
+    Public Shared ReadOnly Property Columnas As Integer
+        Get
+            If PapelMm = 58 Then Return 32
+            Return 48
+        End Get
+    End Property
+
+    Public Shared Property CortarPapel As Boolean
+        Get
+            Return LeerBool("impresora.cortar", True)
+        End Get
+        Set(value As Boolean)
+            Escribir("impresora.cortar", If(value, "1", "0"))
+        End Set
+    End Property
+
+    Public Shared Property AbrirCajon As Boolean
+        Get
+            Return LeerBool("impresora.cajon", False)
+        End Get
+        Set(value As Boolean)
+            Escribir("impresora.cajon", If(value, "1", "0"))
+        End Set
+    End Property
+
+    ' ------------------------------------------------------ Lector con celular
+    Public Shared Property EscanerPuerto As Integer
+        Get
+            Return LeerEntero("escaner.puerto", 8443)
+        End Get
+        Set(value As Integer)
+            Escribir("escaner.puerto", value.ToString())
+        End Set
+    End Property
+
+    ''' <summary>Clave que va en el enlace del celular para que nadie más en la red envíe códigos.</summary>
+    Public Shared ReadOnly Property EscanerToken As String
+        Get
+            Dim t As String = Leer("escaner.token", "")
+            If t.Length < 8 Then
+                Dim b(8) As Byte
+                Using rng As RandomNumberGenerator = RandomNumberGenerator.Create()
+                    rng.GetBytes(b)
+                End Using
+                t = BitConverter.ToString(b).Replace("-", "").ToLowerInvariant()
+                Escribir("escaner.token", t)
+                GuardarSolo("escaner.token", t)
+            End If
+            Return t
+        End Get
+    End Property
+
+End Class

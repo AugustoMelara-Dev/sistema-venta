@@ -1,0 +1,77 @@
+# Sistema de Venta (POS) — PcPlanet
+
+Punto de venta de escritorio para Windows hecho en **VB.NET (WinForms, .NET Framework 4.8.1)** con base de datos **MySQL / MariaDB**.
+Pensado para una tienda pequeña: se vende con lector de código de barras, se imprime el ticket en impresora térmica y se controla la caja y el inventario.
+
+## Funciones
+
+| Módulo | Qué hace |
+| --- | --- |
+| **Inicio** | Panel con lo vendido hoy (y comparación con ayer), tickets, ticket promedio, estado de la caja, gráfico de los últimos 7 días, productos por agotarse, más vendidos del mes y últimas ventas. |
+| **Ventas** | Carrito con lector USB, cámara del celular o búsqueda por nombre. Descuento, impuesto, **formas de pago (efectivo, tarjeta, transferencia)**, cálculo de cambio, ticket térmico (ESC/POS o Windows) y apertura de cajón. Valida stock al agregar y al cobrar. |
+| **Caja** | Apertura de turno con fondo inicial, **entradas y salidas de efectivo**, efectivo esperado en tiempo real, **cierre con arqueo** (sobrante/faltante) y corte de caja impreso. Historial de turnos con reimpresión. |
+| **Productos** | Alta, edición y baja; código de barras; etiquetas con código de barras. |
+| **Inventario** | Existencias con filtros (con stock, bajo mínimo, agotados), valor del inventario, **entrada de mercadería**, **ajuste por conteo físico** y **kardex** por producto. |
+| **Clientes / Categorías** | Mantenimiento de clientes y categorías. |
+| **Historial de ventas** | Ventas por rango de fechas con detalle, totales por forma de pago, reimpresión, exportación a Excel (CSV) y **anulación de ventas** (devuelve el stock y queda registrada). |
+| **Usuarios** | Administradores y empleados; claves cifradas con PBKDF2. Los empleados no ven la administración. |
+| **Configuración** | Datos del negocio, moneda, impuesto, descuento, impresora de tickets, papel de 58/80 mm, conexión MySQL y lector con celular. |
+
+### Atajos en Ventas
+
+| Tecla | Acción |
+| --- | --- |
+| `F2` | Buscar producto por nombre |
+| `F3` | Ir al cliente |
+| `F4` | Activar/quitar descuento |
+| `F5` / `F6` / `F7` | Pagar en efectivo / tarjeta / transferencia |
+| `F12` | Cobrar |
+| `Supr` | Quitar el producto seleccionado |
+
+## Requisitos
+
+- Windows 10 u 11.
+- [.NET Framework 4.8.1](https://dotnet.microsoft.com/download/dotnet-framework/net481) (ya viene en Windows 11).
+- MySQL 5.7+ o MariaDB 10.3+ (lo más fácil: [XAMPP](https://www.apachefriends.org/)).
+- Para compilar: Visual Studio 2022 o posterior con la carga de trabajo **Desarrollo de escritorio de .NET**.
+
+## Puesta en marcha
+
+1. Encienda MySQL (en XAMPP, botón **Start** de MySQL).
+2. Abra `Proyecto Sistema de Venta.sln` en Visual Studio y presione **F5**. Los paquetes NuGet (MySql.Data y ZXing.Net) se descargan solos.
+3. Al abrir, el programa **crea la base `sistema_venta` y sus tablas** automáticamente y carga productos y clientes de ejemplo.
+   Si MySQL no usa `root` sin clave en `localhost:3306`, use el botón **Conexión a MySQL** de la pantalla de inicio de sesión.
+4. Inicie sesión con el administrador de ejemplo: usuario **`Augusto`**, clave **`admin`**.
+   > Cambie las claves de los usuarios de ejemplo en **Usuarios** antes de usar el sistema en un negocio real.
+
+La configuración local (servidor MySQL, impresora, datos del negocio) se guarda en `%AppData%\SistemaVentaPcPlanet\config.ini`, no en el repositorio.
+
+### Compilar desde la línea de comandos
+
+```bash
+nuget restore "Proyecto Sistema de Venta.sln"
+msbuild "Proyecto Sistema de Venta.sln" /p:Configuration=Release
+```
+
+El programa queda en `Proyecto Sistema de Venta/bin/Release/`. Cada `push` a `main` también lo compila en GitHub Actions y deja el `.exe` como artefacto descargable.
+
+## Flujo de trabajo diario
+
+1. **Caja → Abrir caja** con el efectivo del cajón (si se olvida, el sistema lo pide al primer cobro).
+2. Vender en **Ventas**; elegir la forma de pago y cobrar con `F12`.
+3. Registrar en **Caja** las entradas o salidas de efectivo que no son ventas.
+4. Al terminar el día: **Caja → Cerrar caja y contar dinero**. El sistema calcula sobrante o faltante e imprime el corte.
+
+## Estructura del código
+
+```
+Proyecto Sistema de Venta/
+├─ Datos/            Acceso a MySQL (BD), esquema SQL, ventas, caja, inventario, seguridad y configuración
+├─ Impresion/        Armado e impresión de tickets (ESC/POS y Windows), códigos de barras
+├─ Escaner/          Servidor local para usar la cámara del celular como lector
+├─ Pantalla*.vb      Pantallas armadas por código (Inicio, Caja, Inventario)
+├─ Ui.vb, Tema.vb    Estilo visual común (colores, botones, tarjetas, tablas, iconos)
+└─ *.vb              Resto de pantallas (diseñador de WinForms)
+```
+
+La base de datos se actualiza sola: al iniciar, `BD.AsegurarEsquema` crea las tablas que falten y agrega columnas nuevas a bases de versiones anteriores, sin borrar datos.
