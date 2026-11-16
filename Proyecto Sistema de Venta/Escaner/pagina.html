@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#252e3b">
+<title>Lector de códigos</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #252e3b; color: #fff;
+               font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  body { display: flex; flex-direction: column; }
+  header { background: #0000c0; padding: 10px 14px; font-weight: 600; display: flex;
+           justify-content: space-between; align-items: center; }
+  header small { font-weight: 400; opacity: .85; }
+  #visor { position: relative; background: #000; flex: 0 0 auto; height: 42vh; overflow: hidden; }
+  video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  #mira { position: absolute; left: 8%; right: 8%; top: 30%; bottom: 30%;
+          border: 3px solid rgba(255,255,255,.85); border-radius: 12px; pointer-events: none; }
+  #mira.ok { border-color: #34d058; box-shadow: 0 0 0 100vmax rgba(52,208,88,.25); }
+  #mira.mal { border-color: #ff5d5d; box-shadow: 0 0 0 100vmax rgba(255,93,93,.25); }
+  #iniciar { position: absolute; inset: 0; margin: auto; width: 78%; height: 64px; font-size: 20px;
+             border: 0; border-radius: 12px; background: #007acc; color: #fff; font-weight: 600; }
+  #linterna { position: absolute; right: 10px; bottom: 10px; border: 0; border-radius: 20px;
+              padding: 8px 14px; background: rgba(0,0,0,.6); color: #fff; font-size: 15px; display: none; }
+  #estado { padding: 12px 14px; font-size: 17px; min-height: 52px; background: #1c232e; }
+  #estado.ok { background: #1f6f37; }
+  #estado.mal { background: #8c2b2b; }
+  form { display: flex; gap: 8px; padding: 10px 14px; }
+  input { flex: 1; min-width: 0; font-size: 18px; padding: 10px; border-radius: 8px; border: 1px solid #55627a;
+          background: #fff; color: #000; }
+  form button { font-size: 17px; padding: 10px 16px; border: 0; border-radius: 8px; background: #007acc; color: #fff; }
+  h3 { margin: 4px 14px; font-size: 14px; font-weight: 600; opacity: .7; text-transform: uppercase; }
+  ul { list-style: none; margin: 0; padding: 0 14px 14px; overflow-y: auto; flex: 1; }
+  li { padding: 8px 0; border-bottom: 1px solid #3a4658; font-size: 15px; }
+  li b { display: block; font-size: 13px; opacity: .7; font-weight: 400; }
+  li.mal { color: #ff9c9c; }
+</style>
+</head>
+<body>
+<header><span>Lector de códigos</span><small id="modo"></small></header>
+
+<div id="visor">
+  <video id="video" playsinline muted autoplay></video>
+  <div id="mira"></div>
+  <button id="iniciar" type="button">Iniciar cámara</button>
+  <button id="linterna" type="button">Linterna</button>
+</div>
+
+<div id="estado">Toque "Iniciar cámara" y apunte al código de barras.</div>
+
+<form id="manual">
+  <input id="codigo" inputmode="text" autocomplete="off" placeholder="O escriba el código">
+  <button type="submit">Enviar</button>
+</form>
+
+<h3>Últimas lecturas</h3>
+<ul id="lista"></ul>
+
+<canvas id="lienzo" hidden></canvas>
+
+<script>
+(function () {
+  var K = new URLSearchParams(location.search).get('k') || '';
+  var video = document.getElementById('video');
+  var lienzo = document.getElementById('lienzo');
+  var estado = document.getElementById('estado');
+  var mira = document.getElementById('mira');
+  var lista = document.getElementById('lista');
+  var modo = document.getElementById('modo');
+  var botonIniciar = document.getElementById('iniciar');
+  var botonLinterna = document.getElementById('linterna');
+  var detector = null, audio = null, pista = null, luz = false, activo = false;
+
+  function mostrar(texto, clase) {
+    estado.textContent = texto;
+    estado.className = clase || '';
+    mira.className = clase || '';
+    if (clase) setTimeout(function () { mira.className = ''; }, 500);
+  }
+
+  function pitido(bien) {
+    try {
+      if (!audio) return;
+      var o = audio.createOscillator(), g = audio.createGain();
+      o.frequency.value = bien ? 1100 : 240;
+      g.gain.value = 0.25;
+      o.connect(g); g.connect(audio.destination);
+      o.start(); o.stop(audio.currentTime + (bien ? 0.12 : 0.35));
+    } catch (e) {}
+    if (navigator.vibrate) navigator.vibrate(bien ? 60 : [80, 60, 80]);
+  }
+
+  function anotar(r) {
+    if (r.repetido || r.vacio) return;
+    var li = document.createElement('li');
+    if (!r.ok) li.className = 'mal';
+    li.textContent = r.mensaje || '';
+    var b = document.createElement('b');
+    b.textContent = (r.codigo || '') + ' · ' + new Date().toLocaleTimeString();
+    li.insertBefore(b, li.firstChild);
+    lista.insertBefore(li, lista.firstChild);
+    while (lista.children.length > 30) lista.removeChild(lista.lastChild);
+    mostrar((r.ok ? '✔ ' : '✖ ') + (r.mensaje || r.codigo), r.ok ? 'ok' : 'mal');
+    pitido(r.ok);
+  }
+
+  function enviar(ruta, cuerpo) {
+    return fetch(ruta + '?k=' + encodeURIComponent(K), { method: 'POST', body: cuerpo, cache: 'no-store' })
+      .then(function (resp) {
+        if (resp.status === 403) throw new Error('Enlace vencido: escanee de nuevo el QR de la computadora.');
+        return resp.json();
+      });
+  }
+
+  function foto() {
+    return new Promise(function (resolver) {
+      var w = video.videoWidth, h = video.videoHeight;
+      if (!w || !h) { resolver(null); return; }
+      var escala = Math.min(1, 1000 / w);
+      lienzo.width = Math.round(w * escala);
+      lienzo.height = Math.round(h * escala);
+      lienzo.getContext('2d').drawImage(video, 0, 0, lienzo.width, lienzo.height);
+      lienzo.toBlob(resolver, 'image/jpeg', 0.7);
+    });
+  }
+
+  function ciclo() {
+    if (!activo) return;
+    var espera = detector ? 180 : 320;
+    var paso;
+    if (detector) {
+      paso = detector.detect(video).then(function (r) {
+        if (r && r.length && r[0].rawValue) return enviar('/api/codigo', r[0].rawValue).then(anotar);
+      });
+    } else {
+      paso = foto().then(function (blob) {
+        if (blob) return enviar('/api/imagen', blob).then(anotar);
+      });
+    }
+    paso.catch(function (e) { mostrar(e.message || 'Sin conexión con la computadora', 'mal'); espera = 1500; })
+        .then(function () { setTimeout(ciclo, espera); });
+  }
+
+  function prepararDetector() {
+    if (!('BarcodeDetector' in window)) return Promise.resolve();
+    var deseados = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'itf', 'codabar', 'qr_code'];
+    return BarcodeDetector.getSupportedFormats().then(function (soportados) {
+      var formatos = deseados.filter(function (f) { return soportados.indexOf(f) >= 0; });
+      if (formatos.indexOf('ean_13') >= 0 && formatos.indexOf('code_128') >= 0) {
+        detector = new BarcodeDetector({ formats: formatos });
+      }
+    }).catch(function () { detector = null; });
+  }
+
+  botonIniciar.addEventListener('click', function () {
+    try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      mostrar('Este navegador no permite usar la cámara. Escriba el código abajo.', 'mal');
+      return;
+    }
+    mostrar('Abriendo la cámara…');
+    navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }
+    }).then(function (flujo) {
+      video.srcObject = flujo;
+      pista = flujo.getVideoTracks()[0];
+      botonIniciar.style.display = 'none';
+      try {
+        var cap = pista.getCapabilities ? pista.getCapabilities() : {};
+        if (cap.torch) botonLinterna.style.display = 'block';
+      } catch (e) {}
+      return video.play().then(prepararDetector);
+    }).then(function () {
+      modo.textContent = detector ? 'lectura rápida' : 'lectura por la PC';
+      mostrar('Apunte al código de barras.');
+      activo = true;
+      ciclo();
+    }).catch(function (e) {
+      mostrar('No se pudo abrir la cámara: ' + (e.message || e.name) + '. Dé permiso de cámara al navegador.', 'mal');
+    });
+  });
+
+  botonLinterna.addEventListener('click', function () {
+    luz = !luz;
+    try { pista.applyConstraints({ advanced: [{ torch: luz }] }); } catch (e) {}
+  });
+
+  document.getElementById('manual').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var caja = document.getElementById('codigo');
+    var valor = caja.value.trim();
+    if (!valor) return;
+    try { if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
+    enviar('/api/codigo', valor).then(anotar).catch(function (e) { mostrar(e.message || 'Sin conexión', 'mal'); });
+    caja.value = '';
+  });
+})();
+</script>
+</body>
+</html>

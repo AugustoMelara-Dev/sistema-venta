@@ -1,0 +1,33 @@
+name: Compilar
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: microsoft/setup-msbuild@v2
+
+      - uses: NuGet/setup-nuget@v2
+
+      - name: Restaurar paquetes NuGet
+        run: nuget restore "Proyecto Sistema de Venta.sln"
+
+      - name: Compilar (Release)
+        run: msbuild "Proyecto Sistema de Venta.sln" /p:Configuration=Release /m /v:m
+
+      - name: Publicar el programa compilado
+        uses: actions/upload-artifact@v4
+        with:
+          name: SistemaDeVenta-${{ github.sha }}
+          path: |
+            Proyecto Sistema de Venta/bin/Release/*.exe
+            Proyecto Sistema de Venta/bin/Release/*.exe.config
+            Proyecto Sistema de Venta/bin/Release/*.dll
+          if-no-files-found: error

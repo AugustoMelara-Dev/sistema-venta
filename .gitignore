@@ -1,0 +1,36 @@
+# Compilación
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+
+# Visual Studio
+.vs/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# Paquetes NuGet (se restauran solos al compilar)
+packages/
+!packages/repositories.config
+
+# Claves de firma y certificados: nunca se suben
+*.pfx
+*.snk
+*.p12
+
+# Datos locales: bases de Access antiguas, facturas generadas y respaldos
+*.accdb
+*.mdb
+*.ldb
+*.laccdb
+Facturas/
+_antiguo_access/
+*.oxps
+*.bak
+
+# Sistema
+Thumbs.db
+desktop.ini
+.DS_Store

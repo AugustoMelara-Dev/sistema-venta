@@ -1,0 +1,272 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProjectGuid>{3D00B787-FE17-4984-B843-5ACD2391A4D7}</ProjectGuid>
+    <OutputType>WinExe</OutputType>
+    <StartupObject>Proyecto_Sistema_de_Venta.My.MyApplication</StartupObject>
+    <RootNamespace>Proyecto_Sistema_de_Venta</RootNamespace>
+    <AssemblyName>Proyecto Sistema de Venta</AssemblyName>
+    <FileAlignment>512</FileAlignment>
+    <MyType>WindowsForms</MyType>
+    <TargetFrameworkVersion>v4.8.1</TargetFrameworkVersion>
+    <TargetFrameworkProfile />
+    <GenerateManifests>false</GenerateManifests>
+    <SignManifests>false</SignManifests>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <DefineDebug>true</DefineDebug>
+    <DefineTrace>true</DefineTrace>
+    <OutputPath>bin\Debug\</OutputPath>
+    <NoWarn>42016,41999,42017,42018,42019,42032,42036,42020,42021,42022</NoWarn>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <DebugType>pdbonly</DebugType>
+    <DefineDebug>false</DefineDebug>
+    <DefineTrace>true</DefineTrace>
+    <Optimize>true</Optimize>
+    <OutputPath>bin\Release\</OutputPath>
+    <NoWarn>42016,41999,42017,42018,42019,42032,42036,42020,42021,42022</NoWarn>
+  </PropertyGroup>
+  <PropertyGroup>
+    <OptionExplicit>On</OptionExplicit>
+  </PropertyGroup>
+  <PropertyGroup>
+    <OptionCompare>Binary</OptionCompare>
+  </PropertyGroup>
+  <PropertyGroup>
+    <OptionStrict>Off</OptionStrict>
+  </PropertyGroup>
+  <PropertyGroup>
+    <OptionInfer>On</OptionInfer>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="MySql.Data, Version=6.10.9.0, Culture=neutral, PublicKeyToken=c5687fc88969c44d, processorArchitecture=MSIL">
+      <HintPath>..\packages\MySql.Data.6.10.9\lib\net452\MySql.Data.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
+    <Reference Include="zxing, Version=0.16.9.0, Culture=neutral, PublicKeyToken=4e88037ac681fe60, processorArchitecture=MSIL">
+      <HintPath>..\packages\ZXing.Net.0.16.9\lib\net48\zxing.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
+    <Reference Include="System" />
+    <Reference Include="System.Configuration" />
+    <Reference Include="System.Data" />
+    <Reference Include="System.Deployment" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Security" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Xml" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Xml.Linq" />
+    <Reference Include="System.Data.DataSetExtensions" />
+  </ItemGroup>
+  <ItemGroup>
+    <Import Include="Microsoft.VisualBasic" />
+    <Import Include="System" />
+    <Import Include="System.Collections" />
+    <Import Include="System.Collections.Generic" />
+    <Import Include="System.Data" />
+    <Import Include="System.Drawing" />
+    <Import Include="System.Diagnostics" />
+    <Import Include="System.Windows.Forms" />
+    <Import Include="System.Linq" />
+    <Import Include="System.Xml.Linq" />
+    <Import Include="System.Threading.Tasks" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="Clientes.Designer.vb">
+      <DependentUpon>Clientes.vb</DependentUpon>
+    </Compile>
+    <Compile Include="Clientes.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Configuracion.Designer.vb">
+      <DependentUpon>Configuracion.vb</DependentUpon>
+    </Compile>
+    <Compile Include="Configuracion.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Datos\AppConfig.vb" />
+    <Compile Include="Datos\BD.vb" />
+    <Compile Include="Datos\Caja.vb" />
+    <Compile Include="Datos\Inventario.vb" />
+    <Compile Include="Datos\Seguridad.vb" />
+    <Compile Include="Datos\Ventas.vb" />
+    <Compile Include="Escaner\LectorCodigos.vb" />
+    <Compile Include="Escaner\ServidorEscaner.vb" />
+    <Compile Include="Form1.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Form1.Designer.vb">
+      <DependentUpon>Form1.vb</DependentUpon>
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Form2.Designer.vb">
+      <DependentUpon>Form2.vb</DependentUpon>
+    </Compile>
+    <Compile Include="Form2.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Genero.Designer.vb">
+      <DependentUpon>Genero.vb</DependentUpon>
+    </Compile>
+    <Compile Include="Genero.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Gestion de Venta.Designer.vb">
+      <DependentUpon>Gestion de Venta.vb</DependentUpon>
+    </Compile>
+    <Compile Include="Gestion de Venta.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Impresion\Ticket.vb" />
+    <Compile Include="LectorCelular.Designer.vb">
+      <DependentUpon>LectorCelular.vb</DependentUpon>
+    </Compile>
+    <Compile Include="LectorCelular.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="LisProductos.Designer.vb">
+      <DependentUpon>LisProductos.vb</DependentUpon>
+    </Compile>
+    <Compile Include="LisProductos.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Productos.Designer.vb">
+      <DependentUpon>Productos.vb</DependentUpon>
+    </Compile>
+    <Compile Include="Productos.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="rawprinterhelper.vb" />
+    <Compile Include="ReporteVentas.Designer.vb">
+      <DependentUpon>ReporteVentas.vb</DependentUpon>
+    </Compile>
+    <Compile Include="ReporteVentas.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="SelectorProducto.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Tema.vb" />
+    <Compile Include="Ui.vb" />
+    <Compile Include="PantallaInicio.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="PantallaCaja.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="PantallaInventario.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Util.vb" />
+    <Compile Include="My Project\AssemblyInfo.vb" />
+    <Compile Include="My Project\Application.Designer.vb">
+      <AutoGen>True</AutoGen>
+      <DependentUpon>Application.myapp</DependentUpon>
+      <DesignTime>True</DesignTime>
+    </Compile>
+    <Compile Include="My Project\Resources.Designer.vb">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>Resources.resx</DependentUpon>
+    </Compile>
+    <Compile Include="My Project\Settings.Designer.vb">
+      <AutoGen>True</AutoGen>
+      <DependentUpon>Settings.settings</DependentUpon>
+      <DesignTimeSharedInput>True</DesignTimeSharedInput>
+    </Compile>
+    <Compile Include="Usuarios.Designer.vb">
+      <DependentUpon>Usuarios.vb</DependentUpon>
+    </Compile>
+    <Compile Include="Usuarios.vb">
+      <SubType>Form</SubType>
+    </Compile>
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Datos\esquema.sql">
+      <LogicalName>esquema.sql</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Datos\datos_iniciales.sql">
+      <LogicalName>datos_iniciales.sql</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Escaner\pagina.html">
+      <LogicalName>pagina.html</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Clientes.resx">
+      <DependentUpon>Clientes.vb</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Form1.resx">
+      <DependentUpon>Form1.vb</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Form2.resx">
+      <DependentUpon>Form2.vb</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Genero.resx">
+      <DependentUpon>Genero.vb</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Gestion de Venta.resx">
+      <DependentUpon>Gestion de Venta.vb</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="LisProductos.resx">
+      <DependentUpon>LisProductos.vb</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="My Project\Resources.resx">
+      <Generator>VbMyResourcesResXFileCodeGenerator</Generator>
+      <LastGenOutput>Resources.Designer.vb</LastGenOutput>
+      <CustomToolNamespace>My.Resources</CustomToolNamespace>
+      <SubType>Designer</SubType>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Productos.resx">
+      <DependentUpon>Productos.vb</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Usuarios.resx">
+      <DependentUpon>Usuarios.vb</DependentUpon>
+    </EmbeddedResource>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="My Project\Application.myapp">
+      <Generator>MyApplicationCodeGenerator</Generator>
+      <LastGenOutput>Application.Designer.vb</LastGenOutput>
+    </None>
+    <None Include="My Project\Settings.settings">
+      <Generator>SettingsSingleFileGenerator</Generator>
+      <CustomToolNamespace>My</CustomToolNamespace>
+      <LastGenOutput>Settings.Designer.vb</LastGenOutput>
+    </None>
+    <None Include="App.config" />
+    <None Include="packages.config" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Resources\sticker-png-login-icon-system-ad.png" />
+    <None Include="Resources\sticker-png-login-icon-system-ad-removebg-preview.png" />
+    <None Include="Resources\47772.png" />
+    <None Include="Resources\47772 %281%29.png" />
+    <None Include="Resources\1940308.png" />
+    <None Include="Resources\1940308 %281%29.png" />
+    <None Include="Resources\MalePhoto.png" />
+    <None Include="Resources\caja-7-500x500.png" />
+    <None Include="Resources\caja-7-500x500 %281%29.png" />
+    <None Include="Resources\Custom-Icon-Design-Flatastic-4-P.png" />
+    <None Include="Resources\Custom-Icon-Design-Flatastic-4-P %281%29.png" />
+    <None Include="Resources\excel-logo-png-img-microsoft-exc.png" />
+    <None Include="Resources\excel-logo-png-img-microsoft-exc %281%29.png" />
+    <None Include="Resources\ex220m9d7-excel-logo-microsoft-o.png" />
+    <None Include="Resources\ex220m9d7-excel-logo-microsoft-o-removebg-preview.png" />
+    <None Include="Resources\Accept_37154.png" />
+    <None Include="Resources\copy_7795733 %282%291.png" />
+    <None Include="Resources\copy_7795733 %282%29.png" />
+    <None Include="Resources\copy_7795733 %281%29.png" />
+    <None Include="Resources\copy_7795733.png" />
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.VisualBasic.targets" />
+</Project>

@@ -1,0 +1,275 @@
+﻿''' <summary>
+''' Mantenimiento de productos (inventario). El campo "Código de barras" se puede llenar
+''' con el lector USB o con el celular; con ese código se vende luego en la pantalla de Ventas.
+''' </summary>
+Public Class Productos
+
+    Private Sub Productos_Load(sender As Object, e As EventArgs) Handles MyBase.Load
+        Util.PrepararGrilla(DataGridView1)
+        LlenarCombo()
+        CargarDatos()
+        LectorCodigos.Registrar(Me, AddressOf CodigoDesdeCelular)
+    End Sub
+
+    Private Sub Productos_Disposed(sender As Object, e As EventArgs) Handles Me.Disposed
+        LectorCodigos.Quitar(Me)
+    End Sub
+
+    ' ------------------------------------------------------------------
+    ' Carga de datos
+    ' ------------------------------------------------------------------
+
+    Private Sub CargarDatos()
+        Try
+            DataGridView1.DataSource = BD.Consultar(
+                "SELECT codigo AS 'Código', codigo_barras AS 'Código de barras', descripcion AS 'Descripción', nombre AS 'Nombre', " &
+                "genero AS 'Género', precio AS 'Precio', stock AS 'Stock', stock_minimo AS 'Mínimo' FROM productos ORDER BY codigo")
+            DataGridView1.Columns("Precio").DefaultCellStyle.Format = "N2"
+            DataGridView1.Columns("Género").HeaderText = "Categoría"
+            DataGridView1.Columns("Código de barras").HeaderText = "Cód. barras"
+            DataGridView1.Columns("Mínimo").Visible = False
+            DataGridView1.Columns("Código").FillWeight = 60
+            DataGridView1.Columns("Descripción").FillWeight = 200
+            DataGridView1.Columns("Nombre").FillWeight = 120
+            DataGridView1.Columns("Precio").FillWeight = 70
+            DataGridView1.Columns("Stock").FillWeight = 50
+            For Each numerica As String In New String() {"Precio", "Stock"}
+                DataGridView1.Columns(numerica).DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight
+                DataGridView1.Columns(numerica).HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight
+            Next
+        Catch ex As Exception
+            Util.Advertir(BD.MensajeError(ex), "Productos")
+        End Try
+    End Sub
+
+    Private Sub LlenarCombo()
+        Try
+            Dim seleccionado As String = cmbgenero.Text
+            cmbgenero.DataSource = BD.Consultar("SELECT nombre FROM genero ORDER BY nombre")
+            cmbgenero.DisplayMember = "nombre"
+            cmbgenero.ValueMember = "nombre"
+            If seleccionado <> "" Then cmbgenero.SelectedValue = seleccionado
+        Catch ex As Exception
+            Util.Advertir(BD.MensajeError(ex), "Productos")
+        End Try
+    End Sub
+
+    ''' <summary>Pinta de rojo claro los productos agotados y de amarillo los que están por agotarse.</summary>
+    Private Sub DataGridView1_DataBindingComplete(sender As Object, e As DataGridViewBindingCompleteEventArgs) Handles DataGridView1.DataBindingComplete
+        For Each fila As DataGridViewRow In DataGridView1.Rows
+            Dim stock As Integer = Convert.ToInt32(fila.Cells("Stock").Value)
+            Dim minimo As Integer = Convert.ToInt32(fila.Cells("Mínimo").Value)
+            If stock <= 0 Then
+                fila.DefaultCellStyle.BackColor = Tema.FilaAgotada
+            ElseIf stock <= minimo Then
+                fila.DefaultCellStyle.BackColor = Tema.FilaBaja
+            End If
+        Next
+    End Sub
+
+    Private Sub MostrarProducto(codigoOBarras As String)
+        Dim t As DataTable = BD.Consultar("SELECT * FROM productos WHERE codigo = @c OR codigo_barras = @c LIMIT 1", "@c", codigoOBarras)
+        If t.Rows.Count = 0 Then
+            Util.Informar("No se encontraron resultados para el código proporcionado.", "Productos")
+            Return
+        End If
+        Dim f As DataRow = t.Rows(0)
+        txtcodigo.Text = Convert.ToString(f("codigo"))
+        txtcodigobarras.Text = Convert.ToString(f("codigo_barras"))
+        txtdescripcion.Text = Convert.ToString(f("descripcion"))
+        txtnombre.Text = Convert.ToString(f("nombre"))
+        cmbgenero.SelectedValue = Convert.ToString(f("genero"))
+        txtprecio.Text = Convert.ToDecimal(f("precio")).ToString("0.00")
+        txtstock.Text = Convert.ToString(f("stock"))
+        txtstockminimo.Text = Convert.ToString(f("stock_minimo"))
+    End Sub
+
+    Private Sub DataGridView1_CellClick(sender As Object, e As DataGridViewCellEventArgs) Handles DataGridView1.CellClick
+        If e.RowIndex < 0 Then Return
+        Try
+            MostrarProducto(Convert.ToString(DataGridView1.Rows(e.RowIndex).Cells(0).Value))
+        Catch ex As Exception
+            Util.Advertir(BD.MensajeError(ex), "Productos")
+        End Try
+    End Sub
+
+    ' ------------------------------------------------------------------
+    ' Validación
+    ' ------------------------------------------------------------------
+
+    ''' <summary>Revisa los campos y devuelve los valores numéricos ya convertidos.</summary>
+    Private Function Validar(ByRef precio As Decimal, ByRef stock As Integer, ByRef minimo As Integer) As Boolean
+        If txtcodigo.Text.Trim() = "" Then
+            Util.Advertir("Escriba el código del producto.", "Productos")
+            txtcodigo.Focus()
+            Return False
+        End If
+        If txtdescripcion.Text.Trim() = "" Then
+            Util.Advertir("Escriba la descripción del producto.", "Productos")
+            txtdescripcion.Focus()
+            Return False
+        End If
+        If Not Util.LeerDecimal(txtprecio.Text, precio) OrElse precio < 0 Then
+            Util.Advertir("El precio debe ser un número, por ejemplo 150.50", "Productos")
+            txtprecio.Focus()
+            Return False
+        End If
+        If Not Integer.TryParse(txtstock.Text.Trim(), stock) OrElse stock < 0 Then
+            Util.Advertir("El stock debe ser un número entero (0 o más).", "Productos")
+            txtstock.Focus()
+            Return False
+        End If
+        If Not Integer.TryParse(txtstockminimo.Text.Trim(), minimo) OrElse minimo < 0 Then minimo = 0
+        Return True
+    End Function
+
+    Private Function BarrasONulo() As Object
+        Dim b As String = txtcodigobarras.Text.Trim()
+        If b = "" Then Return DBNull.Value
+        Return b
+    End Function
+
+    ' ------------------------------------------------------------------
+    ' Botones
+    ' ------------------------------------------------------------------
+
+    Private Sub buttonGuardar_Click(sender As Object, e As EventArgs) Handles buttonGuardar.Click
+        Dim precio As Decimal, stock As Integer, minimo As Integer
+        If Not Validar(precio, stock, minimo) Then Return
+        Try
+            BD.Ejecutar(
+                "INSERT INTO productos (codigo, codigo_barras, descripcion, nombre, genero, precio, stock, stock_minimo) " &
+                "VALUES (@codigo, @barras, @descripcion, @nombre, @genero, @precio, @stock, @minimo)",
+                "@codigo", txtcodigo.Text.Trim(), "@barras", BarrasONulo(), "@descripcion", txtdescripcion.Text.Trim(),
+                "@nombre", txtnombre.Text.Trim(), "@genero", cmbgenero.Text, "@precio", precio, "@stock", stock, "@minimo", minimo)
+            Util.Informar("Producto guardado correctamente.", "Productos")
+            CargarDatos()
+        Catch ex As Exception
+            Util.Advertir("No se pudo guardar el producto." & vbCrLf & BD.MensajeError(ex), "Productos")
+        End Try
+    End Sub
+
+    Private Sub btnActualizar_Click(sender As Object, e As EventArgs) Handles BTNACTUALIZAR.Click
+        Dim precio As Decimal, stock As Integer, minimo As Integer
+        If Not Validar(precio, stock, minimo) Then Return
+        Try
+            Dim filas As Integer = BD.Ejecutar(
+                "UPDATE productos SET codigo_barras = @barras, descripcion = @descripcion, nombre = @nombre, genero = @genero, " &
+                "precio = @precio, stock = @stock, stock_minimo = @minimo WHERE codigo = @codigo",
+                "@barras", BarrasONulo(), "@descripcion", txtdescripcion.Text.Trim(), "@nombre", txtnombre.Text.Trim(),
+                "@genero", cmbgenero.Text, "@precio", precio, "@stock", stock, "@minimo", minimo, "@codigo", txtcodigo.Text.Trim())
+            If filas = 0 AndAlso Convert.ToInt64(BD.Escalar("SELECT COUNT(*) FROM productos WHERE codigo = @c", "@c", txtcodigo.Text.Trim())) = 0 Then
+                Util.Advertir("No existe un producto con ese código. Use ""Agregar"" para crearlo.", "Productos")
+                Return
+            End If
+            Util.Informar("Datos del producto actualizados correctamente.", "Productos")
+            CargarDatos()
+        Catch ex As Exception
+            Util.Advertir("No se pudo actualizar el producto." & vbCrLf & BD.MensajeError(ex), "Productos")
+        End Try
+    End Sub
+
+    Private Sub buttonEliminar_Click(sender As Object, e As EventArgs) Handles buttonEliminar.Click
+        If DataGridView1.CurrentRow Is Nothing Then
+            Util.Advertir("Por favor, seleccione una fila para eliminar.", "Eliminar Producto")
+            Return
+        End If
+        Dim codigo As String = Convert.ToString(DataGridView1.CurrentRow.Cells(0).Value)
+        Dim descripcion As String = Convert.ToString(DataGridView1.CurrentRow.Cells(2).Value)
+        If Not Util.Confirmar("¿Eliminar el producto " & codigo & " - " & descripcion & "?", "Eliminar Producto") Then Return
+        Try
+            BD.Ejecutar("DELETE FROM productos WHERE codigo = @c", "@c", codigo)
+            CargarDatos()
+            Limpiar()
+        Catch ex As Exception
+            Util.Advertir("No se pudo eliminar el producto." & vbCrLf & BD.MensajeError(ex), "Eliminar Producto")
+        End Try
+    End Sub
+
+    Private Sub btnBuscar_Click(sender As Object, e As EventArgs) Handles btnBuscar.Click
+        Dim codigo As String = txtcodigo.Text.Trim()
+        If codigo = "" Then codigo = txtcodigobarras.Text.Trim()
+        If codigo = "" Then
+            Util.Advertir("Por favor, ingresa un código para buscar.", "Productos")
+            Return
+        End If
+        Try
+            MostrarProducto(codigo)
+        Catch ex As Exception
+            Util.Advertir(BD.MensajeError(ex), "Productos")
+        End Try
+    End Sub
+
+    Private Sub Limpiar()
+        txtcodigo.Text = ""
+        txtcodigobarras.Text = ""
+        txtdescripcion.Text = ""
+        txtnombre.Text = ""
+        txtprecio.Text = ""
+        txtstock.Text = ""
+        txtstockminimo.Text = "5"
+        txtcodigo.Focus()
+    End Sub
+
+    Private Sub buttonNuevo_Click(sender As Object, e As EventArgs) Handles buttonNuevo.Click
+        Limpiar()
+    End Sub
+
+    Private Sub btnEtiqueta_Click(sender As Object, e As EventArgs) Handles btnEtiqueta.Click
+        Dim codigo As String = txtcodigobarras.Text.Trim()
+        If codigo = "" Then codigo = txtcodigo.Text.Trim()
+        Dim precio As Decimal
+        If codigo = "" OrElse txtdescripcion.Text.Trim() = "" OrElse Not Util.LeerDecimal(txtprecio.Text, precio) Then
+            Util.Advertir("Seleccione primero un producto de la lista.", "Etiqueta")
+            Return
+        End If
+        Dim etiqueta As List(Of RenglonTicket) = ImpresorTicket.ComponerEtiqueta(txtdescripcion.Text.Trim(), precio, codigo)
+        If ImpresorTicket.HayImpresora Then
+            Try
+                ImpresorTicket.Imprimir(etiqueta)
+            Catch ex As Exception
+                Util.Advertir("No se pudo imprimir la etiqueta." & vbCrLf & ex.Message, "Etiqueta")
+            End Try
+        Else
+            ' Sin impresora configurada se muestra en pantalla.
+            ImpresorTicket.VistaPrevia(Me, etiqueta)
+        End If
+    End Sub
+
+    ' ------------------------------------------------------------------
+    ' Lectores de código de barras
+    ' ------------------------------------------------------------------
+
+    ''' <summary>El lector USB escribe el código y envía Enter: se evita que ese Enter haga otra cosa.</summary>
+    Private Sub txtcodigobarras_KeyDown(sender As Object, e As KeyEventArgs) Handles txtcodigobarras.KeyDown
+        If e.KeyCode <> Keys.Enter Then Return
+        e.SuppressKeyPress = True
+        RevisarBarras(txtcodigobarras.Text.Trim())
+    End Sub
+
+    ''' <summary>Si el código de barras ya pertenece a un producto lo muestra; si no, queda listo para guardarlo.</summary>
+    Private Function RevisarBarras(barras As String) As ResultadoLectura
+        If barras = "" Then Return New ResultadoLectura(False, "Código vacío")
+        Try
+            Dim existente As Object = BD.Escalar("SELECT codigo FROM productos WHERE codigo_barras = @b", "@b", barras)
+            If existente IsNot Nothing AndAlso Not String.Equals(Convert.ToString(existente), txtcodigo.Text.Trim(), StringComparison.OrdinalIgnoreCase) Then
+                MostrarProducto(barras)
+                Return New ResultadoLectura(True, "Ese código ya es de: " & txtdescripcion.Text)
+            End If
+        Catch ex As Exception
+            Return New ResultadoLectura(False, BD.MensajeError(ex))
+        End Try
+        txtcodigobarras.Text = barras
+        txtdescripcion.Focus()
+        Return New ResultadoLectura(True, "Código puesto en el producto. Presione Agregar o Actualizar en la computadora.")
+    End Function
+
+    Private Function CodigoDesdeCelular(codigo As String) As ResultadoLectura
+        Return RevisarBarras(codigo.Trim())
+    End Function
+
+    Private Sub txtstock_KeyPress(sender As Object, e As KeyPressEventArgs) Handles txtstock.KeyPress, txtstockminimo.KeyPress
+        Util.SoloDigitos(e)
+    End Sub
+
+End Class

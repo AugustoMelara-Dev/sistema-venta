@@ -1,0 +1,55 @@
+﻿Imports System.Globalization
+
+''' <summary>Funciones pequeñas que usan varias pantallas.</summary>
+Public Module Util
+
+    ''' <summary>Convierte texto a decimal aceptando coma o punto como separador decimal.</summary>
+    Public Function LeerDecimal(texto As String, ByRef valor As Decimal) As Boolean
+        texto = texto.Trim().Replace(" ", "")
+        If texto = "" Then Return False
+        Dim tienePunto As Boolean = texto.Contains(".")
+        Dim tieneComa As Boolean = texto.Contains(",")
+        ' Con un solo tipo de separador se toma como decimal si tiene 1 o 2 cifras después
+        ' (así "150.50" y "150,50" valen lo mismo en cualquier configuración de Windows).
+        If tienePunto Xor tieneComa Then
+            Dim sep As Char = If(tienePunto, "."c, ","c)
+            Dim partes() As String = texto.Split(sep)
+            If partes.Length = 2 AndAlso partes(1).Length <= 2 Then
+                Return Decimal.TryParse(texto.Replace(","c, "."c), NumberStyles.Number, CultureInfo.InvariantCulture, valor)
+            End If
+        End If
+        If Decimal.TryParse(texto, NumberStyles.Number, CultureInfo.CurrentCulture, valor) Then Return True
+        Return Decimal.TryParse(texto, NumberStyles.Number, CultureInfo.InvariantCulture, valor)
+    End Function
+
+    ''' <summary>Deja una grilla en modo "solo lectura, se selecciona la fila completa".</summary>
+    Public Sub PrepararGrilla(grilla As DataGridView)
+        grilla.ReadOnly = True
+        grilla.AllowUserToAddRows = False
+        grilla.AllowUserToDeleteRows = False
+        grilla.AllowUserToResizeRows = False
+        grilla.MultiSelect = False
+        grilla.RowHeadersVisible = False
+        grilla.SelectionMode = DataGridViewSelectionMode.FullRowSelect
+        grilla.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
+        Tema.Grilla(grilla)
+    End Sub
+
+    ''' <summary>Permite escribir solo dígitos (para usar en KeyPress).</summary>
+    Public Sub SoloDigitos(e As KeyPressEventArgs)
+        If Not Char.IsDigit(e.KeyChar) AndAlso Not Char.IsControl(e.KeyChar) Then e.Handled = True
+    End Sub
+
+    Public Sub Informar(mensaje As String, Optional titulo As String = "Sistema de Venta")
+        MessageBox.Show(mensaje, titulo, MessageBoxButtons.OK, MessageBoxIcon.Information)
+    End Sub
+
+    Public Sub Advertir(mensaje As String, Optional titulo As String = "Sistema de Venta")
+        MessageBox.Show(mensaje, titulo, MessageBoxButtons.OK, MessageBoxIcon.Warning)
+    End Sub
+
+    Public Function Confirmar(mensaje As String, Optional titulo As String = "Confirmar") As Boolean
+        Return MessageBox.Show(mensaje, titulo, MessageBoxButtons.YesNo, MessageBoxIcon.Question) = System.Windows.Forms.DialogResult.Yes
+    End Function
+
+End Module
