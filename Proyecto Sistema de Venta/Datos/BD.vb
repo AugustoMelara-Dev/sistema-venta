@@ -18,7 +18,12 @@ Public Module BD
         b.Password = AppConfig.BdClave
         If conBase Then b.Database = AppConfig.BdNombre
         b.CharacterSet = "utf8mb4"
-        b.SslMode = MySqlSslMode.None
+        ' Con varias cajas los datos viajan por la red local: se cifran si el servidor lo permite.
+        Select Case AppConfig.BdCifrado
+            Case "requerido" : b.SslMode = MySqlSslMode.Required
+            Case "ninguno" : b.SslMode = MySqlSslMode.None
+            Case Else : b.SslMode = MySqlSslMode.Preferred
+        End Select
         b.ConnectionTimeout = 8
         Return b.ConnectionString
     End Function
@@ -80,6 +85,18 @@ Public Module BD
         Using cmd As New MySqlCommand(sql, cn, tx)
             AgregarParametros(cmd, parametros)
             Return cmd.ExecuteNonQuery()
+        End Using
+    End Function
+
+    ''' <summary>Igual que Consultar pero dentro de una transacción ya abierta.</summary>
+    Public Function ConsultarEn(cn As MySqlConnection, tx As MySqlTransaction, sql As String, ParamArray parametros() As Object) As DataTable
+        Using cmd As New MySqlCommand(sql, cn, tx)
+            AgregarParametros(cmd, parametros)
+            Using da As New MySqlDataAdapter(cmd)
+                Dim tabla As New DataTable()
+                da.Fill(tabla)
+                Return tabla
+            End Using
         End Using
     End Function
 

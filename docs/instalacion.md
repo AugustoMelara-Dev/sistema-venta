@@ -36,7 +36,9 @@ El sistema puede trabajar en varias computadoras contra el mismo servidor MySQL:
 
 Cada computadora guarda su propia configuración (impresora, conexión); los productos, clientes y ventas son compartidos.
 
-> **Importante:** el control de caja maneja **un solo turno abierto por base de datos**. Si varias computadoras venden a la vez, todas registran en el mismo turno y el arqueo se hace una sola vez, sumando el efectivo de todos los cajones. Para llevar el efectivo de cada caja por separado, use una base distinta por caja (cambia `bd.nombre`), sabiendo que entonces el inventario tampoco se comparte.
+> **Importante:** el control de caja maneja **un solo turno abierto por base de datos**. Si varias computadoras venden a la vez, todas registran en el mismo turno y el arqueo se hace una sola vez, sumando el efectivo de todos los cajones. Cerrar la caja mientras otra computadora cobra es seguro: el cierre espera a que termine esa venta y las siguientes quedan fuera del turno cerrado. Para llevar el efectivo de cada caja por separado, use una base distinta por caja (cambia `bd.nombre`), sabiendo que entonces el inventario tampoco se comparte.
+
+**Cifrado en red.** Con varias cajas, los datos viajan por la red local. El programa cifra la conexión (TLS) si el servidor MySQL lo tiene activado. MySQL 8 lo trae activado de fábrica; en MariaDB (XAMPP) hay que configurar `ssl-ca`, `ssl-cert` y `ssl-key` en `my.ini`. Con el cifrado listo en el servidor, ponga `bd.cifrado=requerido` en el `config.ini` de cada caja para que nunca se conecte sin él.
 
 ## Conexión con el servidor de datos
 
@@ -72,6 +74,7 @@ Se edita desde **Configuración**; no hace falta abrirlo a mano. Estas son sus c
 | `bd.usuario` | `root` | Usuario de MySQL |
 | `bd.clave` | vacía | Contraseña de MySQL, **cifrada con DPAPI** para el usuario de Windows (no se puede copiar a otra computadora) |
 | `bd.nombre` | `sistema_venta` | Nombre de la base (solo letras, números y `_`) |
+| `bd.cifrado` | `preferido` | Cifrado TLS de la conexión: `preferido` (cifra si el servidor lo permite), `requerido` (no conecta sin cifrado) o `ninguno` |
 | `negocio.nombre` | `PcPlanet` | Nombre del negocio (menú, ticket, título) |
 | `negocio.direccion`, `negocio.telefono`, `negocio.ruc` | vacíos | Datos del encabezado del ticket |
 | `ticket.mensaje` | `¡Gracias por su compra!` | Mensaje al pie del ticket |

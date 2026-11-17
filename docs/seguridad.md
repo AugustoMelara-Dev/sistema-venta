@@ -13,6 +13,7 @@ Qué protege el sistema, cómo lo hace y qué queda fuera de su alcance.
 | Pérdida de datos (disco dañado, robo, error) | Copias de seguridad automáticas diarias y al cerrar la caja; restaurar solo lo hace un administrador |
 | Robo de la base de datos | Contraseñas con PBKDF2-SHA256, 100 000 iteraciones y sal aleatoria |
 | Robo de `config.ini` | La contraseña de MySQL está cifrada con DPAPI, ligada al usuario de Windows |
+| Alguien escucha la red local entre las cajas y el servidor | La conexión con MySQL usa TLS si el servidor lo permite; con `bd.cifrado = requerido`, nunca sin cifrado |
 | El programa con permisos de `root` en MySQL | Cambia solo a un usuario propio con permisos únicamente sobre su base |
 | Cambios de stock sin explicación | Todo cambio queda en el kardex con tipo, usuario y referencia |
 | Inyección SQL | Todas las consultas con parámetros |

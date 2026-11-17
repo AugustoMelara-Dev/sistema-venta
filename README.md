@@ -14,7 +14,7 @@ Pensado para una tienda pequeña: se vende con lector de código de barras, se i
 | [Documentación técnica](docs/arquitectura.md) | Estructura del código, flujos y cómo extenderlo |
 | [Base de datos](docs/base-de-datos.md) | Diagrama, tablas y migraciones |
 | [Seguridad](docs/seguridad.md) | Permisos, contraseñas y modelo de amenazas |
-| [Pruebas](docs/pruebas.md) | Las 62 pruebas automáticas y cómo correrlas |
+| [Pruebas](docs/pruebas.md) | Las 66 pruebas automáticas y cómo correrlas |
 | [Cambios](CHANGELOG.md) | Qué cambió en cada versión |
 
 ## Capturas
@@ -48,6 +48,7 @@ Pensado para una tienda pequeña: se vende con lector de código de barras, se i
 - **Sin usuario `root`.** Si la primera vez el programa se conecta como `root` a un MySQL local, crea el usuario `pos_app` con una clave aleatoria y permisos solo sobre la base del sistema (no puede borrar la base, ver otras bases ni crear usuarios), y desde ese momento trabaja con él. La clave se guarda cifrada con DPAPI para el usuario de Windows.
 - **Bloqueo por intentos fallidos.** Tras 5 contraseñas incorrectas seguidas, el usuario queda bloqueado 5 minutos (un administrador puede desbloquearlo antes activándolo en Usuarios).
 - **Contraseñas** cifradas con PBKDF2-SHA256 (100 000 iteraciones y sal aleatoria), mínimo 8 caracteres. Los usuarios que crea un administrador eligen su propia clave en el primer ingreso.
+- **Conexión cifrada.** Con varias cajas en red, la conexión con MySQL usa TLS si el servidor lo permite (`bd.cifrado = requerido` para exigirlo).
 - **Sin claves de fábrica.** No hay usuarios de demostración: el primer administrador se crea en el primer uso.
 - **Ventas a prueba de cortes.** Una venta no se guarda dos veces aunque se pulse Cobrar otra vez, y dos cajas a la vez nunca venden más stock del que hay.
 
@@ -119,7 +120,7 @@ El programa queda en `Proyecto Sistema de Venta/bin/Release/`. El flujo de GitHu
 
 ### Pruebas automáticas
 
-El proyecto `Pruebas/` (MSTest) tiene 62 pruebas:
+El proyecto `Pruebas/` (MSTest) tiene 66 pruebas:
 
 | Qué se prueba | Ejemplos |
 | --- | --- |
@@ -128,7 +129,7 @@ El proyecto `Pruebas/` (MSTest) tiene 62 pruebas:
 | **Ticket** | ningún renglón pasa del ancho del papel (58 y 80 mm), número de factura, total y cambio |
 | **Caja** | efectivo esperado = fondo + ventas en efectivo + entradas − salidas |
 | **MySQL** | la venta descuenta stock y anota el kardex, sin stock no se guarda nada, anular devuelve el stock, un empleado no puede anular ni ajustar, el rol se lee de la base |
-| **Concurrencia** | varias cajas venden el último artículo a la vez y solo una lo logra; muchas ventas a la vez dejan el stock igual al kardex; el primer administrador solo se crea una vez |
+| **Concurrencia** | varias cajas venden el último artículo a la vez y solo una lo logra; muchas ventas a la vez dejan el stock igual al kardex; cerrar la caja mientras se vende deja un corte que cuadra; varias computadoras abren la caja a la vez y solo se abre un turno |
 | **Ventas y caja** | cobrar dos veces la misma venta no la duplica; anular tras el cierre no cambia el corte y devuelve el efectivo en el turno abierto |
 | **Copias** | copiar y restaurar deja los datos iguales; un archivo ajeno se rechaza; se conservan solo las últimas N |
 

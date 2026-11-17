@@ -69,7 +69,7 @@ Proyecto Sistema de Venta.sln
 │  ├─ PuntoDeVenta.vb               Ventas
 │  ├─ PantallaInicio/Caja/Inventario/Respaldos.vb   Pantallas armadas por código (sin diseñador)
 │  └─ Productos, Clientes, Categorias, Usuarios, ReporteVentas, Configuracion, LectorCelular, SelectorProducto
-├─ Pruebas/                         MSTest (62 pruebas)
+├─ Pruebas/                         MSTest (66 pruebas)
 └─ .github/workflows/build.yml      Compila y prueba con MySQL 8.0 en cada push a main
 ```
 
@@ -139,7 +139,8 @@ stateDiagram-v2
     Abierta --> Cerrada: Cerrar(efectivo contado) → diferencia
 ```
 
-- Solo hay un turno abierto por base de datos (`turnos_caja.cerrado IS NULL`).
+- Solo hay un turno abierto por base de datos (`turnos_caja.cerrado IS NULL`). `Caja.Abrir` revisa y crea el turno bajo un candado con nombre (`GET_LOCK`), así que dos computadoras no pueden abrir dos turnos.
+- **Bloqueo del turno.** Vender, anular y registrar entradas o salidas leen el turno abierto **dentro** de su transacción con `LOCK IN SHARE MODE` (`Caja.TurnoAbiertoEn`): no se estorban entre sí. `Caja.Cerrar` lo toma con `FOR UPDATE` en `READ COMMITTED`, calcula el resumen y cierra en la misma transacción. Así el cierre espera a las ventas en curso, ninguna venta entra en un turno a medio cerrar y el efectivo esperado guardado siempre es la suma de las ventas del turno.
 - Cada venta guarda el `turno_id` del turno abierto.
 - `Caja.Resumen` calcula: efectivo esperado = fondo inicial + ventas en efectivo + entradas − salidas, sin las ventas anuladas dentro del mismo turno.
 - Al cerrar, `PantallaCaja` hace en segundo plano una copia de seguridad (`Respaldo.CrearEnCarpeta("cierre-caja")`).

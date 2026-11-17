@@ -334,6 +334,52 @@ Public Class PruebasBaseDeDatos
     End Sub
 
     <TestMethod>
+    Public Sub VariasCajasAbrenALaVez_SoloSeAbreUnTurno()
+        If Caja.TurnoAbiertoId() > 0 Then Caja.Cerrar(0D, "Cierre previo de la prueba")
+        Dim lograron As Integer = EnParalelo(6, Sub(n) Caja.Abrir(100D))
+
+        Assert.AreEqual(1, lograron)
+        Assert.AreEqual(1L, Contar("SELECT COUNT(*) FROM turnos_caja WHERE cerrado IS NULL"))
+        Caja.Cerrar(100D, "")
+    End Sub
+
+    <TestMethod>
+    Public Sub CerrarMientrasSeVende_ElCorteCuadraConLasVentasDelTurno()
+        If Caja.TurnoAbiertoId() > 0 Then Caja.Cerrar(0D, "Cierre previo de la prueba")
+        Dim turno As Integer = Caja.Abrir(0D)
+        Dim codigo As String = NuevoProducto(100)
+        Dim cierre As ResumenTurno = Nothing
+        Dim lograron As Integer = EnParalelo(13, Sub(n)
+                                                     If n = 6 Then
+                                                         cierre = Caja.Cerrar(0D, "")
+                                                     Else
+                                                         Ventas.Guardar(Venta(codigo, 1, 10D), "")
+                                                     End If
+                                                 End Sub)
+        Assert.AreEqual(13, lograron)
+
+        ' El corte guardado es exactamente la suma de las ventas que quedaron en ese turno;
+        ' las que llegaron después del cierre quedaron fuera de él, sin perderse ninguna.
+        Dim enElTurno As Decimal = Convert.ToDecimal(BD.Escalar("SELECT IFNULL(SUM(total), 0) FROM ventas WHERE turno_id = @t", "@t", turno))
+        Assert.AreEqual(enElTurno, cierre.VentasEfectivo)
+        Assert.AreEqual(enElTurno, Convert.ToDecimal(BD.Escalar("SELECT efectivo_esperado FROM turnos_caja WHERE id = @t", "@t", turno)))
+        Assert.AreEqual(12L, Contar("SELECT COUNT(DISTINCT venta_id) FROM detalle_venta WHERE producto_codigo = @c", "@c", codigo))
+        Assert.AreEqual(0, Caja.TurnoAbiertoId())
+    End Sub
+
+    <TestMethod>
+    Public Sub UnMovimientoConLaCajaCerrada_SeRechaza()
+        If Caja.TurnoAbiertoId() > 0 Then Caja.Cerrar(0D, "Cierre previo de la prueba")
+        Assert.ThrowsException(Of InvalidOperationException)(Sub() Caja.Movimiento("Entrada", 10D, "Prueba"))
+    End Sub
+
+    <TestMethod>
+    Public Sub LaConexionSeCifraSiElServidorLoPermite()
+        Dim b As New MySql.Data.MySqlClient.MySqlConnectionStringBuilder(BD.CadenaConexion())
+        Assert.AreEqual(MySql.Data.MySqlClient.MySqlSslMode.Preferred, b.SslMode)
+    End Sub
+
+    <TestMethod>
     Public Sub CobrarDosVecesElMismoCarrito_GuardaUnaSolaVenta()
         Dim codigo As String = NuevoProducto(10)
         Dim uid As String = Guid.NewGuid().ToString()
