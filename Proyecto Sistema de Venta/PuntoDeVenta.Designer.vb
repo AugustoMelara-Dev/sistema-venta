@@ -93,7 +93,7 @@ Partial Class PuntoDeVenta
         '
         Me.lblFactura.Anchor = CType((System.Windows.Forms.AnchorStyles.Top Or System.Windows.Forms.AnchorStyles.Right), System.Windows.Forms.AnchorStyles)
         Me.lblFactura.Font = New System.Drawing.Font("Segoe UI Semibold", 9.5!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.lblFactura.ForeColor = System.Drawing.Color.FromArgb(CType(CType(107, Byte), Integer), CType(CType(114, Byte), Integer), CType(CType(128, Byte), Integer))
+        Me.lblFactura.ForeColor = System.Drawing.Color.FromArgb(CType(CType(90, Byte), Integer), CType(CType(98, Byte), Integer), CType(CType(112, Byte), Integer))
         Me.lblFactura.TextAlign = System.Drawing.ContentAlignment.MiddleRight
         Me.lblFactura.Location = New System.Drawing.Point(796, 22)
         Me.lblFactura.Name = "lblFactura"
@@ -193,7 +193,7 @@ Partial Class PuntoDeVenta
         '
         Me.lblProducto.Anchor = CType(((System.Windows.Forms.AnchorStyles.Top Or System.Windows.Forms.AnchorStyles.Left) Or System.Windows.Forms.AnchorStyles.Right), System.Windows.Forms.AnchorStyles)
         Me.lblProducto.Font = New System.Drawing.Font("Segoe UI Semibold", 9.5!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.lblProducto.ForeColor = System.Drawing.Color.FromArgb(CType(CType(107, Byte), Integer), CType(CType(114, Byte), Integer), CType(CType(128, Byte), Integer))
+        Me.lblProducto.ForeColor = System.Drawing.Color.FromArgb(CType(CType(90, Byte), Integer), CType(CType(98, Byte), Integer), CType(CType(112, Byte), Integer))
         Me.lblProducto.Location = New System.Drawing.Point(16, 70)
         Me.lblProducto.Name = "lblProducto"
         Me.lblProducto.Size = New System.Drawing.Size(724, 20)
@@ -370,7 +370,7 @@ Partial Class PuntoDeVenta
         '
         'Label15
         '
-        Me.Label15.ForeColor = System.Drawing.Color.FromArgb(CType(CType(107, Byte), Integer), CType(CType(114, Byte), Integer), CType(CType(128, Byte), Integer))
+        Me.Label15.ForeColor = System.Drawing.Color.FromArgb(CType(CType(90, Byte), Integer), CType(CType(98, Byte), Integer), CType(CType(112, Byte), Integer))
         Me.Label15.Location = New System.Drawing.Point(16, 66)
         Me.Label15.Name = "Label15"
         Me.Label15.Size = New System.Drawing.Size(84, 18)
@@ -493,7 +493,7 @@ Partial Class PuntoDeVenta
         'Label14
         '
         Me.Label14.Font = New System.Drawing.Font("Segoe UI Semibold", 8.5!)
-        Me.Label14.ForeColor = System.Drawing.Color.FromArgb(CType(CType(107, Byte), Integer), CType(CType(114, Byte), Integer), CType(CType(128, Byte), Integer))
+        Me.Label14.ForeColor = System.Drawing.Color.FromArgb(CType(CType(90, Byte), Integer), CType(CType(98, Byte), Integer), CType(CType(112, Byte), Integer))
         Me.Label14.Location = New System.Drawing.Point(20, 138)
         Me.Label14.Name = "Label14"
         Me.Label14.Size = New System.Drawing.Size(120, 20)
@@ -580,7 +580,7 @@ Partial Class PuntoDeVenta
         Me.btnCobrar.FlatStyle = System.Windows.Forms.FlatStyle.Flat
         Me.btnCobrar.Font = New System.Drawing.Font("Segoe UI Semibold", 9.5!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
         Me.btnCobrar.UseVisualStyleBackColor = False
-        Me.btnCobrar.BackColor = System.Drawing.Color.FromArgb(CType(CType(22, Byte), Integer), CType(CType(163, Byte), Integer), CType(CType(74, Byte), Integer))
+        Me.btnCobrar.BackColor = System.Drawing.Color.FromArgb(CType(CType(21, Byte), Integer), CType(CType(128, Byte), Integer), CType(CType(61, Byte), Integer))
         Me.btnCobrar.ForeColor = System.Drawing.Color.White
         Me.btnCobrar.FlatAppearance.BorderSize = 0
         Me.btnCobrar.Font = New System.Drawing.Font("Segoe UI Semibold", 13.0!)
@@ -621,7 +621,7 @@ Partial Class PuntoDeVenta
         'lblEstado
         '
         Me.lblEstado.Anchor = CType((((System.Windows.Forms.AnchorStyles.Top Or System.Windows.Forms.AnchorStyles.Bottom) Or System.Windows.Forms.AnchorStyles.Left) Or System.Windows.Forms.AnchorStyles.Right), System.Windows.Forms.AnchorStyles)
-        Me.lblEstado.ForeColor = System.Drawing.Color.FromArgb(CType(CType(107, Byte), Integer), CType(CType(114, Byte), Integer), CType(CType(128, Byte), Integer))
+        Me.lblEstado.ForeColor = System.Drawing.Color.FromArgb(CType(CType(90, Byte), Integer), CType(CType(98, Byte), Integer), CType(CType(112, Byte), Integer))
         Me.lblEstado.Location = New System.Drawing.Point(20, 490)
         Me.lblEstado.Name = "lblEstado"
         Me.lblEstado.Size = New System.Drawing.Size(260, 72)
@@ -634,8 +634,8 @@ Partial Class PuntoDeVenta
         '
         'PuntoDeVenta
         '
-        Me.AutoScaleDimensions = New System.Drawing.SizeF(7.0!, 15.0!)
-        Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font
+        Me.AutoScaleDimensions = New System.Drawing.SizeF(96.0!, 96.0!)
+        Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi
         Me.BackColor = System.Drawing.Color.FromArgb(CType(CType(243, Byte), Integer), CType(CType(244, Byte), Integer), CType(CType(246, Byte), Integer))
         Me.ClientSize = New System.Drawing.Size(1120, 650)
         Me.Controls.Add(Me.label8)

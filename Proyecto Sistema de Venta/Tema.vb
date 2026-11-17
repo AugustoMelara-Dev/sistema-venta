@@ -13,17 +13,61 @@ Public NotInheritable Class Tema
     End Sub
 
     ' ------------------------------------------------------------------ Colores
-    Public Shared ReadOnly Fondo As Color = Color.FromArgb(243, 244, 246)
-    Public Shared ReadOnly Tarjeta As Color = Color.White
-    Public Shared ReadOnly Texto As Color = Color.FromArgb(17, 24, 39)
-    Public Shared ReadOnly Tenue As Color = Color.FromArgb(107, 114, 128)
-    Public Shared ReadOnly Borde As Color = Color.FromArgb(229, 231, 235)
-    Public Shared ReadOnly Acento As Color = Color.FromArgb(37, 99, 235)
-    Public Shared ReadOnly Exito As Color = Color.FromArgb(22, 163, 74)
-    Public Shared ReadOnly Peligro As Color = Color.FromArgb(220, 38, 38)
-    Public Shared ReadOnly Lateral As Color = Color.FromArgb(17, 24, 39)
-    Public Shared ReadOnly FilaAgotada As Color = Color.FromArgb(254, 226, 226)
-    Public Shared ReadOnly FilaBaja As Color = Color.FromArgb(254, 243, 199)
+    Public Shared ReadOnly Property Fondo As Color
+        Get
+            Return If(AltoContraste, SystemColors.Window, Color.FromArgb(243, 244, 246))
+        End Get
+    End Property
+    Public Shared ReadOnly Property Tarjeta As Color
+        Get
+            Return If(AltoContraste, SystemColors.Window, Color.White)
+        End Get
+    End Property
+    Public Shared ReadOnly Property Texto As Color
+        Get
+            Return If(AltoContraste, SystemColors.WindowText, Color.FromArgb(17, 24, 39))
+        End Get
+    End Property
+    Public Shared ReadOnly Property Tenue As Color       ' 5,6:1 sobre el fondo (WCAG AA)
+        Get
+            Return If(AltoContraste, SystemColors.WindowText, Color.FromArgb(90, 98, 112))
+        End Get
+    End Property
+    Public Shared ReadOnly Property Borde As Color
+        Get
+            Return If(AltoContraste, SystemColors.WindowFrame, Color.FromArgb(229, 231, 235))
+        End Get
+    End Property
+    Public Shared ReadOnly Property Acento As Color
+        Get
+            Return If(AltoContraste, SystemColors.Highlight, Color.FromArgb(37, 99, 235))
+        End Get
+    End Property
+    Public Shared ReadOnly Property Exito As Color       ' 5:1 sobre blanco, también como texto
+        Get
+            Return If(AltoContraste, SystemColors.WindowText, Color.FromArgb(21, 128, 61))
+        End Get
+    End Property
+    Public Shared ReadOnly Property Peligro As Color
+        Get
+            Return If(AltoContraste, SystemColors.WindowText, Color.FromArgb(220, 38, 38))
+        End Get
+    End Property
+    Public Shared ReadOnly Property Lateral As Color
+        Get
+            Return If(AltoContraste, SystemColors.Window, Color.FromArgb(17, 24, 39))
+        End Get
+    End Property
+    Public Shared ReadOnly Property FilaAgotada As Color
+        Get
+            Return If(AltoContraste, SystemColors.Window, Color.FromArgb(254, 226, 226))
+        End Get
+    End Property
+    Public Shared ReadOnly Property FilaBaja As Color
+        Get
+            Return If(AltoContraste, SystemColors.Window, Color.FromArgb(254, 243, 199))
+        End Get
+    End Property
 
     ' ------------------------------------------------------------------ Iconos (fuente de iconos de Windows)
     Public Const IcoVentas As Integer = &HE7BF
@@ -85,9 +129,21 @@ Public NotInheritable Class Tema
 
     ' ------------------------------------------------------------------ Aplicar a una pantalla
 
+    ''' <summary>
+    ''' True cuando Windows está en modo de alto contraste: entonces se usan los colores del sistema
+    ''' en lugar de los del tema. Para probarlo sin cambiar Windows: variable de entorno SISTEMAVENTA_ALTO_CONTRASTE=1.
+    ''' </summary>
+    Public Shared ReadOnly Property AltoContraste As Boolean
+        Get
+            Return SystemInformation.HighContrast OrElse Environment.GetEnvironmentVariable("SISTEMAVENTA_ALTO_CONTRASTE") = "1"
+        End Get
+    End Property
+
     ''' <summary>Da el acabado a una pantalla y a todo lo que contiene. Se puede llamar más de una vez.</summary>
     Public Shared Sub Aplicar(raiz As Control)
+        If AltoContraste AndAlso TypeOf raiz Is Form Then ColoresDelSistema(raiz)
         For Each c As Control In raiz.Controls
+            If AltoContraste Then ColoresDelSistema(c)
             If TypeOf c Is Button Then
                 PrepararBoton(DirectCast(c, Button))
             ElseIf TypeOf c Is DataGridView Then
@@ -95,8 +151,81 @@ Public NotInheritable Class Tema
             ElseIf TypeOf c Is Panel AndAlso Convert.ToString(c.Tag) = "tarjeta" Then
                 PrepararTarjeta(DirectCast(c, Panel))
             End If
+            NombrarAccesible(c)
             If c.HasChildren Then Aplicar(c)
         Next
+    End Sub
+
+    ' ------------------------------------------------------------------ Accesibilidad
+
+    ''' <summary>
+    ''' Da a cada campo y tabla el nombre de la etiqueta que lo acompaña, para que un lector de pantalla
+    ''' (Narrador, NVDA) diga "Contraseña, editar" en lugar de solo "editar".
+    ''' </summary>
+    Private Shared Sub NombrarAccesible(c As Control)
+        If Not String.IsNullOrEmpty(c.AccessibleName) Then Return
+        If Not (TypeOf c Is TextBoxBase OrElse TypeOf c Is ComboBox OrElse TypeOf c Is NumericUpDown OrElse
+                TypeOf c Is DateTimePicker OrElse TypeOf c Is DataGridView) Then Return
+        Dim etiqueta As Label = EtiquetaCercana(c)
+        If etiqueta IsNot Nothing Then c.AccessibleName = etiqueta.Text.Replace("&", "").Replace(vbCrLf, " ").TrimEnd(":"c, " "c)
+    End Sub
+
+    ''' <summary>La etiqueta del mismo contenedor que está justo encima o justo a la izquierda del control.</summary>
+    Private Shared Function EtiquetaCercana(c As Control) As Label
+        If c.Parent Is Nothing Then Return Nothing
+        Dim esc As Double = c.DeviceDpi / 96.0
+        Dim mejor As Label = Nothing
+        Dim mejorDistancia As Double = Double.MaxValue
+        For Each otro As Control In c.Parent.Controls
+            Dim lbl As Label = TryCast(otro, Label)
+            If lbl Is Nothing OrElse lbl.Text.Trim() = "" OrElse Not lbl.Visible AndAlso c.Visible Then Continue For
+            Dim distancia As Double = Double.MaxValue
+            ' Encima, alineada más o menos con el borde izquierdo (o el control ocupa todo el ancho).
+            If lbl.Bottom <= c.Top + 2 AndAlso c.Top - lbl.Bottom <= 44 * esc AndAlso
+               (Math.Abs(lbl.Left - c.Left) <= 28 * esc OrElse c.Dock = DockStyle.Fill) Then
+                distancia = c.Top - lbl.Bottom
+            End If
+            ' A la izquierda, en la misma fila.
+            Dim centro As Integer = c.Top + c.Height \ 2
+            If lbl.Right <= c.Left + 2 AndAlso c.Left - lbl.Right <= 240 * esc AndAlso
+               centro >= lbl.Top - 8 * esc AndAlso centro <= lbl.Bottom + 8 * esc Then
+                distancia = Math.Min(distancia, c.Left - lbl.Right)
+            End If
+            If distancia < mejorDistancia Then
+                mejorDistancia = distancia
+                mejor = lbl
+            End If
+        Next
+        Return mejor
+    End Function
+
+    ''' <summary>
+    ''' Marca el botón elegido de un grupo (menú, forma de pago, filtro) para el lector de pantalla
+    ''' y, en alto contraste, con "✓" porque ahí no se ve el color de fondo.
+    ''' </summary>
+    Public Shared Sub MarcarElegido(b As Button, elegido As Boolean, Optional descripcion As String = "Seleccionado")
+        b.AccessibleDescription = If(elegido, descripcion, Nothing)
+        If AltoContraste Then
+            Dim texto As String = b.Text.TrimStart("✓"c, " "c)
+            b.Text = If(elegido, "✓ " & texto, texto)
+        End If
+    End Sub
+
+    ''' <summary>En alto contraste cada control toma los colores que eligió el usuario en Windows.</summary>
+    Private Shared Sub ColoresDelSistema(c As Control)
+        If TypeOf c Is TextBoxBase OrElse TypeOf c Is ComboBox OrElse TypeOf c Is NumericUpDown OrElse TypeOf c Is ListBox Then
+            c.BackColor = SystemColors.Window
+            c.ForeColor = SystemColors.WindowText
+        ElseIf TypeOf c Is Button Then
+            Dim b As Button = DirectCast(c, Button)
+            b.FlatStyle = FlatStyle.System
+            b.UseVisualStyleBackColor = True
+            b.BackColor = SystemColors.Control
+            b.ForeColor = SystemColors.ControlText
+        Else
+            c.BackColor = SystemColors.Window
+            c.ForeColor = SystemColors.WindowText
+        End If
     End Sub
 
     Private Shared Function Nuevo(c As Control) As Boolean
@@ -112,6 +241,15 @@ Public NotInheritable Class Tema
             _preparados.Remove(DirectCast(sender, Control))
         End SyncLock
     End Sub
+
+    Private Shared ReadOnly _propFoco As PropertyInfo =
+        GetType(Control).GetProperty("ShowFocusCues", BindingFlags.Instance Or BindingFlags.NonPublic)
+
+    ''' <summary>Windows muestra el foco solo cuando se usa el teclado (igual que los botones normales).</summary>
+    Private Shared Function MostrarFoco(c As Control) As Boolean
+        If _propFoco Is Nothing Then Return True
+        Return CBool(_propFoco.GetValue(c, Nothing))
+    End Function
 
     Private Shared Sub SinParpadeo(c As Control)
         Dim p As PropertyInfo = GetType(Control).GetProperty("DoubleBuffered", BindingFlags.Instance Or BindingFlags.NonPublic)
@@ -199,9 +337,12 @@ Public NotInheritable Class Tema
                 End Using
             End If
         End Using
-        If b.Focused AndAlso b.Enabled AndAlso Not oscuro Then
-            Using ruta As GraphicsPath = Redondeado(New RectangleF(2.5F, 2.5F, b.Width - 5, b.Height - 5), 4 * escala)
-                Using pl As New Pen(Color.FromArgb(90, If(claro, Acento, Color.White)), 1)
+        ' Anillo de foco bien visible (también en el menú oscuro) para quien usa el teclado.
+        If b.Focused AndAlso b.Enabled AndAlso MostrarFoco(b) Then
+            Dim grosor As Single = Math.Max(2.0F, 2 * escala)
+            Dim margen As Single = grosor / 2 + 1.5F * escala
+            Using ruta As GraphicsPath = Redondeado(New RectangleF(margen, margen, b.Width - 2 * margen - 1, b.Height - 2 * margen - 1), 4 * escala)
+                Using pl As New Pen(If(claro, Acento, Color.White), grosor)
                     g.DrawPath(pl, ruta)
                 End Using
             End Using
@@ -285,8 +426,8 @@ Public NotInheritable Class Tema
         g.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
 
         Dim cab As DataGridViewCellStyle = g.ColumnHeadersDefaultCellStyle
-        cab.BackColor = Color.FromArgb(249, 250, 251)
-        cab.ForeColor = Color.FromArgb(75, 85, 99)
+        cab.BackColor = If(AltoContraste, SystemColors.Control, Color.FromArgb(249, 250, 251))
+        cab.ForeColor = If(AltoContraste, SystemColors.ControlText, Color.FromArgb(75, 85, 99))
         cab.SelectionBackColor = cab.BackColor
         cab.SelectionForeColor = cab.ForeColor
         cab.Font = New Font("Segoe UI Semibold", 9.0F)
@@ -296,8 +437,8 @@ Public NotInheritable Class Tema
         fila.BackColor = Tarjeta
         fila.ForeColor = Texto
         fila.Font = New Font("Segoe UI", 9.5F)
-        fila.SelectionBackColor = Color.FromArgb(219, 234, 254)
-        fila.SelectionForeColor = Texto
+        fila.SelectionBackColor = If(AltoContraste, SystemColors.Highlight, Color.FromArgb(219, 234, 254))
+        fila.SelectionForeColor = If(AltoContraste, SystemColors.HighlightText, Texto)
         fila.Padding = New Padding(6, 0, 6, 0)
     End Sub
 

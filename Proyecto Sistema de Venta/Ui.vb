@@ -1,7 +1,7 @@
 ''' <summary>
 ''' Piezas para armar pantallas por código con el mismo acabado que las del diseñador
 ''' (tarjetas blancas, botones planos redondeados, títulos). Los tamaños se escriben a 96 ppp
-''' y WinForms los escala solo al terminar (AutoScaleMode.Font), igual que en el diseñador.
+''' y WinForms los escala solo al terminar (AutoScaleMode.Dpi), igual que las pantallas del diseñador.
 ''' </summary>
 Public Module Ui
 
@@ -26,8 +26,8 @@ Public Module Ui
 
     ''' <summary>Termina de armar la pantalla y la escala según los ppp del monitor. Llamar al final del constructor.</summary>
     Public Sub TerminarPantalla(f As Form)
-        f.AutoScaleDimensions = New SizeF(7.0F, 15.0F)
-        f.AutoScaleMode = AutoScaleMode.Font
+        f.AutoScaleDimensions = New SizeF(96.0F, 96.0F)
+        f.AutoScaleMode = AutoScaleMode.Dpi
         f.ResumeLayout(False)
         f.PerformLayout()
     End Sub

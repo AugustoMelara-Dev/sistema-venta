@@ -46,9 +46,11 @@ Public Class Configuracion
             gbImpresora.Visible = False
             lblNota.Visible = False
             label8.Text = "CONEXIÓN A MYSQL"
-            btnGuardar.Location = New Point(gbBd.Left, gbBd.Bottom + 12)
-            btnCerrar.Location = New Point(btnGuardar.Right + 14, gbBd.Bottom + 12)
-            ClientSize = New Size(gbBd.Right + 20, btnGuardar.Bottom + 16)
+            Dim esc As Double = DeviceDpi / 96.0
+            Dim px As Func(Of Integer, Integer) = Function(v) CInt(Math.Round(v * esc))
+            btnGuardar.Location = New Point(gbBd.Left, gbBd.Bottom + px(12))
+            btnCerrar.Location = New Point(btnGuardar.Right + px(14), gbBd.Bottom + px(12))
+            ClientSize = New Size(gbBd.Right + px(20), btnGuardar.Bottom + px(16))
             FormBorderStyle = FormBorderStyle.FixedDialog
             MaximizeBox = False
             MinimizeBox = False

@@ -29,6 +29,21 @@ Pensado para una tienda pequeña: se vende con lector de código de barras, se i
 | **Usuarios** | Administradores y empleados; claves cifradas con PBKDF2 y cambio de clave obligatorio en el primer ingreso. Los empleados no ven la administración. |
 | **Configuración** | Datos del negocio, moneda, impuesto, descuento, impresora de tickets, papel de 58/80 mm, conexión MySQL y lector con celular. |
 
+## Accesibilidad y pantallas de alta resolución
+
+- **Nítido a cualquier escala de Windows** (100 %, 125 %, 150 %…): el programa declara escalado por monitor (`PerMonitorV2`) y todas las pantallas se escalan según los ppp del monitor.
+- **Lectores de pantalla** (Narrador, NVDA): cada campo y tabla toma el nombre de su etiqueta, el botón elegido se anuncia como "Seleccionado" o "Pantalla actual" y el gráfico de ventas tiene una descripción con el monto de cada día.
+- **Teclado**: anillo de foco visible en todos los botones (también en el menú oscuro), orden de tabulación de arriba hacia abajo y atajos de teclado en Ventas.
+- **Contraste**: textos secundarios y verdes con al menos 4,5:1 (WCAG AA). El estado del stock también se escribe ("Agotado", "Bajo mínimo"), no solo se colorea.
+- **Alto contraste de Windows**: el programa usa los colores del sistema y marca la opción elegida con "✓". Para probarlo sin cambiar Windows: variable de entorno `SISTEMAVENTA_ALTO_CONTRASTE=1`.
+
+<details>
+<summary>Ver la pantalla de Ventas en modo de alto contraste</summary>
+
+![Ventas en alto contraste](docs/capturas/alto-contraste.png)
+
+</details>
+
 ### Atajos en Ventas
 
 | Tecla | Acción |
