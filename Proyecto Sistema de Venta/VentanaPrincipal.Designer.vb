@@ -1,5 +1,5 @@
 ﻿<Global.Microsoft.VisualBasic.CompilerServices.DesignerGenerated()> _
-Partial Class Form1
+Partial Class VentanaPrincipal
     Inherits System.Windows.Forms.Form
 
     'Form reemplaza a Dispose para limpiar la lista de componentes.
@@ -311,7 +311,7 @@ Partial Class Form1
         Me.btnCerrarSesion.TabIndex = 18
         Me.btnCerrarSesion.Text = "Cerrar sesión"
         '
-        'Form1
+        'VentanaPrincipal
         '
         Me.AutoScaleDimensions = New System.Drawing.SizeF(7.0!, 15.0!)
         Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font
@@ -325,7 +325,7 @@ Partial Class Form1
         Me.MinimumSize = New System.Drawing.Size(1120, 680)
         Me.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen
         Me.WindowState = System.Windows.Forms.FormWindowState.Maximized
-        Me.Name = "Form1"
+        Me.Name = "VentanaPrincipal"
         Me.Text = "Sistema de Venta"
         Me.PanelContenedor.ResumeLayout(False)
         Me.PanelContenedor.PerformLayout()

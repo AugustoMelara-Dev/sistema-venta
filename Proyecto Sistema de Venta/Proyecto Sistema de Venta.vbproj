@@ -103,29 +103,29 @@
     <Compile Include="Datos\Ventas.vb" />
     <Compile Include="Escaner\LectorCodigos.vb" />
     <Compile Include="Escaner\ServidorEscaner.vb" />
-    <Compile Include="Form1.vb">
+    <Compile Include="VentanaPrincipal.vb">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="Form1.Designer.vb">
-      <DependentUpon>Form1.vb</DependentUpon>
+    <Compile Include="VentanaPrincipal.Designer.vb">
+      <DependentUpon>VentanaPrincipal.vb</DependentUpon>
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="Form2.Designer.vb">
-      <DependentUpon>Form2.vb</DependentUpon>
+    <Compile Include="Login.Designer.vb">
+      <DependentUpon>Login.vb</DependentUpon>
     </Compile>
-    <Compile Include="Form2.vb">
+    <Compile Include="Login.vb">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="Genero.Designer.vb">
-      <DependentUpon>Genero.vb</DependentUpon>
+    <Compile Include="Categorias.Designer.vb">
+      <DependentUpon>Categorias.vb</DependentUpon>
     </Compile>
-    <Compile Include="Genero.vb">
+    <Compile Include="Categorias.vb">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="Gestion de Venta.Designer.vb">
-      <DependentUpon>Gestion de Venta.vb</DependentUpon>
+    <Compile Include="PuntoDeVenta.Designer.vb">
+      <DependentUpon>PuntoDeVenta.vb</DependentUpon>
     </Compile>
-    <Compile Include="Gestion de Venta.vb">
+    <Compile Include="PuntoDeVenta.vb">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="Impresion\Ticket.vb" />
@@ -133,12 +133,6 @@
       <DependentUpon>LectorCelular.vb</DependentUpon>
     </Compile>
     <Compile Include="LectorCelular.vb">
-      <SubType>Form</SubType>
-    </Compile>
-    <Compile Include="LisProductos.Designer.vb">
-      <DependentUpon>LisProductos.vb</DependentUpon>
-    </Compile>
-    <Compile Include="LisProductos.vb">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="Productos.Designer.vb">
@@ -205,20 +199,17 @@
     <EmbeddedResource Include="Clientes.resx">
       <DependentUpon>Clientes.vb</DependentUpon>
     </EmbeddedResource>
-    <EmbeddedResource Include="Form1.resx">
-      <DependentUpon>Form1.vb</DependentUpon>
+    <EmbeddedResource Include="VentanaPrincipal.resx">
+      <DependentUpon>VentanaPrincipal.vb</DependentUpon>
     </EmbeddedResource>
-    <EmbeddedResource Include="Form2.resx">
-      <DependentUpon>Form2.vb</DependentUpon>
+    <EmbeddedResource Include="Login.resx">
+      <DependentUpon>Login.vb</DependentUpon>
     </EmbeddedResource>
-    <EmbeddedResource Include="Genero.resx">
-      <DependentUpon>Genero.vb</DependentUpon>
+    <EmbeddedResource Include="Categorias.resx">
+      <DependentUpon>Categorias.vb</DependentUpon>
     </EmbeddedResource>
-    <EmbeddedResource Include="Gestion de Venta.resx">
-      <DependentUpon>Gestion de Venta.vb</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Include="LisProductos.resx">
-      <DependentUpon>LisProductos.vb</DependentUpon>
+    <EmbeddedResource Include="PuntoDeVenta.resx">
+      <DependentUpon>PuntoDeVenta.vb</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Include="My Project\Resources.resx">
       <Generator>VbMyResourcesResXFileCodeGenerator</Generator>

@@ -7,7 +7,7 @@
 ''' - El celular envía los códigos por la red (ver ServidorEscaner) y llegan a CodigoDesdeCelular.
 ''' - El carrito vive en memoria; la venta se guarda en MySQL al cobrar.
 ''' </summary>
-Public Class Gestion_de_Venta
+Public Class PuntoDeVenta
 
     Private ReadOnly _carrito As New DataTable()
     Private _subtotal As Decimal
@@ -26,7 +26,7 @@ Public Class Gestion_de_Venta
     ' Inicio
     ' ------------------------------------------------------------------
 
-    Private Sub Gestion_de_Venta_Load(sender As Object, e As EventArgs) Handles MyBase.Load
+    Private Sub PuntoDeVenta_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         ConfigurarCarrito()
         txtcajero.Text = Seguridad.UsuarioActual
         CheckBox1.Text = "Descuento del " & AppConfig.DescuentoPorc.ToString("0.##") & "%"
@@ -44,7 +44,7 @@ Public Class Gestion_de_Venta
         TxtCodigoP.Select()
     End Sub
 
-    Private Sub Gestion_de_Venta_Disposed(sender As Object, e As EventArgs) Handles Me.Disposed
+    Private Sub PuntoDeVenta_Disposed(sender As Object, e As EventArgs) Handles Me.Disposed
         LectorCodigos.Quitar(Me)
     End Sub
 
@@ -588,7 +588,7 @@ Public Class Gestion_de_Venta
     ' Teclas rápidas y estado del lector
     ' ------------------------------------------------------------------
 
-    Private Sub Gestion_de_Venta_KeyDown(sender As Object, e As KeyEventArgs) Handles MyBase.KeyDown
+    Private Sub PuntoDeVenta_KeyDown(sender As Object, e As KeyEventArgs) Handles MyBase.KeyDown
         Select Case e.KeyCode
             Case Keys.F12
                 e.Handled = True

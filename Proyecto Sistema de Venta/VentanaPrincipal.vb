@@ -1,5 +1,5 @@
 ﻿''' <summary>Ventana principal: menú a la izquierda y la pantalla elegida a la derecha.</summary>
-Public Class Form1
+Public Class VentanaPrincipal
 
     Private _actual As Form = Nothing
     Private _cerrandoSesion As Boolean = False
@@ -8,7 +8,7 @@ Public Class Form1
     Private ReadOnly btnInicio As New Button()
     Private ReadOnly btnCaja As New Button()
 
-    Private Sub Form1_Load(sender As Object, e As EventArgs) Handles MyBase.Load
+    Private Sub VentanaPrincipal_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         Me.Text = AppConfig.NegocioNombre & " - Sistema de Venta"
         lblMarca.Text = AppConfig.NegocioNombre
         lblUsuario.Text = Seguridad.UsuarioActual
@@ -41,7 +41,7 @@ Public Class Form1
         If admin Then
             Abrir(btnInicio, New PantallaInicio())
         Else
-            Abrir(btnVentas, New Gestion_de_Venta())
+            Abrir(btnVentas, New PuntoDeVenta())
         End If
     End Sub
 
@@ -119,10 +119,10 @@ Public Class Form1
                          "     ·     Lector con celular: " & If(ServidorEscaner.Activo, "encendido", "apagado")
     End Sub
 
-    Private Sub Form1_FormClosed(sender As Object, e As FormClosedEventArgs) Handles MyBase.FormClosed
+    Private Sub VentanaPrincipal_FormClosed(sender As Object, e As FormClosedEventArgs) Handles MyBase.FormClosed
         ServidorEscaner.Detener()
         If _cerrandoSesion Then
-            Dim login As New form2()
+            Dim login As New Login()
             login.Show()
         End If
     End Sub
@@ -130,7 +130,7 @@ Public Class Form1
     ' ------------------------------------------------------------------ Menú
 
     Private Sub btnVentas_Click(sender As Object, e As EventArgs) Handles btnVentas.Click
-        Abrir(btnVentas, New Gestion_de_Venta())
+        Abrir(btnVentas, New PuntoDeVenta())
     End Sub
 
     Private Sub btnProductos_Click(sender As Object, e As EventArgs) Handles btnProductos.Click
@@ -142,7 +142,7 @@ Public Class Form1
     End Sub
 
     Private Sub btnCategorias_Click(sender As Object, e As EventArgs) Handles btnCategorias.Click
-        Abrir(btnCategorias, New Genero())
+        Abrir(btnCategorias, New Categorias())
     End Sub
 
     Private Sub btnLista_Click(sender As Object, e As EventArgs) Handles btnLista.Click
