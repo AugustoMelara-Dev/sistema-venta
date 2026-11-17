@@ -70,6 +70,7 @@ Public Class Usuarios
         Dim debeCambiar As Integer = If(String.Equals(nombre, Seguridad.UsuarioActual, StringComparison.OrdinalIgnoreCase), 0, 1)
 
         Try
+            Seguridad.ExigirAdministrador("administrar usuarios")
             Dim existe As Boolean = Convert.ToInt64(BD.Escalar("SELECT COUNT(*) FROM usuarios WHERE codigo = @c", "@c", codigo)) > 0
             If existe Then
                 If Not Util.Confirmar("Ya existe el usuario con código " & codigo & ". ¿Actualizar su nombre, contraseña y tipo?", "Usuarios") Then Return
@@ -99,7 +100,9 @@ Public Class Usuarios
             Return
         End If
         Try
-            BD.Ejecutar("UPDATE usuarios SET activo = @a WHERE codigo = @c",
+            Seguridad.ExigirAdministrador("administrar usuarios")
+            ' Al activar también se quita un bloqueo por intentos fallidos.
+            BD.Ejecutar("UPDATE usuarios SET activo = @a, intentos_fallidos = 0, bloqueado_hasta = NULL WHERE codigo = @c",
                         "@a", If(activar, 1, 0), "@c", Convert.ToString(fila.Cells("Código").Value))
             CargarLista()
         Catch ex As Exception

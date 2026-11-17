@@ -169,6 +169,8 @@ Public Module BD
         AsegurarColumna(cn, nombreBd, "ventas", "anulada_motivo", "VARCHAR(255) NOT NULL DEFAULT ''")
         AsegurarColumna(cn, nombreBd, "productos", "costo", "DECIMAL(12,2) NOT NULL DEFAULT 0")
         AsegurarColumna(cn, nombreBd, "usuarios", "cambiar_clave", "TINYINT(1) NOT NULL DEFAULT 0")
+        AsegurarColumna(cn, nombreBd, "usuarios", "intentos_fallidos", "INT NOT NULL DEFAULT 0")
+        AsegurarColumna(cn, nombreBd, "usuarios", "bloqueado_hasta", "DATETIME NULL")
     End Sub
 
     Private Sub AsegurarColumna(cn As MySqlConnection, nombreBd As String, tabla As String, columna As String, definicion As String)
@@ -184,6 +186,81 @@ Public Module BD
             cmd.ExecuteNonQuery()
         End Using
     End Sub
+
+    ''' <summary>Usuario de MySQL que crea el programa para no trabajar con root.</summary>
+    Public Const UsuarioPropio As String = "pos_app"
+
+    ''' <summary>
+    ''' Si el programa se conecta como root a un MySQL de esta misma computadora, crea el usuario
+    ''' "pos_app" con una clave aleatoria y permisos solo sobre la base del sistema (no puede borrar
+    ''' la base, ver otras bases ni crear usuarios), y desde ahí se conecta con él.
+    ''' Si "pos_app" ya existe (por ejemplo, lo creó otra caja) no se toca, para no romper esa caja.
+    ''' Devuelve True si se cambió la conexión.
+    ''' </summary>
+    Public Function UsarUsuarioPropio() As Boolean
+        If Not String.Equals(AppConfig.BdUsuario, "root", StringComparison.OrdinalIgnoreCase) Then Return False
+        Dim servidor As String = AppConfig.BdServidor.Trim().ToLowerInvariant()
+        If servidor <> "localhost" AndAlso servidor <> "127.0.0.1" AndAlso servidor <> "::1" Then Return False
+
+        Dim nombreBd As String = AppConfig.BdNombre
+        Dim hosts() As String = {"localhost", "127.0.0.1", "::1"}
+        Dim clave As String = ClaveAleatoria(24)
+        Using cn As New MySqlConnection(CadenaConexion(False))
+            cn.Open()
+            Using cmd As New MySqlCommand("SELECT COUNT(*) FROM mysql.user WHERE User = @u", cn)
+                cmd.Parameters.AddWithValue("@u", UsuarioPropio)
+                If Convert.ToInt64(cmd.ExecuteScalar()) > 0 Then Return False
+            End Using
+            ' nombreBd ya se validó en AsegurarEsquema (solo letras, números y guion bajo).
+            For Each h As String In hosts
+                Using cmd As New MySqlCommand("CREATE USER '" & UsuarioPropio & "'@'" & h & "' IDENTIFIED BY @p", cn)
+                    cmd.Parameters.AddWithValue("@p", clave)
+                    cmd.ExecuteNonQuery()
+                End Using
+                Using cmd As New MySqlCommand(
+                    "GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES ON `" & nombreBd.Replace("_", "\_") & "`.* TO '" &
+                    UsuarioPropio & "'@'" & h & "'", cn)
+                    cmd.ExecuteNonQuery()
+                End Using
+            Next
+        End Using
+
+        ' Se prueba la conexión nueva antes de guardarla; si falla, se deshace todo.
+        Dim claveRoot As String = AppConfig.BdClave
+        AppConfig.BdUsuario = UsuarioPropio
+        AppConfig.BdClave = clave
+        Try
+            Using prueba As MySqlConnection = Abrir()
+            End Using
+            AppConfig.Guardar()
+            Return True
+        Catch
+            AppConfig.BdUsuario = "root"
+            AppConfig.BdClave = claveRoot
+            Using cn As New MySqlConnection(CadenaConexion(False))
+                cn.Open()
+                For Each h As String In hosts
+                    Using cmd As New MySqlCommand("DROP USER IF EXISTS '" & UsuarioPropio & "'@'" & h & "'", cn)
+                        cmd.ExecuteNonQuery()
+                    End Using
+                Next
+            End Using
+            Throw
+        End Try
+    End Function
+
+    Private Function ClaveAleatoria(largo As Integer) As String
+        Const letras As String = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789"
+        Dim datos(largo - 1) As Byte
+        Using rng As System.Security.Cryptography.RandomNumberGenerator = System.Security.Cryptography.RandomNumberGenerator.Create()
+            rng.GetBytes(datos)
+        End Using
+        Dim sb As New System.Text.StringBuilder()
+        For Each b As Byte In datos
+            sb.Append(letras(b Mod letras.Length))
+        Next
+        Return sb.ToString()
+    End Function
 
     Private Sub CrearUsuariosIniciales(cn As MySqlConnection)
         ' Usuarios de demostración (código, nombre, clave, tipo).

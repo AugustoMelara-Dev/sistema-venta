@@ -132,6 +132,14 @@ Public Class Configuracion
     End Sub
 
     Private Sub btnGuardar_Click(sender As Object, e As EventArgs) Handles btnGuardar.Click
+        If Not SoloConexion Then
+            Try
+                Seguridad.ExigirAdministrador("cambiar la configuración")
+            Catch ex As Exception
+                Util.Advertir(BD.MensajeError(ex), "Configuración")
+                Return
+            End Try
+        End If
         If Not AplicarBd() Then Return
         If Not SoloConexion Then
             If Not AplicarNegocio() Then Return
