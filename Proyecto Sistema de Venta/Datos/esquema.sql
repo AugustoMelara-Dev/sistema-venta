@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS usuarios (
   clave_hash VARCHAR(255) NOT NULL,
   tipo VARCHAR(20) NOT NULL DEFAULT 'Empleado',
   activo TINYINT(1) NOT NULL DEFAULT 1,
+  cambiar_clave TINYINT(1) NOT NULL DEFAULT 0,
   creado DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uq_usuarios_codigo (codigo),

@@ -1,5 +1,5 @@
 ﻿<Global.Microsoft.VisualBasic.CompilerServices.DesignerGenerated()> _
-Partial Class Genero
+Partial Class Categorias
     Inherits System.Windows.Forms.Form
 
     'Form reemplaza a Dispose para limpiar la lista de componentes.
@@ -164,7 +164,7 @@ Partial Class Genero
         Me.DataGridView1.Size = New System.Drawing.Size(692, 550)
         Me.DataGridView1.TabIndex = 10
         '
-        'Genero
+        'Categorias
         '
         Me.AutoScaleDimensions = New System.Drawing.SizeF(7.0!, 15.0!)
         Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font
@@ -175,7 +175,7 @@ Partial Class Genero
         Me.Controls.Add(Me.PanelLista)
         Me.Font = New System.Drawing.Font("Segoe UI", 9!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
         Me.ForeColor = System.Drawing.Color.FromArgb(CType(CType(17, Byte), Integer), CType(CType(24, Byte), Integer), CType(CType(39, Byte), Integer))
-        Me.Name = "Genero"
+        Me.Name = "Categorias"
         Me.Text = "Categorías"
         Me.PanelForm.ResumeLayout(False)
         Me.PanelForm.PerformLayout()

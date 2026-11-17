@@ -1,5 +1,5 @@
 ﻿<Global.Microsoft.VisualBasic.CompilerServices.DesignerGenerated()> _
-Partial Class form2
+Partial Class Login
     Inherits System.Windows.Forms.Form
 
     'Form reemplaza a Dispose para limpiar la lista de componentes.
@@ -159,7 +159,7 @@ Partial Class form2
         Me.btnConexion.TabIndex = 11
         Me.btnConexion.Text = "Conexión a MySQL"
         '
-        'form2
+        'Login
         '
         Me.AutoScaleDimensions = New System.Drawing.SizeF(7.0!, 15.0!)
         Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font
@@ -182,7 +182,7 @@ Partial Class form2
         Me.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen
         Me.BackColor = System.Drawing.Color.White
         Me.AcceptButton = Me.BtnIngresar
-        Me.Name = "form2"
+        Me.Name = "Login"
         Me.Text = "Iniciar sesión"
         Me.PanelMarca.ResumeLayout(False)
         Me.PanelMarca.PerformLayout()

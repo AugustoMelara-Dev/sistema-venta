@@ -1,5 +1,5 @@
 ﻿<Global.Microsoft.VisualBasic.CompilerServices.DesignerGenerated()> _
-Partial Class Gestion_de_Venta
+Partial Class PuntoDeVenta
     Inherits System.Windows.Forms.Form
 
     'Form reemplaza a Dispose para limpiar la lista de componentes.
@@ -632,7 +632,7 @@ Partial Class Gestion_de_Venta
         Me.Timer1.Enabled = True
         Me.Timer1.Interval = 2000
         '
-        'Gestion_de_Venta
+        'PuntoDeVenta
         '
         Me.AutoScaleDimensions = New System.Drawing.SizeF(7.0!, 15.0!)
         Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font
@@ -649,7 +649,7 @@ Partial Class Gestion_de_Venta
         Me.Font = New System.Drawing.Font("Segoe UI", 9!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
         Me.ForeColor = System.Drawing.Color.FromArgb(CType(CType(17, Byte), Integer), CType(CType(24, Byte), Integer), CType(CType(39, Byte), Integer))
         Me.KeyPreview = True
-        Me.Name = "Gestion_de_Venta"
+        Me.Name = "PuntoDeVenta"
         Me.Text = "Ventas"
         Me.GroupBox3.ResumeLayout(False)
         Me.GroupBox3.PerformLayout()

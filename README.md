@@ -3,6 +3,18 @@
 Punto de venta de escritorio para Windows hecho en **VB.NET (WinForms, .NET Framework 4.8.1)** con base de datos **MySQL / MariaDB**.
 Pensado para una tienda pequeña: se vende con lector de código de barras, se imprime el ticket en impresora térmica y se controla la caja y el inventario.
 
+![Panel de inicio](docs/capturas/inicio.png)
+
+## Capturas
+
+| Ventas con lector de código de barras | Caja: turno, movimientos y efectivo esperado |
+| --- | --- |
+| ![Ventas](docs/capturas/ventas.png) | ![Caja](docs/capturas/caja.png) |
+| **Inventario con filtros y kardex** | **Historial de ventas con anulación** |
+| ![Inventario](docs/capturas/inventario.png) | ![Historial de ventas](docs/capturas/historial.png) |
+
+> Las capturas usan los datos de demostración que trae el programa (productos y clientes ficticios).
+
 ## Funciones
 
 | Módulo | Qué hace |
@@ -14,7 +26,7 @@ Pensado para una tienda pequeña: se vende con lector de código de barras, se i
 | **Inventario** | Existencias con filtros (con stock, bajo mínimo, agotados), valor del inventario, **entrada de mercadería**, **ajuste por conteo físico** y **kardex** por producto. |
 | **Clientes / Categorías** | Mantenimiento de clientes y categorías. |
 | **Historial de ventas** | Ventas por rango de fechas con detalle, totales por forma de pago, reimpresión, exportación a Excel (CSV) y **anulación de ventas** (devuelve el stock y queda registrada). |
-| **Usuarios** | Administradores y empleados; claves cifradas con PBKDF2. Los empleados no ven la administración. |
+| **Usuarios** | Administradores y empleados; claves cifradas con PBKDF2 y cambio de clave obligatorio en el primer ingreso. Los empleados no ven la administración. |
 | **Configuración** | Datos del negocio, moneda, impuesto, descuento, impresora de tickets, papel de 58/80 mm, conexión MySQL y lector con celular. |
 
 ### Atajos en Ventas
@@ -35,14 +47,22 @@ Pensado para una tienda pequeña: se vende con lector de código de barras, se i
 - MySQL 5.7+ o MariaDB 10.3+ (lo más fácil: [XAMPP](https://www.apachefriends.org/)).
 - Para compilar: Visual Studio 2022 o posterior con la carga de trabajo **Desarrollo de escritorio de .NET**.
 
-## Puesta en marcha
+## Descargar y probar
 
-1. Encienda MySQL (en XAMPP, botón **Start** de MySQL).
-2. Abra `Proyecto Sistema de Venta.sln` en Visual Studio y presione **F5**. Los paquetes NuGet (MySql.Data y ZXing.Net) se descargan solos.
-3. Al abrir, el programa **crea la base `sistema_venta` y sus tablas** automáticamente y carga productos y clientes de ejemplo.
+1. Descargue el `.zip` de la última versión en **[Releases](../../releases)** y descomprímalo.
+2. Encienda MySQL (en XAMPP, botón **Start** de MySQL).
+3. Abra `Proyecto Sistema de Venta.exe`. El programa **crea la base `sistema_venta` y sus tablas** automáticamente y carga productos y clientes de demostración.
    Si MySQL no usa `root` sin clave en `localhost:3306`, use el botón **Conexión a MySQL** de la pantalla de inicio de sesión.
-4. Inicie sesión con el administrador de ejemplo: usuario **`Augusto`**, clave **`admin`**.
-   > Cambie las claves de los usuarios de ejemplo en **Usuarios** antes de usar el sistema en un negocio real.
+4. Inicie sesión con uno de los usuarios de demostración. La primera vez, el sistema pide elegir una contraseña nueva.
+
+| Usuario | Clave inicial | Tipo |
+| --- | --- | --- |
+| `admin` | `admin` | Administrador (ve todo) |
+| `cajero` | `cajero` | Empleado (todo menos la administración) |
+
+## Compilar desde el código
+
+Abra `Proyecto Sistema de Venta.sln` en Visual Studio y presione **F5**. Los paquetes NuGet (MySql.Data y ZXing.Net) se descargan solos.
 
 La configuración local (servidor MySQL, impresora, datos del negocio) se guarda en `%AppData%\SistemaVentaPcPlanet\config.ini`, no en el repositorio.
 
@@ -53,7 +73,7 @@ nuget restore "Proyecto Sistema de Venta.sln"
 msbuild "Proyecto Sistema de Venta.sln" /p:Configuration=Release
 ```
 
-El programa queda en `Proyecto Sistema de Venta/bin/Release/`. Cada `push` a `main` también lo compila en GitHub Actions y deja el `.exe` como artefacto descargable.
+El programa queda en `Proyecto Sistema de Venta/bin/Release/`. El flujo de GitHub Actions (`.github/workflows/build.yml`) hace la misma compilación en cada `push` a `main`.
 
 ## Flujo de trabajo diario
 
@@ -70,8 +90,15 @@ Proyecto Sistema de Venta/
 ├─ Impresion/        Armado e impresión de tickets (ESC/POS y Windows), códigos de barras
 ├─ Escaner/          Servidor local para usar la cámara del celular como lector
 ├─ Pantalla*.vb      Pantallas armadas por código (Inicio, Caja, Inventario)
-├─ Ui.vb, Tema.vb    Estilo visual común (colores, botones, tarjetas, tablas, iconos)
-└─ *.vb              Resto de pantallas (diseñador de WinForms)
+├─ Ui.vb, Tema.vb    Estilo visual común (colores, botones, tarjetas, tablas, iconos, diálogos)
+├─ Login.vb          Inicio de sesión (prepara la base y pide cambiar la clave si hace falta)
+├─ VentanaPrincipal.vb  Menú lateral y contenedor de pantallas
+├─ PuntoDeVenta.vb   Pantalla de ventas (carrito, pago, ticket)
+└─ *.vb              Productos, Clientes, Categorías, Usuarios, Configuración, Historial…
 ```
 
 La base de datos se actualiza sola: al iniciar, `BD.AsegurarEsquema` crea las tablas que falten y agrega columnas nuevas a bases de versiones anteriores, sin borrar datos.
+
+## Licencia
+
+[MIT](LICENSE).

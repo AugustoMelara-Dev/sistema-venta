@@ -1,7 +1,7 @@
 ﻿''' <summary>Mantenimiento de géneros (categorías de producto).</summary>
-Public Class Genero
+Public Class Categorias
 
-    Private Sub Genero_Load(sender As Object, e As EventArgs) Handles MyBase.Load
+    Private Sub Categorias_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         Util.PrepararGrilla(DataGridView1)
         CargarDatos()
     End Sub

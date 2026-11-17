@@ -211,4 +211,84 @@ Public Module Ui
         End Using
     End Function
 
+    ''' <summary>
+    ''' Pide una contraseña nueva dos veces. Devuelve Nothing si se cancela.
+    ''' "claveActual" evita que se repita la misma clave.
+    ''' </summary>
+    Public Function PedirClaveNueva(propietario As IWin32Window, usuario As String, claveActual As String) As String
+        Using f As New Form()
+            f.SuspendLayout()
+            f.Text = "Cambiar contraseña"
+            f.FormBorderStyle = FormBorderStyle.FixedDialog
+            f.MaximizeBox = False : f.MinimizeBox = False : f.ShowIcon = False : f.ShowInTaskbar = False
+            f.StartPosition = FormStartPosition.CenterParent
+            f.BackColor = Color.White
+            f.Font = New Font("Segoe UI", 10.0F)
+            f.ClientSize = New Size(400, 290)
+            f.Padding = New Padding(20, 16, 20, 16)
+
+            Dim lbl As Label = Etiqueta("Hola, " & usuario & ". Por seguridad, elija una contraseña nueva antes de continuar.", False, 10.0F)
+            lbl.Dock = DockStyle.Top : lbl.Height = 52
+            Dim lbl1 As Label = Etiqueta("Contraseña nueva (mínimo " & Seguridad.LargoMinimoClave & " caracteres)", True, 9.0F)
+            lbl1.Dock = DockStyle.Top : lbl1.Height = 26 : lbl1.TextAlign = ContentAlignment.BottomLeft
+            Dim txt1 As New TextBox() With {.Dock = DockStyle.Top, .UseSystemPasswordChar = True, .MaxLength = 100,
+                                            .AccessibleName = "Contraseña nueva"}
+            Dim lbl2 As Label = Etiqueta("Repita la contraseña", True, 9.0F)
+            lbl2.Dock = DockStyle.Top : lbl2.Height = 30 : lbl2.TextAlign = ContentAlignment.BottomLeft
+            Dim txt2 As New TextBox() With {.Dock = DockStyle.Top, .UseSystemPasswordChar = True, .MaxLength = 100,
+                                            .AccessibleName = "Repita la contraseña"}
+            Dim lblError As Label = Etiqueta("", False, 9.0F)
+            lblError.ForeColor = Tema.Peligro
+            lblError.Dock = DockStyle.Top : lblError.Height = 30 : lblError.TextAlign = ContentAlignment.MiddleLeft
+
+            Dim ok As Button = Boton("Guardar", EstiloBoton.Primario, 0, 110)
+            Dim cancelar As Button = Boton("Cancelar", EstiloBoton.Secundario, 0, 110)
+            cancelar.DialogResult = System.Windows.Forms.DialogResult.Cancel
+            Dim botones As New FlowLayoutPanel()
+            botones.Dock = DockStyle.Bottom : botones.Height = 38
+            botones.FlowDirection = FlowDirection.RightToLeft
+            botones.Controls.Add(ok) : botones.Controls.Add(cancelar)
+            f.AcceptButton = ok : f.CancelButton = cancelar
+            txt1.TabIndex = 0 : txt2.TabIndex = 1 : botones.TabIndex = 2
+            ok.TabIndex = 0 : cancelar.TabIndex = 1
+            For Each l As Label In {lbl, lbl1, lbl2, lblError}
+                l.TabStop = False
+            Next
+
+            AddHandler ok.Click, Sub(s As Object, e As EventArgs)
+                                     Dim aviso As String = ""
+                                     If txt1.Text.Length < Seguridad.LargoMinimoClave Then
+                                         aviso = "La contraseña debe tener al menos " & Seguridad.LargoMinimoClave & " caracteres."
+                                     ElseIf txt1.Text <> txt2.Text Then
+                                         aviso = "Las dos contraseñas no coinciden."
+                                     ElseIf txt1.Text = claveActual Then
+                                         aviso = "La contraseña nueva debe ser distinta de la actual."
+                                     End If
+                                     If aviso = "" Then
+                                         f.DialogResult = System.Windows.Forms.DialogResult.OK
+                                     Else
+                                         lblError.Text = aviso
+                                         txt1.SelectAll()
+                                         txt1.Focus()
+                                     End If
+                                 End Sub
+
+            f.Controls.Add(botones)
+            f.Controls.Add(lblError)
+            f.Controls.Add(txt2)
+            f.Controls.Add(lbl2)
+            f.Controls.Add(txt1)
+            f.Controls.Add(lbl1)
+            f.Controls.Add(lbl)
+            f.AutoScaleDimensions = New SizeF(96.0F, 96.0F)
+            f.AutoScaleMode = AutoScaleMode.Dpi
+            f.ResumeLayout(False)
+            Tema.Aplicar(f)
+            AddHandler f.Shown, Sub(s As Object, e As EventArgs) txt1.Focus()
+
+            If f.ShowDialog(propietario) <> System.Windows.Forms.DialogResult.OK Then Return Nothing
+            Return txt1.Text
+        End Using
+    End Function
+
 End Module

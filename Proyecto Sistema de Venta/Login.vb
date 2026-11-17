@@ -2,11 +2,11 @@
 ''' Inicio de sesión. Al abrir prepara la base de datos MySQL (la crea si no existe)
 ''' y luego valida el usuario y la clave.
 ''' </summary>
-Public Class form2
+Public Class Login
 
     Private _baseLista As Boolean = False
 
-    Private Sub form2_Load(sender As Object, e As EventArgs) Handles MyBase.Load
+    Private Sub Login_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         lblMarca.Text = AppConfig.NegocioNombre
         Tema.Aplicar(Me)
         PrepararBase()
@@ -37,7 +37,7 @@ Public Class form2
         If Not _baseLista AndAlso Not PrepararBase() Then Return
 
         Try
-            Dim t As DataTable = BD.Consultar("SELECT nombre, clave_hash, tipo, activo FROM usuarios WHERE nombre = @n", "@n", nombre)
+            Dim t As DataTable = BD.Consultar("SELECT nombre, clave_hash, tipo, activo, cambiar_clave FROM usuarios WHERE nombre = @n", "@n", nombre)
             If t.Rows.Count = 0 OrElse Not Seguridad.VerificarClave(txtclave.Text, Convert.ToString(t.Rows(0)("clave_hash"))) Then
                 lblEstado.Text = "Usuario o contraseña incorrectos."
                 txtclave.SelectAll()
@@ -49,10 +49,21 @@ Public Class form2
                 Return
             End If
 
+            ' Usuarios de demostración o con clave puesta por el administrador: deben elegir una propia.
+            If Convert.ToBoolean(t.Rows(0)("cambiar_clave")) Then
+                Dim nueva As String = Ui.PedirClaveNueva(Me, Convert.ToString(t.Rows(0)("nombre")), txtclave.Text)
+                If nueva Is Nothing Then
+                    lblEstado.Text = "Debe cambiar la contraseña para poder entrar."
+                    Return
+                End If
+                BD.Ejecutar("UPDATE usuarios SET clave_hash = @h, cambiar_clave = 0 WHERE nombre = @n",
+                            "@h", Seguridad.CrearHash(nueva), "@n", nombre)
+            End If
+
             Seguridad.UsuarioActual = Convert.ToString(t.Rows(0)("nombre"))
             Seguridad.TipoActual = Convert.ToString(t.Rows(0)("tipo"))
 
-            Dim principal As New Form1()
+            Dim principal As New VentanaPrincipal()
             principal.Show()
             Me.Close()
         Catch ex As Exception

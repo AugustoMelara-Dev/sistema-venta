@@ -56,8 +56,8 @@ Public Class Usuarios
             Util.Advertir("Escriba el código y el nombre del usuario.", "Usuarios")
             Return
         End If
-        If clave.Length < 4 Then
-            Util.Advertir("La contraseña debe tener al menos 4 caracteres.", "Usuarios")
+        If clave.Length < Seguridad.LargoMinimoClave Then
+            Util.Advertir("La contraseña debe tener al menos " & Seguridad.LargoMinimoClave & " caracteres.", "Usuarios")
             txtclaveusuario.Focus()
             Return
         End If
@@ -66,17 +66,19 @@ Public Class Usuarios
             Return
         End If
         Dim tipo As String = cmbtipousuario.SelectedItem.ToString()
+        ' Si el administrador pone la clave de otra persona, esa persona debe cambiarla al entrar.
+        Dim debeCambiar As Integer = If(String.Equals(nombre, Seguridad.UsuarioActual, StringComparison.OrdinalIgnoreCase), 0, 1)
 
         Try
             Dim existe As Boolean = Convert.ToInt64(BD.Escalar("SELECT COUNT(*) FROM usuarios WHERE codigo = @c", "@c", codigo)) > 0
             If existe Then
                 If Not Util.Confirmar("Ya existe el usuario con código " & codigo & ". ¿Actualizar su nombre, contraseña y tipo?", "Usuarios") Then Return
-                BD.Ejecutar("UPDATE usuarios SET nombre = @n, clave_hash = @h, tipo = @t WHERE codigo = @c",
-                            "@n", nombre, "@h", Seguridad.CrearHash(clave), "@t", tipo, "@c", codigo)
+                BD.Ejecutar("UPDATE usuarios SET nombre = @n, clave_hash = @h, tipo = @t, cambiar_clave = @x WHERE codigo = @c",
+                            "@n", nombre, "@h", Seguridad.CrearHash(clave), "@t", tipo, "@x", debeCambiar, "@c", codigo)
                 Util.Informar("Usuario actualizado.", "Usuarios")
             Else
-                BD.Ejecutar("INSERT INTO usuarios (codigo, nombre, clave_hash, tipo) VALUES (@c, @n, @h, @t)",
-                            "@c", codigo, "@n", nombre, "@h", Seguridad.CrearHash(clave), "@t", tipo)
+                BD.Ejecutar("INSERT INTO usuarios (codigo, nombre, clave_hash, tipo, cambiar_clave) VALUES (@c, @n, @h, @t, @x)",
+                            "@c", codigo, "@n", nombre, "@h", Seguridad.CrearHash(clave), "@t", tipo, "@x", debeCambiar)
                 Util.Informar("Usuario guardado.", "Usuarios")
             End If
             Limpiar()

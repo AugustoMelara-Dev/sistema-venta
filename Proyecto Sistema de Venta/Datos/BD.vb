@@ -168,6 +168,7 @@ Public Module BD
         AsegurarColumna(cn, nombreBd, "ventas", "anulada_fecha", "DATETIME NULL")
         AsegurarColumna(cn, nombreBd, "ventas", "anulada_motivo", "VARCHAR(255) NOT NULL DEFAULT ''")
         AsegurarColumna(cn, nombreBd, "productos", "costo", "DECIMAL(12,2) NOT NULL DEFAULT 0")
+        AsegurarColumna(cn, nombreBd, "usuarios", "cambiar_clave", "TINYINT(1) NOT NULL DEFAULT 0")
     End Sub
 
     Private Sub AsegurarColumna(cn As MySqlConnection, nombreBd As String, tabla As String, columna As String, definicion As String)
@@ -185,20 +186,14 @@ Public Module BD
     End Sub
 
     Private Sub CrearUsuariosIniciales(cn As MySqlConnection)
-        ' Usuarios del sistema original (código, nombre, clave, tipo).
+        ' Usuarios de demostración (código, nombre, clave, tipo).
+        ' Ambos deben cambiar la clave la primera vez que inician sesión.
         Dim usuarios(,) As String = {
-            {"UR001", "Augusto", "admin", "Administrador"},
-            {"UR002", "Nahun", "usuario", "Empleado"},
-            {"UR003", "Oniel", "usuario", "Empleado"},
-            {"UR004", "Heber", "usuario", "Empleado"},
-            {"UR005", "Eslin", "usuario", "Empleado"},
-            {"UR006", "Alejandra", "usuario", "Empleado"},
-            {"UR007", "Anner Orester", "Empleado", "Empleado"},
-            {"UR008", "maria", "123", "Empleado"},
-            {"UR0011", "INEZ", "11", "Empleado"}
+            {"UR001", "admin", "admin", "Administrador"},
+            {"UR002", "cajero", "cajero", "Empleado"}
         }
         For i As Integer = 0 To usuarios.GetLength(0) - 1
-            Using cmd As New MySqlCommand("INSERT IGNORE INTO usuarios (codigo, nombre, clave_hash, tipo) VALUES (@c, @n, @h, @t)", cn)
+            Using cmd As New MySqlCommand("INSERT IGNORE INTO usuarios (codigo, nombre, clave_hash, tipo, cambiar_clave) VALUES (@c, @n, @h, @t, 1)", cn)
                 cmd.Parameters.AddWithValue("@c", usuarios(i, 0))
                 cmd.Parameters.AddWithValue("@n", usuarios(i, 1))
                 cmd.Parameters.AddWithValue("@h", Seguridad.CrearHash(usuarios(i, 2)))
