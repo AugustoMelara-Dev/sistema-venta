@@ -1,6 +1,6 @@
 # Pruebas
 
-El proyecto [`Pruebas/`](../Pruebas) usa MSTest y tiene **49 pruebas** en cuatro archivos. Corren en cada `push` a `main` en GitHub Actions.
+El proyecto [`Pruebas/`](../Pruebas) usa MSTest y tiene **62 pruebas** en cuatro archivos. Corren en cada `push` a `main` en GitHub Actions, contra un MySQL 8.0 real.
 
 ## Cómo correrlas
 
@@ -16,7 +16,7 @@ dotnet test Pruebas/Pruebas.vbproj
 
 Las pruebas de base de datos usan un MySQL real:
 
-- Crean una base temporal **`sistema_venta_pruebas`**, aplican el esquema y los datos iniciales, y **la borran al terminar**. No tocan la base real ni `config.ini`.
+- Crean una base temporal **`sistema_venta_pruebas`**, aplican el esquema, crean el primer administrador con los datos de ejemplo, y **la borran al terminar**. No tocan la base real, `config.ini` ni la carpeta de copias (usan una carpeta temporal).
 - Por omisión se conectan a `localhost:3306` como `root` sin contraseña (XAMPP).
 - Para otro servidor, use estas variables de entorno:
 
@@ -26,8 +26,10 @@ Las pruebas de base de datos usan un MySQL real:
 | `SISTEMAVENTA_PRUEBAS_PUERTO` | `3306` |
 | `SISTEMAVENTA_PRUEBAS_USUARIO` | `root` |
 | `SISTEMAVENTA_PRUEBAS_CLAVE` | vacía |
+| `SISTEMAVENTA_PRUEBAS_EXIGIR` | vacía; con `1`, si no hay MySQL las pruebas **fallan** en lugar de omitirse |
 
-- **Sin MySQL**, esas pruebas quedan como *omitidas*, no como fallidas. Es lo que pasa en GitHub Actions, que no tiene MySQL.
+- **Sin MySQL**, esas pruebas quedan como *omitidas*, no como fallidas, salvo con `SISTEMAVENTA_PRUEBAS_EXIGIR=1`.
+- **En GitHub Actions** el flujo instala MySQL 8.0 (`shogo82148/actions-setup-mysql`) y corre con `SISTEMAVENTA_PRUEBAS_EXIGIR=1`: una falla de conexión rompe la compilación en lugar de pasar desapercibida.
 
 ## Qué se prueba
 
@@ -74,7 +76,8 @@ Las pruebas de base de datos usan un MySQL real:
 | Prueba | Comprueba que |
 | --- | --- |
 | `ElEsquemaSePuedeAplicarDosVeces` | crear el esquema sobre una base existente no falla ni duplica |
-| `LosUsuariosDeDemostracionDebenCambiarLaClave` | `admin` y `cajero` empiezan con cambio de contraseña obligatorio |
+| `ElPrimerAdministrador_SoloSeCreaUnaVez` | con usuarios ya creados, un segundo "primer administrador" se rechaza |
+| `ElPrimerAdministrador_ExigeUnaClaveLarga` | una contraseña de menos de 8 caracteres se rechaza |
 | `GuardarVenta_DescuentaStockYAnotaElKardex` | una venta descuenta stock y deja el movimiento "Venta" |
 | `SinStockSuficiente_NoSeGuardaNada` | si una línea no tiene stock, no se guarda ninguna parte de la venta |
 | `DosVentas_TienenNumerosDistintos` | cada venta recibe su propio número |
@@ -87,12 +90,24 @@ Las pruebas de base de datos usan un MySQL real:
 | `EditarElStockDeUnProducto_QuedaEnElKardex` | editar el stock deja un movimiento "Ajuste" |
 | `EditarUnProductoQueNoExiste_DevuelveFalse` | actualizar un producto inexistente no crea uno nuevo |
 | `Caja_ElEsperadoSumaSoloElEfectivoDelTurno` | el resumen de caja suma solo el efectivo del turno abierto |
+| `VariasCajasVendenElUltimo_SoloUnaLoLogra` | varias ventas simultáneas del último artículo: solo una se guarda y el stock no queda negativo |
+| `MuchasVentasALaVez_ElStockCuadraConElKardex` | 8 ventas simultáneas descuentan bien el stock y el kardex termina en el mismo número |
+| `CobrarDosVecesElMismoCarrito_GuardaUnaSolaVenta` | reintentar el cobro con el mismo `uid` devuelve la misma venta y no descuenta stock otra vez |
+| `ElMismoCobroDesdeVariosHilos_GuardaUnaSolaVenta` | el mismo cobro enviado a la vez desde varios hilos crea una sola venta |
+| `AnularEnElMismoTurno_SaleDelCorte` | anular en el mismo turno quita la venta del efectivo esperado |
+| `AnularDespuesDelCierre_NoCambiaElCorteYDevuelveDelTurnoAbierto` | anular una venta en efectivo de un turno cerrado no cambia su corte y registra la devolución como salida del turno abierto |
+| `AnularConTarjetaDespuesDelCierre_NoMueveEfectivo` | anular con tarjeta tras el cierre no crea salidas de efectivo |
+| `UnaCopia_SeRestauraTalCual` | hacer una copia, cambiar datos y restaurar deja todo como estaba |
+| `UnArchivoQueNoEsCopia_NoSeRestaura` | un archivo que no es una copia del sistema se rechaza sin tocar los datos |
+| `UnEmpleado_NoPuedeRestaurar` | un empleado no puede restaurar copias |
+| `LasCopiasViejasSeBorran` | solo se conservan las últimas N copias |
 
 ## Qué no cubren las pruebas automáticas
 
 - Las pantallas (WinForms). Se revisan a mano, recorriendo cada pantalla con datos de demostración, también en modo de alto contraste.
 - La impresión física en una impresora térmica.
 - El lector con celular en un teléfono real.
+- Un corte de red real entre la caja y el servidor (se simula reintentando el cobro con el mismo `uid`).
 
 ## Agregar una prueba
 

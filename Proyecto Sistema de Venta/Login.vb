@@ -39,8 +39,55 @@ Public Class Login
         End Try
         ' La conexión solo se ofrece cuando hace falta (la primera instalación o si el servidor no responde).
         btnConexion.Visible = Not _baseLista
+        If _baseLista Then PedirPrimerAdministradorSiFalta()
         Return _baseLista
     End Function
+
+    ''' <summary>
+    ''' La primera vez no hay usuarios: quien instala crea el administrador con su propia
+    ''' contraseña. No existen usuarios con claves conocidas como admin/admin.
+    ''' </summary>
+    Private Sub PedirPrimerAdministradorSiFalta()
+        Try
+            If Not BD.FaltaPrimerUsuario() Then Return
+        Catch ex As Exception
+            BD.Registrar(ex)
+            Return
+        End Try
+        ' El formulario todavía se está cargando: se pide cuando ya está a la vista.
+        If Not Visible Then
+            AddHandler Shown, AddressOf AlMostrarPedirAdministrador
+            Return
+        End If
+        Do
+            Dim nombre As String = "", clave As String = "", ejemplos As Boolean = False
+            If Not Ui.PedirPrimerAdministrador(Me, nombre, clave, ejemplos) Then
+                lblEstado.Text = "Para empezar, cree el usuario administrador."
+                Return
+            End If
+            Try
+                Cursor = Cursors.WaitCursor
+                BD.CrearPrimerAdministrador(nombre, clave, ejemplos)
+                Txtnombre.Text = nombre
+                txtclave.Clear()
+                txtclave.Focus()
+                lblEstado.Text = "Listo. Entre con el usuario que acaba de crear."
+                Return
+            Catch ex As Exception
+                Dim mensaje As String = BD.MensajeError(ex)
+                lblEstado.Text = mensaje
+                If TypeOf ex Is InvalidOperationException Then Return
+                MessageBox.Show(Me, mensaje, "Primer uso", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+            Finally
+                Cursor = Cursors.Default
+            End Try
+        Loop
+    End Sub
+
+    Private Sub AlMostrarPedirAdministrador(sender As Object, e As EventArgs)
+        RemoveHandler Shown, AddressOf AlMostrarPedirAdministrador
+        PedirPrimerAdministradorSiFalta()
+    End Sub
 
     Private Sub BtnIngresar_Click(sender As Object, e As EventArgs) Handles BtnIngresar.Click
         Dim nombre As String = Txtnombre.Text.Trim()

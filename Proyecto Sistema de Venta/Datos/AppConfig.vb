@@ -314,4 +314,31 @@ Public NotInheritable Class AppConfig
         End Get
     End Property
 
+    ' ------------------------------------------------------ Copias de seguridad
+    ''' <summary>
+    ''' Carpeta de las copias automáticas. Conviene que sea otro disco, una memoria USB o una
+    ''' carpeta que se sincronice con la nube, para no perderlas si falla esta computadora.
+    ''' </summary>
+    Public Shared Property RespaldoCarpeta As String
+        Get
+            Dim c As String = Leer("respaldo.carpeta", "")
+            If c.Trim() = "" Then c = Path.Combine(Carpeta, "respaldos")
+            Return c
+        End Get
+        Set(value As String)
+            Escribir("respaldo.carpeta", If(value, "").Trim())
+        End Set
+    End Property
+
+    ''' <summary>Copias que se conservan; las más viejas se borran.</summary>
+    Public Shared Property RespaldoConservar As Integer
+        Get
+            Dim n As Integer = LeerEntero("respaldo.conservar", 30)
+            Return If(n < 1, 30, n)
+        End Get
+        Set(value As Integer)
+            Escribir("respaldo.conservar", value.ToString())
+        End Set
+    End Property
+
 End Class

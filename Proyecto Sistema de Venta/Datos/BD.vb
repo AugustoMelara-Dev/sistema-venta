@@ -173,14 +173,45 @@ Public Module BD
             EjecutarScript(cn, LeerRecurso("esquema.sql"))
             Migrar(cn, nombreBd)
 
-            Dim cuantos As Long
-            Using cmd As New MySqlCommand("SELECT COUNT(*) FROM usuarios", cn)
-                cuantos = Convert.ToInt64(cmd.ExecuteScalar())
+            ' "Consumidor final" se usa en cada venta sin cliente: siempre tiene que existir.
+            Using cmd As New MySqlCommand(
+                "INSERT IGNORE INTO clientes (codigo, nombre, direccion, ruc, dni, celular, mail, fecha_registro, fecha) " &
+                "VALUES ('CL001', 'Consumidor final', '', '', '', '', '', CURDATE(), CURDATE())", cn)
+                cmd.ExecuteNonQuery()
             End Using
-            If cuantos = 0 Then
-                EjecutarScript(cn, LeerRecurso("datos_iniciales.sql"))
-                CrearUsuariosIniciales(cn)
-            End If
+            ' No se crean usuarios con claves conocidas: el primer administrador lo crea
+            ' quien instala (ver CrearPrimerAdministrador).
+        End Using
+    End Sub
+
+    ''' <summary>True si todavía no hay ningún usuario (primera vez que se usa el sistema).</summary>
+    Public Function FaltaPrimerUsuario() As Boolean
+        Return Convert.ToInt64(Escalar("SELECT COUNT(*) FROM usuarios")) = 0
+    End Function
+
+    ''' <summary>
+    ''' Crea el primer administrador con la contraseña que eligió quien instala.
+    ''' Solo funciona si no hay ningún usuario (si otra caja lo creó antes, lanza un aviso).
+    ''' Si se pide, carga además los productos y clientes de ejemplo.
+    ''' </summary>
+    Public Sub CrearPrimerAdministrador(nombre As String, clave As String, cargarEjemplos As Boolean)
+        nombre = If(nombre, "").Trim()
+        If nombre = "" Then Throw New ArgumentException("Escriba el nombre del usuario.")
+        If If(clave, "").Length < Seguridad.LargoMinimoClave Then
+            Throw New ArgumentException("La contraseña debe tener al menos " & Seguridad.LargoMinimoClave & " caracteres.")
+        End If
+        Using cn As MySqlConnection = Abrir()
+            ' Un solo INSERT que solo agrega si la tabla está vacía: dos cajas a la vez no crean dos.
+            Using cmd As New MySqlCommand(
+                "INSERT INTO usuarios (codigo, nombre, clave_hash, tipo, cambiar_clave) " &
+                "SELECT 'UR001', @n, @h, 'Administrador', 0 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM usuarios)", cn)
+                cmd.Parameters.AddWithValue("@n", nombre)
+                cmd.Parameters.AddWithValue("@h", Seguridad.CrearHash(clave))
+                If cmd.ExecuteNonQuery() = 0 Then
+                    Throw New InvalidOperationException("El administrador ya fue creado. Inicie sesión con ese usuario.")
+                End If
+            End Using
+            If cargarEjemplos Then EjecutarScript(cn, LeerRecurso("datos_iniciales.sql"))
         End Using
     End Sub
 
@@ -199,6 +230,26 @@ Public Module BD
         AsegurarColumna(cn, nombreBd, "usuarios", "cambiar_clave", "TINYINT(1) NOT NULL DEFAULT 0")
         AsegurarColumna(cn, nombreBd, "usuarios", "intentos_fallidos", "INT NOT NULL DEFAULT 0")
         AsegurarColumna(cn, nombreBd, "usuarios", "bloqueado_hasta", "DATETIME NULL")
+        ' Identificador único que pone la caja a cada cobro: si se repite (doble clic, o reintento
+        ' después de perder la conexión), la venta no se guarda dos veces.
+        AsegurarColumna(cn, nombreBd, "ventas", "uid", "VARCHAR(36) NULL")
+        AsegurarIndice(cn, nombreBd, "ventas", "ux_ventas_uid", "UNIQUE KEY `ux_ventas_uid` (`uid`)")
+        ' Turno en que se anuló la venta (0 = con la caja cerrada). Así anular una venta de un
+        ' turno ya cerrado no cambia el corte de ese turno.
+        AsegurarColumna(cn, nombreBd, "ventas", "anulada_turno_id", "INT NULL")
+    End Sub
+
+    Private Sub AsegurarIndice(cn As MySqlConnection, nombreBd As String, tabla As String, indice As String, definicion As String)
+        Using cmd As New MySqlCommand(
+            "SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = @b AND TABLE_NAME = @t AND INDEX_NAME = @i", cn)
+            cmd.Parameters.AddWithValue("@b", nombreBd)
+            cmd.Parameters.AddWithValue("@t", tabla)
+            cmd.Parameters.AddWithValue("@i", indice)
+            If Convert.ToInt64(cmd.ExecuteScalar()) > 0 Then Return
+        End Using
+        Using cmd As New MySqlCommand("ALTER TABLE `" & tabla & "` ADD " & definicion, cn)
+            cmd.ExecuteNonQuery()
+        End Using
     End Sub
 
     Private Sub AsegurarColumna(cn As MySqlConnection, nombreBd As String, tabla As String, columna As String, definicion As String)
@@ -289,23 +340,5 @@ Public Module BD
         Next
         Return sb.ToString()
     End Function
-
-    Private Sub CrearUsuariosIniciales(cn As MySqlConnection)
-        ' Usuarios de demostración (código, nombre, clave, tipo).
-        ' Ambos deben cambiar la clave la primera vez que inician sesión.
-        Dim usuarios(,) As String = {
-            {"UR001", "admin", "admin", "Administrador"},
-            {"UR002", "cajero", "cajero", "Empleado"}
-        }
-        For i As Integer = 0 To usuarios.GetLength(0) - 1
-            Using cmd As New MySqlCommand("INSERT IGNORE INTO usuarios (codigo, nombre, clave_hash, tipo, cambiar_clave) VALUES (@c, @n, @h, @t, 1)", cn)
-                cmd.Parameters.AddWithValue("@c", usuarios(i, 0))
-                cmd.Parameters.AddWithValue("@n", usuarios(i, 1))
-                cmd.Parameters.AddWithValue("@h", Seguridad.CrearHash(usuarios(i, 2)))
-                cmd.Parameters.AddWithValue("@t", usuarios(i, 3))
-                cmd.ExecuteNonQuery()
-            End Using
-        Next
-    End Sub
 
 End Module

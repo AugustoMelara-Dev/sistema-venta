@@ -14,7 +14,7 @@ Pensado para una tienda pequeña: se vende con lector de código de barras, se i
 | [Documentación técnica](docs/arquitectura.md) | Estructura del código, flujos y cómo extenderlo |
 | [Base de datos](docs/base-de-datos.md) | Diagrama, tablas y migraciones |
 | [Seguridad](docs/seguridad.md) | Permisos, contraseñas y modelo de amenazas |
-| [Pruebas](docs/pruebas.md) | Las 49 pruebas automáticas y cómo correrlas |
+| [Pruebas](docs/pruebas.md) | Las 62 pruebas automáticas y cómo correrlas |
 | [Cambios](CHANGELOG.md) | Qué cambió en cada versión |
 
 ## Capturas
@@ -47,7 +47,9 @@ Pensado para una tienda pequeña: se vende con lector de código de barras, se i
 - **El stock nunca cambia sin rastro.** Si un administrador edita el stock de un producto, la diferencia queda en el kardex como "Ajuste".
 - **Sin usuario `root`.** Si la primera vez el programa se conecta como `root` a un MySQL local, crea el usuario `pos_app` con una clave aleatoria y permisos solo sobre la base del sistema (no puede borrar la base, ver otras bases ni crear usuarios), y desde ese momento trabaja con él. La clave se guarda cifrada con DPAPI para el usuario de Windows.
 - **Bloqueo por intentos fallidos.** Tras 5 contraseñas incorrectas seguidas, el usuario queda bloqueado 5 minutos (un administrador puede desbloquearlo antes activándolo en Usuarios).
-- **Contraseñas** cifradas con PBKDF2-SHA256 (100 000 iteraciones y sal aleatoria), mínimo 6 caracteres y cambio obligatorio en el primer ingreso.
+- **Contraseñas** cifradas con PBKDF2-SHA256 (100 000 iteraciones y sal aleatoria), mínimo 8 caracteres. Los usuarios que crea un administrador eligen su propia clave en el primer ingreso.
+- **Sin claves de fábrica.** No hay usuarios de demostración: el primer administrador se crea en el primer uso.
+- **Ventas a prueba de cortes.** Una venta no se guarda dos veces aunque se pulse Cobrar otra vez, y dos cajas a la vez nunca venden más stock del que hay.
 
 | Acción | Empleado | Administrador |
 | --- | :---: | :---: |
@@ -95,14 +97,10 @@ Pensado para una tienda pequeña: se vende con lector de código de barras, se i
 
 1. Descargue el `.zip` de la última versión en **[Releases](../../releases)** y descomprímalo.
 2. Encienda MySQL (en XAMPP, botón **Start** de MySQL).
-3. Abra `Proyecto Sistema de Venta.exe`. El programa **crea la base `sistema_venta` y sus tablas** automáticamente y carga productos y clientes de demostración.
+3. Abra `Proyecto Sistema de Venta.exe`. El programa **crea la base `sistema_venta` y sus tablas** automáticamente.
    Si MySQL no usa `root` sin clave en `localhost:3306`, el inicio de sesión muestra el botón **Configurar conexión** (solo aparece cuando no hay conexión). Con el sistema funcionando, un administrador la cambia en **Configuración → Cambiar conexión**.
-4. Inicie sesión con uno de los usuarios de demostración. La primera vez, el sistema pide elegir una contraseña nueva.
-
-| Usuario | Clave inicial | Tipo |
-| --- | --- | --- |
-| `admin` | `admin` | Administrador (ve todo) |
-| `cajero` | `cajero` | Empleado (todo menos la administración) |
+4. La primera vez aparece **Primer uso**: elija el nombre y la contraseña (mínimo 8 caracteres) del administrador. Marque **Cargar productos y clientes de ejemplo** si quiere probar con datos de demostración.
+5. Entre con ese usuario. Los empleados se crean después en **Usuarios**.
 
 ## Compilar desde el código
 
@@ -121,7 +119,7 @@ El programa queda en `Proyecto Sistema de Venta/bin/Release/`. El flujo de GitHu
 
 ### Pruebas automáticas
 
-El proyecto `Pruebas/` (MSTest) tiene 49 pruebas:
+El proyecto `Pruebas/` (MSTest) tiene 62 pruebas:
 
 | Qué se prueba | Ejemplos |
 | --- | --- |
@@ -130,12 +128,15 @@ El proyecto `Pruebas/` (MSTest) tiene 49 pruebas:
 | **Ticket** | ningún renglón pasa del ancho del papel (58 y 80 mm), número de factura, total y cambio |
 | **Caja** | efectivo esperado = fondo + ventas en efectivo + entradas − salidas |
 | **MySQL** | la venta descuenta stock y anota el kardex, sin stock no se guarda nada, anular devuelve el stock, un empleado no puede anular ni ajustar, el rol se lee de la base |
+| **Concurrencia** | varias cajas venden el último artículo a la vez y solo una lo logra; muchas ventas a la vez dejan el stock igual al kardex; el primer administrador solo se crea una vez |
+| **Ventas y caja** | cobrar dos veces la misma venta no la duplica; anular tras el cierre no cambia el corte y devuelve el efectivo en el turno abierto |
+| **Copias** | copiar y restaurar deja los datos iguales; un archivo ajeno se rechaza; se conservan solo las últimas N |
 
 ```bash
 dotnet test Pruebas/Pruebas.vbproj
 ```
 
-Las pruebas de MySQL crean una base temporal `sistema_venta_pruebas` y la borran al terminar; no tocan la base real ni `config.ini`. Por omisión se conectan a `localhost:3306` como `root` sin clave (XAMPP); se puede cambiar con las variables `SISTEMAVENTA_PRUEBAS_SERVIDOR`, `_PUERTO`, `_USUARIO` y `_CLAVE`. Si no hay MySQL, esas pruebas quedan como omitidas.
+Las pruebas de MySQL crean una base temporal `sistema_venta_pruebas` y la borran al terminar; no tocan la base real ni `config.ini`. Por omisión se conectan a `localhost:3306` como `root` sin clave (XAMPP); se puede cambiar con las variables `SISTEMAVENTA_PRUEBAS_SERVIDOR`, `_PUERTO`, `_USUARIO` y `_CLAVE`. Si no hay MySQL, esas pruebas quedan como omitidas, salvo con `SISTEMAVENTA_PRUEBAS_EXIGIR=1` (así corre GitHub Actions, con un MySQL 8.0 real): entonces fallan.
 
 ## Flujo de trabajo diario
 

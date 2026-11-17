@@ -418,4 +418,97 @@ Public Module Ui
         End Using
     End Function
 
+    ''' <summary>
+    ''' Primera vez que se usa el sistema: pide el usuario y la contraseña del administrador
+    ''' (no hay usuarios con claves conocidas) y si se cargan datos de ejemplo.
+    ''' Devuelve False si se cancela.
+    ''' </summary>
+    Public Function PedirPrimerAdministrador(propietario As IWin32Window, ByRef nombre As String, ByRef clave As String,
+                                             ByRef cargarEjemplos As Boolean) As Boolean
+        Using f As New Form()
+            f.SuspendLayout()
+            f.Text = "Primer uso"
+            f.FormBorderStyle = FormBorderStyle.FixedDialog
+            f.MaximizeBox = False : f.MinimizeBox = False : f.ShowIcon = False : f.ShowInTaskbar = False
+            f.StartPosition = FormStartPosition.CenterParent
+            f.BackColor = Color.White
+            f.Font = New Font("Segoe UI", 10.0F)
+            f.ClientSize = New Size(420, 420)
+            f.Padding = New Padding(20, 16, 20, 16)
+
+            Dim lbl As Label = Etiqueta("Bienvenido. Cree el usuario administrador: con él entrará y podrá crear a los demás usuarios.", False, 10.0F)
+            lbl.Dock = DockStyle.Top : lbl.Height = 52
+            Dim lblN As Label = Etiqueta("Usuario", True, 9.0F)
+            lblN.Dock = DockStyle.Top : lblN.Height = 26 : lblN.TextAlign = ContentAlignment.BottomLeft
+            Dim txtN As New TextBox() With {.Dock = DockStyle.Top, .MaxLength = 80, .AccessibleName = "Usuario"}
+            Dim lbl1 As Label = Etiqueta("Contraseña (mínimo " & Seguridad.LargoMinimoClave & " caracteres)", True, 9.0F)
+            lbl1.Dock = DockStyle.Top : lbl1.Height = 30 : lbl1.TextAlign = ContentAlignment.BottomLeft
+            Dim txt1 As New TextBox() With {.Dock = DockStyle.Top, .UseSystemPasswordChar = True, .MaxLength = 100,
+                                            .AccessibleName = "Contraseña"}
+            Dim lbl2 As Label = Etiqueta("Repita la contraseña", True, 9.0F)
+            lbl2.Dock = DockStyle.Top : lbl2.Height = 30 : lbl2.TextAlign = ContentAlignment.BottomLeft
+            Dim txt2 As New TextBox() With {.Dock = DockStyle.Top, .UseSystemPasswordChar = True, .MaxLength = 100,
+                                            .AccessibleName = "Repita la contraseña"}
+            Dim chk As New CheckBox() With {.Dock = DockStyle.Top, .Height = 40, .Text = "Cargar productos y clientes de ejemplo para probar el sistema"}
+            Dim lblError As Label = Etiqueta("", False, 9.0F)
+            lblError.ForeColor = Tema.Peligro
+            lblError.Dock = DockStyle.Top : lblError.Height = 30 : lblError.TextAlign = ContentAlignment.MiddleLeft
+
+            Dim ok As Button = Boton("Crear administrador", EstiloBoton.Primario, 0, 170)
+            Dim cancelar As Button = Boton("Salir", EstiloBoton.Secundario, 0, 110)
+            cancelar.DialogResult = System.Windows.Forms.DialogResult.Cancel
+            Dim botones As New FlowLayoutPanel()
+            botones.Dock = DockStyle.Bottom : botones.Height = 38
+            botones.FlowDirection = FlowDirection.RightToLeft
+            botones.Controls.Add(ok) : botones.Controls.Add(cancelar)
+            f.AcceptButton = ok : f.CancelButton = cancelar
+            txtN.TabIndex = 0 : txt1.TabIndex = 1 : txt2.TabIndex = 2 : chk.TabIndex = 3 : botones.TabIndex = 4
+            ok.TabIndex = 0 : cancelar.TabIndex = 1
+            For Each l As Label In {lbl, lblN, lbl1, lbl2, lblError}
+                l.TabStop = False
+            Next
+
+            AddHandler ok.Click, Sub(s As Object, e As EventArgs)
+                                     Dim aviso As String = ""
+                                     Dim n As String = txtN.Text.Trim()
+                                     If n = "" Then
+                                         aviso = "Escriba el nombre del usuario."
+                                     ElseIf txt1.Text.Length < Seguridad.LargoMinimoClave Then
+                                         aviso = "La contraseña debe tener al menos " & Seguridad.LargoMinimoClave & " caracteres."
+                                     ElseIf String.Equals(txt1.Text, n, StringComparison.OrdinalIgnoreCase) Then
+                                         aviso = "La contraseña no puede ser igual al usuario."
+                                     ElseIf txt1.Text <> txt2.Text Then
+                                         aviso = "Las dos contraseñas no coinciden."
+                                     End If
+                                     If aviso = "" Then
+                                         f.DialogResult = System.Windows.Forms.DialogResult.OK
+                                     Else
+                                         lblError.Text = aviso
+                                     End If
+                                 End Sub
+
+            f.Controls.Add(botones)
+            f.Controls.Add(lblError)
+            f.Controls.Add(chk)
+            f.Controls.Add(txt2)
+            f.Controls.Add(lbl2)
+            f.Controls.Add(txt1)
+            f.Controls.Add(lbl1)
+            f.Controls.Add(txtN)
+            f.Controls.Add(lblN)
+            f.Controls.Add(lbl)
+            f.AutoScaleDimensions = New SizeF(96.0F, 96.0F)
+            f.AutoScaleMode = AutoScaleMode.Dpi
+            f.ResumeLayout(False)
+            Tema.Aplicar(f)
+            AddHandler f.Shown, Sub(s As Object, e As EventArgs) txtN.Focus()
+
+            If f.ShowDialog(propietario) <> System.Windows.Forms.DialogResult.OK Then Return False
+            nombre = txtN.Text.Trim()
+            clave = txt1.Text
+            cargarEjemplos = chk.Checked
+            Return True
+        End Using
+    End Function
+
 End Module

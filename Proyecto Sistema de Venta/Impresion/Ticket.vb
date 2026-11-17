@@ -34,6 +34,13 @@ Public Class DatosTicket
     Public MetodoPago As String = "Efectivo"
     ''' <summary>Completada o Anulada.</summary>
     Public Estado As String = "Completada"
+    ''' <summary>
+    ''' Identificador del cobro. La caja usa el mismo mientras no se guarde la venta, así un
+    ''' reintento nunca la duplica. Vacío = sin control (por ejemplo, ventas viejas).
+    ''' </summary>
+    Public Uid As String = ""
+    ''' <summary>True si la venta ya se había guardado con este mismo identificador.</summary>
+    Public YaExistia As Boolean
 End Class
 
 ''' <summary>Un renglón ya formateado del ticket (texto de ancho fijo o un código de barras).</summary>

@@ -150,6 +150,8 @@ En la interfaz se llama **Categoría**. Los productos guardan el **nombre** de l
 | `estado` | VARCHAR(12) | `Completada` o `Anulada` (migración) |
 | `turno_id` | INT, nulo | Turno de caja en que se cobró (migración) |
 | `anulada_por`, `anulada_fecha`, `anulada_motivo` | | Quién, cuándo y por qué se anuló (migración) |
+| `anulada_turno_id` | INT, nulo | Turno que estaba abierto al anular (0 si no había). Si es distinto de `turno_id`, la anulación no cambia el corte del turno original (migración) |
+| `uid` | VARCHAR(36), nulo | Identificador único que genera la caja para cada venta. Índice único `ux_ventas_uid`: un reintento del mismo cobro no crea otra venta (migración) |
 
 ### `detalle_venta`
 
@@ -202,12 +204,7 @@ Cada cambio de stock, con el saldo que dejó.
 
 ## Datos iniciales
 
-Cuando la tabla `usuarios` está vacía, el programa carga `datos_iniciales.sql` (categorías, productos y clientes de demostración, con `INSERT IGNORE`) y crea dos usuarios con cambio de contraseña obligatorio:
-
-| Usuario | Contraseña inicial | Rol |
-| --- | --- | --- |
-| `admin` | `admin` | Administrador |
-| `cajero` | `cajero` | Empleado |
+El esquema solo crea el cliente `CL001` "Consumidor final". No hay usuarios de fábrica: con la tabla `usuarios` vacía, el inicio de sesión pide crear el primer administrador. Si en ese momento se marca **Cargar productos y clientes de ejemplo**, se ejecuta `datos_iniciales.sql` (categorías, productos y clientes de demostración, con `INSERT IGNORE`).
 
 ## Migraciones
 
@@ -219,11 +216,15 @@ Al iniciar, `BD.AsegurarEsquema`:
 
 | Tabla | Columnas agregadas por migración |
 | --- | --- |
-| `ventas` | `metodo_pago`, `estado`, `turno_id`, `anulada_por`, `anulada_fecha`, `anulada_motivo` |
+| `ventas` | `metodo_pago`, `estado`, `turno_id`, `anulada_por`, `anulada_fecha`, `anulada_motivo`, `uid` (con índice único `ux_ventas_uid`), `anulada_turno_id` |
 | `productos` | `costo` |
 | `usuarios` | `cambiar_clave`, `intentos_fallidos`, `bloqueado_hasta` |
 
-Las migraciones solo agregan; nunca borran ni renombran columnas.
+Los índices nuevos se agregan consultando `information_schema.STATISTICS`. Las migraciones solo agregan; nunca borran ni renombran columnas.
+
+## Copias de seguridad
+
+`Respaldo.Crear` lee todas las tablas en una sola transacción (`START TRANSACTION WITH CONSISTENT SNAPSHOT`) y las guarda como un `DataSet` en XML con su esquema, comprimido con gzip, en un archivo `.respaldo`. `Respaldo.Restaurar` borra y vuelve a cargar todas las tablas en una transacción con `FOREIGN_KEY_CHECKS = 0`; solo carga las columnas que existen hoy en la base, así que una copia de una versión anterior se puede restaurar en una nueva. Vea [Instalación](instalacion.md#copias-de-seguridad).
 
 ## Consultas útiles
 

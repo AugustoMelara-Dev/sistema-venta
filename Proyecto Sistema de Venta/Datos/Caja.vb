@@ -77,10 +77,15 @@ Public Module Caja
         r.Nota = Convert.ToString(f("nota"))
 
         For Each v As DataRow In BD.Consultar(
-            "SELECT metodo_pago, estado, COUNT(*) AS n, SUM(total) AS total FROM ventas WHERE turno_id = @id GROUP BY metodo_pago, estado",
+            "SELECT metodo_pago, " &
+            "  (estado = 'Anulada' AND (anulada_turno_id IS NULL OR anulada_turno_id = turno_id)) AS anulada_aqui, " &
+            "  COUNT(*) AS n, SUM(total) AS total " &
+            "FROM ventas WHERE turno_id = @id GROUP BY metodo_pago, anulada_aqui",
             "@id", turnoId).Rows
+            ' Una venta anulada en un turno posterior sigue contando como vendida en este:
+            ' el corte de un turno cerrado no cambia. La devolución queda en el turno que la anuló.
             Dim n As Integer = Convert.ToInt32(v("n"))
-            If String.Equals(Convert.ToString(v("estado")), "Anulada", StringComparison.OrdinalIgnoreCase) Then
+            If Convert.ToInt64(v("anulada_aqui")) = 1 Then
                 r.Anuladas += n
                 Continue For
             End If

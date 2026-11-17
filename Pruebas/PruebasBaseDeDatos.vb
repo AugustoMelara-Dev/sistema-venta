@@ -28,9 +28,15 @@ Public Class PruebasBaseDeDatos
         AppConfig.BdUsuario = Variable("USUARIO", "root")
         AppConfig.BdClave = Variable("CLAVE", "")
         AppConfig.BdNombre = BasePruebas
+        _carpetaCopias = IO.Path.Combine(IO.Path.GetTempPath(), "sistema_venta_pruebas_copias_" & Guid.NewGuid().ToString("N"))
+        AppConfig.RespaldoCarpeta = _carpetaCopias
         Try
             BorrarBase()
             BD.AsegurarEsquema()
+            _sinUsuariosAlEmpezar = BD.FaltaPrimerUsuario()
+            BD.CrearPrimerAdministrador("admin", ClaveAdmin, False)
+            BD.Ejecutar("INSERT INTO usuarios (codigo, nombre, clave_hash, tipo) VALUES ('UR002', 'cajero', @h, 'Empleado')",
+                        "@h", Seguridad.CrearHash("clave-del-cajero"))
             _hayMySql = True
         Catch ex As Exception
             _hayMySql = False
@@ -38,9 +44,17 @@ Public Class PruebasBaseDeDatos
         End Try
     End Sub
 
+    Private Const ClaveAdmin As String = "clave-de-prueba"
+    Private Shared _sinUsuariosAlEmpezar As Boolean
+    Private Shared _carpetaCopias As String = ""
+
     <ClassCleanup>
     Public Shared Sub Terminar()
         If _hayMySql Then BorrarBase()
+        Try
+            If IO.Directory.Exists(_carpetaCopias) Then IO.Directory.Delete(_carpetaCopias, True)
+        Catch ex As IO.IOException
+        End Try
     End Sub
 
     Private Shared Sub BorrarBase()
@@ -55,7 +69,11 @@ Public Class PruebasBaseDeDatos
 
     <TestInitialize>
     Public Sub Preparar()
-        If Not _hayMySql Then Assert.Inconclusive("No hay MySQL para las pruebas: " & _motivo)
+        If Not _hayMySql Then
+            ' En el servidor de integración continua MySQL es obligatorio: ahí "sin MySQL" es un fallo.
+            If Environment.GetEnvironmentVariable("SISTEMAVENTA_PRUEBAS_EXIGIR") = "1" Then Assert.Fail("No hay MySQL para las pruebas: " & _motivo)
+            Assert.Inconclusive("No hay MySQL para las pruebas: " & _motivo)
+        End If
         Seguridad.UsuarioActual = "admin"
         Seguridad.TipoActual = "Administrador"
     End Sub
@@ -102,8 +120,27 @@ Public Class PruebasBaseDeDatos
     End Sub
 
     <TestMethod>
-    Public Sub LosUsuariosDeDemostracionDebenCambiarLaClave()
-        Assert.AreEqual(2L, Contar("SELECT COUNT(*) FROM usuarios WHERE cambiar_clave = 1 AND nombre IN ('admin', 'cajero')"))
+    Public Sub UnaBaseNueva_NoTraeUsuariosConClavesConocidas()
+        Assert.IsTrue(_sinUsuariosAlEmpezar, "Una base recién creada no debe traer usuarios.")
+        Assert.AreEqual(1L, Contar("SELECT COUNT(*) FROM clientes WHERE codigo = 'CL001'"), "Consumidor final siempre existe.")
+        For Each f As DataRow In BD.Consultar("SELECT clave_hash FROM usuarios").Rows
+            Dim h As String = Convert.ToString(f("clave_hash"))
+            For Each conocida As String In {"admin", "cajero", "1234", "123456"}
+                Assert.IsFalse(Seguridad.VerificarClave(conocida, h))
+            Next
+        Next
+    End Sub
+
+    <TestMethod>
+    Public Sub ElPrimerAdministrador_SoloSeCreaUnaVez()
+        Assert.ThrowsException(Of InvalidOperationException)(Sub() BD.CrearPrimerAdministrador("otro", "otra-clave-larga", False))
+        Assert.AreEqual(0L, Contar("SELECT COUNT(*) FROM usuarios WHERE nombre = 'otro'"))
+        Assert.AreEqual(1L, Contar("SELECT COUNT(*) FROM usuarios WHERE nombre = 'admin' AND tipo = 'Administrador' AND cambiar_clave = 0"))
+    End Sub
+
+    <TestMethod>
+    Public Sub ElPrimerAdministrador_ExigeUnaClaveLarga()
+        Assert.ThrowsException(Of ArgumentException)(Sub() BD.CrearPrimerAdministrador("x", "corta", False))
     End Sub
 
     ' ------------------------------------------------------------------ ventas
@@ -239,6 +276,224 @@ Public Class PruebasBaseDeDatos
         Assert.AreEqual(230D, r.VentasTarjeta)
         Assert.AreEqual(1065D, r.Esperado)                        ' 1000 + 115 - 50
         Assert.AreEqual(0, Caja.TurnoAbiertoId())
+    End Sub
+
+    ' ------------------------------------------------------------------ concurrencia y reintentos
+
+    ''' <summary>Corre la misma acción en varios hilos a la vez y devuelve cuántas terminaron bien.</summary>
+    Private Shared Function EnParalelo(veces As Integer, accion As Action(Of Integer)) As Integer
+        Dim bien As Integer = 0
+        Dim inesperados As New Concurrent.ConcurrentBag(Of Exception)()
+        Dim salida As New Threading.Barrier(veces)
+        Dim hilos As New List(Of Threading.Thread)()
+        For i As Integer = 0 To veces - 1
+            Dim n As Integer = i
+            Dim h As New Threading.Thread(Sub()
+                                              salida.SignalAndWait()   ' todos arrancan juntos
+                                              Try
+                                                  accion(n)
+                                                  Threading.Interlocked.Increment(bien)
+                                              Catch ex As InvalidOperationException
+                                                  ' Rechazo esperado (por ejemplo, ya no hay stock).
+                                              Catch ex As Exception
+                                                  inesperados.Add(ex)
+                                              End Try
+                                          End Sub)
+            hilos.Add(h)
+            h.Start()
+        Next
+        For Each h As Threading.Thread In hilos
+            h.Join()
+        Next
+        If Not inesperados.IsEmpty Then Assert.Fail("Error inesperado en paralelo: " & inesperados.First().ToString())
+        Return bien
+    End Function
+
+    <TestMethod>
+    Public Sub VariasCajasVendenElUltimo_SoloUnaLoLogra()
+        Dim codigo As String = NuevoProducto(1)
+        Dim lograron As Integer = EnParalelo(6, Sub(n) Ventas.Guardar(Venta(codigo, 1, 100D), ""))
+
+        Assert.AreEqual(1, lograron)
+        Assert.AreEqual(0, Stock(codigo))
+        Assert.AreEqual(1L, Contar("SELECT COUNT(*) FROM detalle_venta WHERE producto_codigo = @c", "@c", codigo))
+        Assert.AreEqual(1L, Contar("SELECT COUNT(*) FROM movimientos_inventario WHERE producto_codigo = @c AND tipo = 'Venta'", "@c", codigo))
+    End Sub
+
+    <TestMethod>
+    Public Sub MuchasVentasALaVez_ElStockCuadraConElKardex()
+        Dim codigo As String = NuevoProducto(50)
+        Dim lograron As Integer = EnParalelo(8, Sub(n) Ventas.Guardar(Venta(codigo, 3, 10D), ""))
+
+        Assert.AreEqual(8, lograron)
+        Assert.AreEqual(50 - 8 * 3, Stock(codigo))
+        ' El último movimiento del kardex deja el mismo stock que tiene el producto.
+        Assert.AreEqual(CLng(Stock(codigo)), Contar(
+            "SELECT stock_resultante FROM movimientos_inventario WHERE producto_codigo = @c ORDER BY id DESC LIMIT 1", "@c", codigo))
+        Assert.AreEqual(8L, Contar("SELECT COUNT(DISTINCT venta_id) FROM detalle_venta WHERE producto_codigo = @c", "@c", codigo))
+    End Sub
+
+    <TestMethod>
+    Public Sub CobrarDosVecesElMismoCarrito_GuardaUnaSolaVenta()
+        Dim codigo As String = NuevoProducto(10)
+        Dim uid As String = Guid.NewGuid().ToString()
+        Dim primera As DatosTicket = Venta(codigo, 2, 100D)
+        primera.Uid = uid
+        Dim segunda As DatosTicket = Venta(codigo, 2, 100D)
+        segunda.Uid = uid
+
+        Dim a As Integer = Ventas.Guardar(primera, "")
+        Dim b As Integer = Ventas.Guardar(segunda, "")       ' reintento: por ejemplo, se cortó la red al confirmar
+
+        Assert.AreEqual(a, b)
+        Assert.IsFalse(primera.YaExistia)
+        Assert.IsTrue(segunda.YaExistia)
+        Assert.AreEqual(8, Stock(codigo))
+        Assert.AreEqual(1L, Contar("SELECT COUNT(*) FROM ventas WHERE uid = @u", "@u", uid))
+    End Sub
+
+    <TestMethod>
+    Public Sub ElMismoCobroDesdeVariosHilos_GuardaUnaSolaVenta()
+        Dim codigo As String = NuevoProducto(10)
+        Dim uid As String = Guid.NewGuid().ToString()
+        Dim numeros As New Concurrent.ConcurrentBag(Of Integer)()
+        Dim lograron As Integer = EnParalelo(5, Sub(n)
+                                                    Dim t As DatosTicket = Venta(codigo, 1, 100D)
+                                                    t.Uid = uid
+                                                    numeros.Add(Ventas.Guardar(t, ""))
+                                                End Sub)
+
+        Assert.AreEqual(5, lograron)
+        Assert.AreEqual(1, numeros.Distinct().Count())
+        Assert.AreEqual(9, Stock(codigo))
+        Assert.AreEqual(1L, Contar("SELECT COUNT(*) FROM ventas WHERE uid = @u", "@u", uid))
+    End Sub
+
+    ' ------------------------------------------------------------------ anulaciones y cierres
+
+    Private Shared Sub CajaNueva(fondo As Decimal)
+        If Caja.TurnoAbiertoId() > 0 Then Caja.Cerrar(0D, "Cierre previo de la prueba")
+        Caja.Abrir(fondo)
+    End Sub
+
+    <TestMethod>
+    Public Sub AnularEnElMismoTurno_SaleDelCorte()
+        CajaNueva(500D)
+        Dim codigo As String = NuevoProducto(10)
+        Dim numero As Integer = Ventas.Guardar(Venta(codigo, 1, 100D), "")   ' 115 en efectivo
+        Ventas.Anular(numero, "Error del cajero")
+
+        Dim r As ResumenTurno = Caja.Resumen(Caja.TurnoAbiertoId())
+        Assert.AreEqual(0D, r.VentasEfectivo)
+        Assert.AreEqual(1, r.Anuladas)
+        Assert.AreEqual(0D, r.Salidas)
+        Assert.AreEqual(500D, r.Esperado)
+        Caja.Cerrar(500D, "")
+    End Sub
+
+    <TestMethod>
+    Public Sub AnularDespuesDelCierre_NoCambiaElCorteYDevuelveDelTurnoAbierto()
+        CajaNueva(1000D)
+        Dim turnoViejo As Integer = Caja.TurnoAbiertoId()
+        Dim codigo As String = NuevoProducto(10)
+        Dim numero As Integer = Ventas.Guardar(Venta(codigo, 1, 100D), "")   ' 115 en efectivo
+        Dim cierre As ResumenTurno = Caja.Cerrar(1115D, "")
+
+        ' Con la caja cerrada no se puede devolver efectivo.
+        Assert.ThrowsException(Of InvalidOperationException)(Sub() Ventas.Anular(numero, "Devolución"))
+        Assert.AreEqual("Completada", Ventas.Cargar(numero).Estado)
+
+        Caja.Abrir(200D)
+        Ventas.Anular(numero, "Devolución")
+
+        Dim viejo As ResumenTurno = Caja.Resumen(turnoViejo)
+        Assert.AreEqual(cierre.VentasEfectivo, viejo.VentasEfectivo, "El corte del turno cerrado no cambia.")
+        Assert.AreEqual(cierre.Esperado, viejo.Esperado)
+        Assert.AreEqual(0, viejo.Anuladas)
+
+        Dim nuevo As ResumenTurno = Caja.Resumen(Caja.TurnoAbiertoId())
+        Assert.AreEqual(115D, nuevo.Salidas, "El efectivo devuelto sale del turno abierto.")
+        Assert.AreEqual(85D, nuevo.Esperado)                                ' 200 - 115
+        Assert.AreEqual(1L, Contar("SELECT COUNT(*) FROM movimientos_caja WHERE concepto = @c", "@c", "Devolución factura " & numero.ToString("000000")))
+        Assert.AreEqual(10, Stock(codigo))
+        Caja.Cerrar(85D, "")
+    End Sub
+
+    <TestMethod>
+    Public Sub AnularConTarjetaDespuesDelCierre_NoMueveEfectivo()
+        CajaNueva(0D)
+        Dim codigo As String = NuevoProducto(10)
+        Dim t As DatosTicket = Venta(codigo, 1, 100D)
+        t.MetodoPago = "Tarjeta"
+        Dim numero As Integer = Ventas.Guardar(t, "")
+        Caja.Cerrar(0D, "")
+
+        ' Sin caja abierta también se puede: no hay efectivo que devolver.
+        Ventas.Anular(numero, "Devolución con tarjeta")
+        Assert.AreEqual("Anulada", Ventas.Cargar(numero).Estado)
+        Assert.AreEqual(0L, Contar("SELECT COUNT(*) FROM movimientos_caja WHERE concepto = @c", "@c", "Devolución factura " & numero.ToString("000000")))
+    End Sub
+
+    ' ------------------------------------------------------------------ copias de seguridad
+
+    <TestMethod>
+    Public Sub UnaCopia_SeRestauraTalCual()
+        Dim codigo As String = NuevoProducto(7)
+        Dim numero As Integer = Ventas.Guardar(Venta(codigo, 2, 100D), "")
+        Dim ventasAntes As Long = Contar("SELECT COUNT(*) FROM ventas")
+        Dim archivo As String = Respaldo.CrearEnCarpeta("prueba")
+
+        ' Cambios después de la copia: se tienen que perder al restaurar.
+        Dim despues As String = NuevoProducto(3)
+        Ventas.Guardar(Venta(codigo, 1, 100D), "")
+        BD.Ejecutar("UPDATE productos SET descripcion = 'cambiada' WHERE codigo = @c", "@c", codigo)
+
+        Dim previa As String = Respaldo.Restaurar(archivo)
+
+        Assert.IsTrue(IO.File.Exists(previa), "Antes de restaurar se guarda el estado actual.")
+        Assert.AreEqual(0L, Contar("SELECT COUNT(*) FROM productos WHERE codigo = @c", "@c", despues))
+        Assert.AreEqual(5, Stock(codigo))
+        Assert.AreEqual("Producto de prueba " & codigo, Convert.ToString(BD.Escalar("SELECT descripcion FROM productos WHERE codigo = @c", "@c", codigo)))
+        Assert.AreEqual(ventasAntes, Contar("SELECT COUNT(*) FROM ventas"))
+        Assert.AreEqual(1, Ventas.Cargar(numero).Lineas.Count)
+        Assert.IsTrue(Seguridad.VerificarClave(ClaveAdmin, Convert.ToString(BD.Escalar("SELECT clave_hash FROM usuarios WHERE nombre = 'admin'"))))
+        ' El autoincremento sigue después de la última venta restaurada: no se repiten números.
+        Dim siguiente As Integer = Ventas.Guardar(Venta(codigo, 1, 100D), "")
+        Assert.IsTrue(siguiente > numero)
+    End Sub
+
+    <TestMethod>
+    Public Sub UnArchivoQueNoEsCopia_NoSeRestaura()
+        Dim falso As String = IO.Path.Combine(_carpetaCopias, "falso" & Respaldo.Extension)
+        IO.Directory.CreateDirectory(_carpetaCopias)
+        IO.File.WriteAllText(falso, "esto no es una copia")
+        Dim productos As Long = Contar("SELECT COUNT(*) FROM productos")
+
+        Assert.ThrowsException(Of InvalidOperationException)(Function() Respaldo.Restaurar(falso))
+        Assert.AreEqual(productos, Contar("SELECT COUNT(*) FROM productos"))
+    End Sub
+
+    <TestMethod>
+    Public Sub UnEmpleado_NoPuedeRestaurar()
+        Dim archivo As String = Respaldo.CrearEnCarpeta("prueba")
+        Seguridad.UsuarioActual = "cajero"
+        Seguridad.TipoActual = "Empleado"
+        Assert.ThrowsException(Of UnauthorizedAccessException)(Function() Respaldo.Restaurar(archivo))
+    End Sub
+
+    <TestMethod>
+    Public Sub LasCopiasViejasSeBorran()
+        Dim conservar As Integer = AppConfig.RespaldoConservar
+        Try
+            AppConfig.RespaldoConservar = 2
+            For i As Integer = 1 To 3
+                Respaldo.CrearEnCarpeta("prueba" & i.ToString())
+                Threading.Thread.Sleep(1100)                       ' nombres con segundos distintos
+            Next
+            Assert.AreEqual(2, Respaldo.Copias().Count)
+        Finally
+            AppConfig.RespaldoConservar = conservar
+        End Try
     End Sub
 
 End Class

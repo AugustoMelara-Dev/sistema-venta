@@ -6,17 +6,22 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 
 ### Agregado
 
+- **Primer uso sin claves conocidas.** Con la base vacía, el programa pide crear el usuario administrador (nombre y contraseña propios). Ya no existen `admin`/`admin` ni `cajero`/`cajero`. Los productos y clientes de ejemplo se cargan solo si se marcan.
+- **Copias de seguridad automáticas** sin `mysqldump`: una al empezar el día y otra al cerrar la caja, en la carpeta que se elija (se conservan las últimas 30). Nueva pantalla **Copias de seguridad** para hacer una copia, cambiar la carpeta y restaurar; antes de restaurar se guarda una copia del estado actual.
+- **Una venta nunca se cobra dos veces.** Cada venta lleva un identificador único; si se pulsa Cobrar de nuevo tras un corte de red, el sistema reconoce la venta ya guardada en lugar de duplicarla.
+- **Anular una venta de un turno ya cerrado.** El corte de ese turno no cambia; si se pagó en efectivo, la devolución sale como "Salida" del turno abierto.
 - Búsqueda en las listas de **Productos** y **Clientes** (Esc la limpia).
 - Confirmaciones con botones que dicen la acción ("Eliminar producto", "Anular venta"). En lo que no se puede deshacer, el botón es rojo y Enter no confirma.
 - Mensaje en las tablas vacías y en el carrito vacío, con lo que hay que hacer.
 - Ícono propio de la aplicación.
-- 49 pruebas automáticas (MSTest): totales, contraseñas, ticket, caja y MySQL. Corren en GitHub Actions.
+- 62 pruebas automáticas (MSTest): totales, contraseñas, ticket, caja, MySQL, concurrencia (ventas simultáneas sin sobrevender), venta repetida, anulación tras el cierre y copias de seguridad. En GitHub Actions corren contra un MySQL 8.0 real.
 - Bloqueo de 5 minutos tras 5 contraseñas incorrectas seguidas.
 - Usuario propio de MySQL (`pos_app`) con permisos solo sobre la base del sistema, en lugar de `root`.
 - Documentación completa en `docs/`: manual de usuario, instalación, documentación técnica, base de datos, seguridad y pruebas.
 
 ### Cambiado
 
+- La contraseña mínima pasa de 6 a 8 caracteres.
 - La interfaz ya no muestra datos técnicos: sin información de MySQL en la barra de estado ni en el inicio de sesión; la conexión pasó a un diálogo aparte (**Configuración → Cambiar conexión**).
 - Los errores se muestran con mensajes claros; el detalle técnico va a `errores.log`.
 - Los códigos de clientes, categorías y usuarios se asignan solos.

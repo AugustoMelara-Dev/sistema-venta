@@ -32,8 +32,39 @@ Public Module Ventas
     ''' <summary>
     ''' Guarda la venta y descuenta el stock en una sola transacción: si algo falla
     ''' (por ejemplo, ya no hay stock) no se guarda nada. Devuelve el número de factura.
+    ''' Si el ticket trae un Uid que ya se guardó (doble clic, o reintento después de perder
+    ''' la conexión justo al cobrar), no guarda otra venta: devuelve la que ya existía y
+    ''' marca YaExistia.
     ''' </summary>
     Public Function Guardar(t As DatosTicket, clienteCodigo As String) As Integer
+        If t.Uid <> "" Then
+            Dim previa As Integer = NumeroPorUid(t.Uid)
+            If previa > 0 Then Return MarcarExistente(t, previa)
+        End If
+        Try
+            Return GuardarNueva(t, clienteCodigo)
+        Catch ex As MySqlException When ex.Number = 1062 AndAlso t.Uid <> ""
+            ' Otra caja (o un reintento) guardó este mismo cobro mientras tanto.
+            Dim previa As Integer = NumeroPorUid(t.Uid)
+            If previa > 0 Then Return MarcarExistente(t, previa)
+            Throw
+        End Try
+    End Function
+
+    Private Function NumeroPorUid(uid As String) As Integer
+        Dim r As Object = BD.Escalar("SELECT id FROM ventas WHERE uid = @u", "@u", uid)
+        If r Is Nothing Then Return 0
+        Return Convert.ToInt32(r)
+    End Function
+
+    Private Function MarcarExistente(t As DatosTicket, numero As Integer) As Integer
+        t.Numero = numero
+        t.YaExistia = True
+        t.Estado = Convert.ToString(BD.Escalar("SELECT estado FROM ventas WHERE id = @id", "@id", numero))
+        Return numero
+    End Function
+
+    Private Function GuardarNueva(t As DatosTicket, clienteCodigo As String) As Integer
         Dim turno As Integer = Caja.TurnoAbiertoId()
         Using cn As MySqlConnection = BD.Abrir()
             Using tx As MySqlTransaction = cn.BeginTransaction()
@@ -49,8 +80,8 @@ Public Module Ventas
 
                     Dim numero As Integer
                     Using cmd As New MySqlCommand(
-                        "INSERT INTO ventas (fecha, cliente_codigo, cliente_nombre, cliente_ruc, cajero, subtotal, descuento, impuesto, impuesto_porc, total, recibido, cambio, metodo_pago, estado, turno_id) " &
-                        "VALUES (@fecha, @ccod, @cnom, @cruc, @cajero, @sub, @desc, @imp, @porc, @total, @rec, @cambio, @metodo, 'Completada', @turno)", cn, tx)
+                        "INSERT INTO ventas (fecha, cliente_codigo, cliente_nombre, cliente_ruc, cajero, subtotal, descuento, impuesto, impuesto_porc, total, recibido, cambio, metodo_pago, estado, turno_id, uid) " &
+                        "VALUES (@fecha, @ccod, @cnom, @cruc, @cajero, @sub, @desc, @imp, @porc, @total, @rec, @cambio, @metodo, 'Completada', @turno, @uid)", cn, tx)
                         cmd.Parameters.AddWithValue("@fecha", t.Fecha)
                         cmd.Parameters.AddWithValue("@ccod", If(String.IsNullOrWhiteSpace(clienteCodigo), CObj(DBNull.Value), CObj(clienteCodigo.Trim())))
                         cmd.Parameters.AddWithValue("@cnom", t.ClienteNombre)
@@ -65,6 +96,7 @@ Public Module Ventas
                         cmd.Parameters.AddWithValue("@cambio", t.Cambio)
                         cmd.Parameters.AddWithValue("@metodo", t.MetodoPago)
                         cmd.Parameters.AddWithValue("@turno", If(turno > 0, CObj(turno), CObj(DBNull.Value)))
+                        cmd.Parameters.AddWithValue("@uid", If(t.Uid = "", CObj(DBNull.Value), CObj(t.Uid)))
                         cmd.ExecuteNonQuery()
                         numero = CInt(cmd.LastInsertedId)
                     End Using
@@ -91,17 +123,47 @@ Public Module Ventas
     ''' <summary>
     ''' Anula una venta: devuelve los productos al stock y la marca como anulada.
     ''' La venta no se borra, así queda en el historial.
+    ''' Si era en efectivo y su turno ya se cerró, el dinero devuelto sale del turno abierto
+    ''' (una salida "Devolución factura …") y el corte del turno original no cambia.
     ''' </summary>
     Public Sub Anular(numero As Integer, motivo As String)
         Seguridad.ExigirAdministrador("anular ventas")
+        Dim turnoAbierto As Integer = Caja.TurnoAbiertoId()
         Using cn As MySqlConnection = BD.Abrir()
             Using tx As MySqlTransaction = cn.BeginTransaction()
                 Try
-                    Dim filas As Integer = BD.EjecutarEn(cn, tx,
-                        "UPDATE ventas SET estado = 'Anulada', anulada_por = @u, anulada_fecha = NOW(), anulada_motivo = @m " &
-                        "WHERE id = @id AND estado <> 'Anulada'",
-                        "@u", Seguridad.UsuarioActual, "@m", If(motivo, ""), "@id", numero)
-                    If filas = 0 Then Throw New InvalidOperationException("La venta no existe o ya estaba anulada.")
+                    Dim turnoVenta As Integer = 0
+                    Dim metodo As String = ""
+                    Dim total As Decimal = 0D
+                    Using cmd As New MySqlCommand("SELECT IFNULL(turno_id, 0), metodo_pago, total, estado FROM ventas WHERE id = @id FOR UPDATE", cn, tx)
+                        cmd.Parameters.AddWithValue("@id", numero)
+                        Using r As MySqlDataReader = cmd.ExecuteReader()
+                            If Not r.Read() OrElse String.Equals(r.GetString(3), "Anulada", StringComparison.OrdinalIgnoreCase) Then
+                                Throw New InvalidOperationException("La venta no existe o ya estaba anulada.")
+                            End If
+                            turnoVenta = Convert.ToInt32(r.GetValue(0))
+                            metodo = r.GetString(1)
+                            total = r.GetDecimal(2)
+                        End Using
+                    End Using
+
+                    Dim devolverDeOtroTurno As Boolean =
+                        turnoVenta > 0 AndAlso turnoVenta <> turnoAbierto AndAlso
+                        String.Equals(metodo, "Efectivo", StringComparison.OrdinalIgnoreCase) AndAlso total > 0D
+                    If devolverDeOtroTurno AndAlso turnoAbierto = 0 Then
+                        Throw New InvalidOperationException("Esta venta en efectivo es de un turno ya cerrado. Abra la caja para registrar el dinero que devuelve.")
+                    End If
+
+                    BD.EjecutarEn(cn, tx,
+                        "UPDATE ventas SET estado = 'Anulada', anulada_por = @u, anulada_fecha = NOW(), anulada_motivo = @m, anulada_turno_id = @t " &
+                        "WHERE id = @id",
+                        "@u", Seguridad.UsuarioActual, "@m", If(motivo, ""), "@t", turnoAbierto, "@id", numero)
+
+                    If devolverDeOtroTurno Then
+                        BD.EjecutarEn(cn, tx,
+                            "INSERT INTO movimientos_caja (turno_id, fecha, tipo, monto, concepto, usuario) VALUES (@t, NOW(), 'Salida', @m, @c, @u)",
+                            "@t", turnoAbierto, "@m", total, "@c", "Devolución factura " & numero.ToString("000000"), "@u", Seguridad.UsuarioActual)
+                    End If
 
                     Dim lineas As New List(Of KeyValuePair(Of String, Integer))()
                     Using cmd As New MySqlCommand("SELECT producto_codigo, cantidad FROM detalle_venta WHERE venta_id = @id", cn, tx)
