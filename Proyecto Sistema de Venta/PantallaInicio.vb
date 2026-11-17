@@ -177,7 +177,18 @@ Public Class PantallaInicio
     Private Sub Cargar()
         Dim cultura As CultureInfo = CultureInfo.GetCultureInfo("es-ES")
         _subtitulo.Text = "Resumen de " & DateTime.Today.ToString("dddd d 'de' MMMM 'de' yyyy", cultura)
+        _subtitulo.ForeColor = Tema.Tenue
         Try
+            ' Si se factura con CAI, los avisos (CAI por vencer, pocos números) se ven aquí primero.
+            Fiscal.Recargar()
+            Dim prov As IProveedorFiscal = Fiscal.Proveedor()
+            If prov IsNot Nothing Then
+                Dim avisos As List(Of String) = prov.Avisos()
+                If avisos.Count > 0 Then
+                    _subtitulo.Text = "Facturación: " & String.Join("  ", avisos)
+                    _subtitulo.ForeColor = Tema.Peligro
+                End If
+            End If
             Dim hoy As DataTable = BD.Consultar(
                 "SELECT COUNT(*) AS n, IFNULL(SUM(total), 0) AS total, IFNULL(SUM(descuento), 0) AS descuento " &
                 "FROM ventas WHERE estado <> 'Anulada' AND fecha >= @d AND fecha < @h",

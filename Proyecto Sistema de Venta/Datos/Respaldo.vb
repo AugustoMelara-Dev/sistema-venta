@@ -20,7 +20,8 @@ Public Module Respaldo
     ''' <summary>Tablas del sistema, en orden (las que dependen de otras van después).</summary>
     Private ReadOnly Tablas As String() = {
         "usuarios", "genero", "productos", "clientes", "turnos_caja", "ventas",
-        "detalle_venta", "movimientos_caja", "movimientos_inventario"}
+        "detalle_venta", "movimientos_caja", "movimientos_inventario",
+        "ajustes", "fiscal_autorizaciones", "fiscal_documentos"}
 
     ''' <summary>Guarda una copia completa en el archivo indicado.</summary>
     Public Sub Crear(archivo As String)
@@ -109,6 +110,11 @@ Public Module Respaldo
             Try
                 Using tx As MySqlTransaction = cn.BeginTransaction()
                     Try
+                        ' Las autorizaciones fiscales de hoy se guardan aparte: los números de
+                        ' factura que ya se usaron nunca se pueden volver a usar, aunque la copia
+                        ' sea de antes de emitirlos.
+                        Dim autorizaciones As DataTable = BD.ConsultarEn(cn, tx, "SELECT * FROM fiscal_autorizaciones")
+
                         ' Se borra en orden inverso y se carga en orden normal.
                         For i As Integer = Tablas.Length - 1 To 0 Step -1
                             BD.EjecutarEn(cn, tx, "DELETE FROM `" & Tablas(i) & "`")
@@ -116,6 +122,7 @@ Public Module Respaldo
                         For Each tabla As String In Tablas
                             If ds.Tables.Contains(tabla) Then CargarTabla(cn, tx, ds.Tables(tabla))
                         Next
+                        ConservarNumeracion(cn, tx, autorizaciones)
                         tx.Commit()
                     Catch
                         tx.Rollback()
@@ -168,6 +175,22 @@ Public Module Respaldo
                 cmd.ExecuteNonQuery()
             Next
         End Using
+    End Sub
+
+    ''' <summary>
+    ''' Vuelve a poner las autorizaciones fiscales que había antes de restaurar: las que la copia
+    ''' no tenía se agregan, y en las demás el siguiente número es el mayor de los dos.
+    ''' </summary>
+    Private Sub ConservarNumeracion(cn As MySqlConnection, tx As MySqlTransaction, antes As DataTable)
+        For Each f As DataRow In antes.Rows
+            BD.EjecutarEn(cn, tx,
+                "INSERT INTO fiscal_autorizaciones (id, tipo_documento, cai, establecimiento, punto_emision, rango_desde, rango_hasta, siguiente, fecha_limite, activa, creada, usuario) " &
+                "VALUES (@id, @t, @cai, @e, @p, @d, @h, @s, @f, @a, @c, @u) " &
+                "ON DUPLICATE KEY UPDATE siguiente = GREATEST(siguiente, VALUES(siguiente))",
+                "@id", f("id"), "@t", f("tipo_documento"), "@cai", f("cai"), "@e", f("establecimiento"), "@p", f("punto_emision"),
+                "@d", f("rango_desde"), "@h", f("rango_hasta"), "@s", f("siguiente"), "@f", f("fecha_limite"), "@a", f("activa"),
+                "@c", f("creada"), "@u", f("usuario"))
+        Next
     End Sub
 
     ''' <summary>Nombre de archivo con la fecha y la hora, por ejemplo "2026-11-17_2130_diaria.respaldo".</summary>

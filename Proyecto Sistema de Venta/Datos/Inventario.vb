@@ -37,19 +37,22 @@ Public Module Inventario
     ''' queda en el kardex como "Ajuste", igual que un conteo físico: así nunca cambia el stock
     ''' sin dejar rastro. Devuelve False si se pidió actualizar un producto que no existe.
     ''' </summary>
+    ''' <param name="impuesto">Tipo de impuesto del producto (ver el módulo Impuestos).</param>
     Public Function GuardarProducto(esNuevo As Boolean, codigo As String, barras As Object, descripcion As String,
-                                    nombre As String, genero As String, precio As Decimal, stock As Integer, minimo As Integer) As Boolean
+                                    nombre As String, genero As String, precio As Decimal, stock As Integer, minimo As Integer,
+                                    Optional impuesto As String = Impuestos.General) As Boolean
         Seguridad.ExigirAdministrador(If(esNuevo, "crear productos", "modificar productos"))
+        impuesto = Impuestos.Normalizar(impuesto)
         Using cn As MySqlConnection = BD.Abrir()
             Using tx As MySqlTransaction = cn.BeginTransaction()
                 Try
                     Dim anterior As Integer = 0
                     If esNuevo Then
                         BD.EjecutarEn(cn, tx,
-                            "INSERT INTO productos (codigo, codigo_barras, descripcion, nombre, genero, precio, stock, stock_minimo) " &
-                            "VALUES (@codigo, @barras, @descripcion, @nombre, @genero, @precio, @stock, @minimo)",
+                            "INSERT INTO productos (codigo, codigo_barras, descripcion, nombre, genero, precio, stock, stock_minimo, impuesto) " &
+                            "VALUES (@codigo, @barras, @descripcion, @nombre, @genero, @precio, @stock, @minimo, @impuesto)",
                             "@codigo", codigo, "@barras", barras, "@descripcion", descripcion, "@nombre", nombre,
-                            "@genero", genero, "@precio", precio, "@stock", stock, "@minimo", minimo)
+                            "@genero", genero, "@precio", precio, "@stock", stock, "@minimo", minimo, "@impuesto", impuesto)
                     Else
                         ' FOR UPDATE bloquea la fila: si alguien vende ese producto ahora, espera a que terminemos.
                         Using cmd As New MySqlCommand("SELECT stock FROM productos WHERE codigo = @c FOR UPDATE", cn, tx)
@@ -63,9 +66,9 @@ Public Module Inventario
                         End Using
                         BD.EjecutarEn(cn, tx,
                             "UPDATE productos SET codigo_barras = @barras, descripcion = @descripcion, nombre = @nombre, genero = @genero, " &
-                            "precio = @precio, stock = @stock, stock_minimo = @minimo WHERE codigo = @codigo",
+                            "precio = @precio, stock = @stock, stock_minimo = @minimo, impuesto = @impuesto WHERE codigo = @codigo",
                             "@barras", barras, "@descripcion", descripcion, "@nombre", nombre, "@genero", genero,
-                            "@precio", precio, "@stock", stock, "@minimo", minimo, "@codigo", codigo)
+                            "@precio", precio, "@stock", stock, "@minimo", minimo, "@impuesto", impuesto, "@codigo", codigo)
                     End If
                     Dim diferencia As Integer = stock - anterior
                     If diferencia <> 0 Then

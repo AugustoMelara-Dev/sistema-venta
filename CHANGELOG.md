@@ -6,6 +6,8 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 
 ### Agregado
 
+- **Facturación con CAI del SAR (Honduras)**, que se activa en la nueva pantalla **Facturación**. Cada venta recibe un número `000-001-01-00000001` del CAI vigente de su caja, sin saltos ni repetidos aunque cobren varias cajas a la vez; si la venta falla, el número no se gasta. El ticket sale como factura: RTN del emisor y del cliente, CAI, desglose de importe exento, gravado e ISV 15 % y 18 %, total en letras, rango autorizado y fecha límite. La factura emitida no cambia (solo puede pasar a Anulada) y restaurar una copia vieja no repite números. Avisos de CAI por vencer o por agotarse en Facturación e Inicio. Libro de ventas en CSV. Detalles y límites en [docs/facturacion.md](docs/facturacion.md).
+- **Tipo de impuesto por producto**: ISV general (15 %), especial (18 %) o exento. El descuento se reparte entre los tipos y el impuesto se calcula por tipo.
 - **Primer uso sin claves conocidas.** Con la base vacía, el programa pide crear el usuario administrador (nombre y contraseña propios). Ya no existen `admin`/`admin` ni `cajero`/`cajero`. Los productos y clientes de ejemplo se cargan solo si se marcan.
 - **Copias de seguridad automáticas** sin `mysqldump`: una al empezar el día y otra al cerrar la caja, en la carpeta que se elija (se conservan las últimas 30). Nueva pantalla **Copias de seguridad** para hacer una copia, cambiar la carpeta y restaurar; antes de restaurar se guarda una copia del estado actual.
 - **Una venta nunca se cobra dos veces.** Cada venta lleva un identificador único; si se pulsa Cobrar de nuevo tras un corte de red, el sistema reconoce la venta ya guardada en lugar de duplicarla.
@@ -14,7 +16,7 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 - Confirmaciones con botones que dicen la acción ("Eliminar producto", "Anular venta"). En lo que no se puede deshacer, el botón es rojo y Enter no confirma.
 - Mensaje en las tablas vacías y en el carrito vacío, con lo que hay que hacer.
 - Ícono propio de la aplicación.
-- 66 pruebas automáticas (MSTest): totales, contraseñas, ticket, caja, MySQL, concurrencia (ventas simultáneas sin sobrevender, cerrar la caja mientras se vende, abrir la caja desde varias computadoras), venta repetida, anulación tras el cierre y copias de seguridad. En GitHub Actions corren contra un MySQL 8.0 real.
+- 107 pruebas automáticas (MSTest): totales, contraseñas, ticket, caja, MySQL, concurrencia (ventas simultáneas sin sobrevender, cerrar la caja mientras se vende, abrir la caja desde varias computadoras), venta repetida, anulación tras el cierre, copias de seguridad y facturación con CAI. En GitHub Actions corren contra un MySQL 8.0 real.
 - Bloqueo de 5 minutos tras 5 contraseñas incorrectas seguidas.
 - Usuario propio de MySQL (`pos_app`) con permisos solo sobre la base del sistema, en lugar de `root`.
 - Documentación completa en `docs/`: manual de usuario, instalación, documentación técnica, base de datos, seguridad y pruebas.

@@ -8,6 +8,7 @@ Public Class VentanaPrincipal
     Private ReadOnly btnInicio As New Button()
     Private ReadOnly btnCaja As New Button()
     Private ReadOnly btnCopias As New Button()
+    Private ReadOnly btnFiscal As New Button()
 
     Private Sub VentanaPrincipal_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         Me.Text = AppConfig.NegocioNombre & " - Sistema de Venta"
@@ -18,18 +19,22 @@ Public Class VentanaPrincipal
         PrepararBotonMenu(btnInicio, "Inicio")
         PrepararBotonMenu(btnCaja, "Caja")
         PrepararBotonMenu(btnCopias, "Copias de seguridad")
+        PrepararBotonMenu(btnFiscal, "Facturación")
         AddHandler btnInicio.Click, Sub(s As Object, ev As EventArgs) Abrir(btnInicio, New PantallaInicio())
         AddHandler btnCaja.Click, Sub(s As Object, ev As EventArgs) Abrir(btnCaja, New PantallaCaja())
         AddHandler btnCopias.Click, Sub(s As Object, ev As EventArgs)
                                         If Seguridad.EsAdministrador Then Abrir(btnCopias, New PantallaRespaldos())
                                     End Sub
+        AddHandler btnFiscal.Click, Sub(s As Object, ev As EventArgs)
+                                        If Seguridad.EsAdministrador Then Abrir(btnFiscal, New PantallaFiscal())
+                                    End Sub
         btnLista.Text = "Inventario"
         btnReportes.Text = "Historial de ventas"
 
         _botones = New Button() {btnInicio, btnVentas, btnCaja, btnProductos, btnLista, btnClientes, btnCategorias, btnLector,
-                                 btnReportes, btnUsuarios, btnCopias, btnConfig}
+                                 btnReportes, btnUsuarios, btnFiscal, btnCopias, btnConfig}
         _iconos = New Integer() {Tema.IcoInicio, Tema.IcoVentas, Tema.IcoCaja, Tema.IcoProductos, Tema.IcoLista, Tema.IcoClientes,
-                                 Tema.IcoCategorias, Tema.IcoCelular, Tema.IcoHistorial, Tema.IcoUsuarios, Tema.IcoGuardar, Tema.IcoAjustes}
+                                 Tema.IcoCategorias, Tema.IcoCelular, Tema.IcoHistorial, Tema.IcoUsuarios, Tema.IcoReportes, Tema.IcoGuardar, Tema.IcoAjustes}
 
         ' Los empleados no ven la sección de administración.
         Dim admin As Boolean = Seguridad.EsAdministrador
@@ -37,6 +42,7 @@ Public Class VentanaPrincipal
         btnReportes.Visible = admin
         btnUsuarios.Visible = admin
         btnCopias.Visible = admin
+        btnFiscal.Visible = admin
         btnConfig.Visible = admin
 
         ' Copia de seguridad automática una vez al día, sin hacer esperar a nadie.

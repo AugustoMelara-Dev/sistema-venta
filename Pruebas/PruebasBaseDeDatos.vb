@@ -482,6 +482,236 @@ Public Class PruebasBaseDeDatos
 
     ' ------------------------------------------------------------------ copias de seguridad
 
+    ' ------------------------------------------------------------------ facturación fiscal (Honduras)
+
+    Private Shared _punto As Integer = 100
+    Private Const CaiPrueba As String = "A1B2C3-D4E5F6-012345-6789AB-CDEF01-23"
+
+    ''' <summary>
+    ''' Activa la facturación con un punto de emisión propio de la prueba (así los rangos no se
+    ''' cruzan entre pruebas) y una autorización del rango indicado. Llamar a ApagarFiscal en un Finally.
+    ''' </summary>
+    Private Shared Function PrenderFiscal(desde As Integer, hasta As Integer) As Integer
+        _punto += 1
+        AppConfig.NegocioRuc = "08011999123456"
+        AppConfig.FiscalEstablecimiento = "000"
+        AppConfig.FiscalPuntoEmision = _punto.ToString("000")
+        Fiscal.GuardarAjustes(Fiscal.Honduras, 15D, 18D)
+        Return Fiscal.AgregarAutorizacion(CaiPrueba, "000", AppConfig.FiscalPuntoEmision, desde, hasta, DateTime.Today.AddMonths(6))
+    End Function
+
+    Private Shared Sub ApagarFiscal()
+        Seguridad.UsuarioActual = "admin"
+        Seguridad.TipoActual = "Administrador"
+        Fiscal.GuardarAjustes("", 15D, 18D)
+    End Sub
+
+    ''' <summary>Venta con el desglose de ISV calculado como en la pantalla de Ventas.</summary>
+    Private Shared Function VentaFiscal(codigo As String, cantidad As Integer, precio As Decimal) As DatosTicket
+        Dim t As DatosTicket = Venta(codigo, cantidad, precio)
+        t.PonerTotales(TotalesVenta.Calcular(t.Lineas, 0D, 15D, 18D), 15D, 18D)
+        t.Recibido = t.Total
+        Return t
+    End Function
+
+    <TestMethod>
+    Public Sub ConCai_LasFacturasSeNumeranSeguidas()
+        PrenderFiscal(1, 100)
+        Try
+            Dim codigo As String = NuevoProducto(10)
+            Dim primera As DatosTicket = VentaFiscal(codigo, 1, 100D)
+            Dim a As Integer = Ventas.Guardar(primera, "")
+            Dim b As Integer = Ventas.Guardar(VentaFiscal(codigo, 1, 100D), "")
+            Dim punto As String = AppConfig.FiscalPuntoEmision
+
+            Assert.AreEqual("000-" & punto & "-01-00000001", primera.Fiscal.Numero, "El ticket recibe su documento al guardar.")
+            Dim fa As DocumentoFiscal = Ventas.Cargar(a).Fiscal
+            Dim fb As DocumentoFiscal = Ventas.Cargar(b).Fiscal
+            Assert.AreEqual("000-" & punto & "-01-00000001", fa.Numero)
+            Assert.AreEqual("000-" & punto & "-01-00000002", fb.Numero)
+            Assert.AreEqual(CaiPrueba, fa.Cai)
+            Assert.AreEqual("08011999123456", fa.EmisorRtn)
+            Assert.AreEqual(115D, Convert.ToDecimal(BD.Escalar("SELECT total FROM fiscal_documentos WHERE venta_id = @v", "@v", a)))
+            Assert.AreEqual(15D, Convert.ToDecimal(BD.Escalar("SELECT isv_general FROM fiscal_documentos WHERE venta_id = @v", "@v", a)))
+            Assert.AreEqual("000-" & punto & "-01-00000003", Fiscal.SiguienteNumeroFiscal())
+        Finally
+            ApagarFiscal()
+        End Try
+    End Sub
+
+    <TestMethod>
+    Public Sub ConCai_UnaVentaQueFalla_NoGastaNumero()
+        PrenderFiscal(1, 100)
+        Try
+            Dim sinStock As String = NuevoProducto(1)
+            Assert.ThrowsException(Of InvalidOperationException)(Function() Ventas.Guardar(VentaFiscal(sinStock, 5, 100D), ""))
+            Dim n As Integer = Ventas.Guardar(VentaFiscal(sinStock, 1, 100D), "")
+            Assert.AreEqual(1, Ventas.Cargar(n).Fiscal.Correlativo, "El número de la venta fallida se usa en la siguiente.")
+        Finally
+            ApagarFiscal()
+        End Try
+    End Sub
+
+    <TestMethod>
+    Public Sub ConCai_UnRangoAgotado_RechazaLaVentaSinGuardarNada()
+        PrenderFiscal(1, 1)
+        Try
+            Dim codigo As String = NuevoProducto(10)
+            Ventas.Guardar(VentaFiscal(codigo, 1, 100D), "")
+            Dim ventasAntes As Long = Contar("SELECT COUNT(*) FROM ventas")
+            Assert.ThrowsException(Of InvalidOperationException)(Function() Ventas.Guardar(VentaFiscal(codigo, 1, 100D), ""))
+            Assert.AreEqual(ventasAntes, Contar("SELECT COUNT(*) FROM ventas"))
+            Assert.AreEqual(9, Stock(codigo))
+            Assert.AreEqual("", Fiscal.SiguienteNumeroFiscal())
+        Finally
+            ApagarFiscal()
+        End Try
+    End Sub
+
+    <TestMethod>
+    Public Sub ConCai_UnCaiVencido_RechazaLaVenta()
+        Dim id As Integer = PrenderFiscal(1, 100)
+        Try
+            BD.Ejecutar("UPDATE fiscal_autorizaciones SET fecha_limite = @f WHERE id = @id", "@f", DateTime.Today.AddDays(-1), "@id", id)
+            Dim codigo As String = NuevoProducto(10)
+            Assert.ThrowsException(Of InvalidOperationException)(Function() Ventas.Guardar(VentaFiscal(codigo, 1, 100D), ""))
+            Assert.AreEqual(10, Stock(codigo))
+            Assert.IsTrue(New FiscalHonduras().Avisos().Any(Function(a) a.Contains("No hay un CAI vigente")))
+        Finally
+            ApagarFiscal()
+        End Try
+    End Sub
+
+    <TestMethod>
+    Public Sub ConCai_SinRtnDelNegocio_NoSeFactura()
+        PrenderFiscal(1, 100)
+        Try
+            AppConfig.NegocioRuc = ""
+            Dim codigo As String = NuevoProducto(10)
+            Assert.ThrowsException(Of InvalidOperationException)(Function() Ventas.Guardar(VentaFiscal(codigo, 1, 100D), ""))
+            Assert.AreEqual(10, Stock(codigo))
+        Finally
+            ApagarFiscal()
+        End Try
+    End Sub
+
+    <TestMethod>
+    Public Sub ConCai_VariasCajasALaVez_NumerosDistintosYSinHuecos()
+        PrenderFiscal(1, 1000)
+        Try
+            Dim codigo As String = NuevoProducto(100)
+            Dim bien As Integer = EnParalelo(12, Sub(i) Ventas.Guardar(VentaFiscal(codigo, 1, 100D), ""))
+            Assert.AreEqual(12, bien)
+            Dim t As DataTable = BD.Consultar(
+                "SELECT d.correlativo FROM fiscal_documentos d JOIN fiscal_autorizaciones a ON a.id = d.autorizacion_id " &
+                "WHERE a.punto_emision = @p ORDER BY d.correlativo", "@p", AppConfig.FiscalPuntoEmision)
+            Assert.AreEqual(12, t.Rows.Count)
+            For i As Integer = 0 To 11
+                Assert.AreEqual(i + 1, Convert.ToInt32(t.Rows(i)(0)), "Sin huecos ni repetidos.")
+            Next
+        Finally
+            ApagarFiscal()
+        End Try
+    End Sub
+
+    <TestMethod>
+    Public Sub ConCai_AnularMarcaLaFacturaYNoReusaElNumero()
+        PrenderFiscal(1, 100)
+        Try
+            Dim codigo As String = NuevoProducto(10)
+            Dim a As Integer = Ventas.Guardar(VentaFiscal(codigo, 1, 100D), "")
+            Ventas.Anular(a, "Error")
+            Assert.AreEqual("Anulada", Ventas.Cargar(a).Fiscal.Estado)
+            Dim b As Integer = Ventas.Guardar(VentaFiscal(codigo, 1, 100D), "")
+            Assert.AreEqual(2, Ventas.Cargar(b).Fiscal.Correlativo)
+        Finally
+            ApagarFiscal()
+        End Try
+    End Sub
+
+    <TestMethod>
+    Public Sub ConCai_LasTasasCambiadasEnOtraCaja_RechazanLaVenta()
+        PrenderFiscal(1, 100)
+        Try
+            Dim t As DatosTicket = VentaFiscal(NuevoProducto(10), 1, 100D)
+            Fiscal.GuardarAjustes(Fiscal.Honduras, 16D, 18D)
+            Assert.ThrowsException(Of InvalidOperationException)(Function() Ventas.Guardar(t, ""))
+        Finally
+            ApagarFiscal()
+        End Try
+    End Sub
+
+    <TestMethod>
+    Public Sub ConCai_ElRtnDelClienteDebeSerValido()
+        PrenderFiscal(1, 100)
+        Try
+            Dim t As DatosTicket = VentaFiscal(NuevoProducto(10), 1, 100D)
+            t.ClienteRuc = "123"
+            Assert.ThrowsException(Of InvalidOperationException)(Function() Ventas.Guardar(t, ""))
+        Finally
+            ApagarFiscal()
+        End Try
+    End Sub
+
+    <TestMethod>
+    Public Sub UnRangoQueSeCruza_NoSeRegistra()
+        PrenderFiscal(1, 100)
+        Try
+            Assert.ThrowsException(Of ArgumentException)(
+                Function() Fiscal.AgregarAutorizacion(CaiPrueba, "000", AppConfig.FiscalPuntoEmision, 50, 150, DateTime.Today.AddMonths(1)))
+            Assert.ThrowsException(Of ArgumentException)(
+                Function() Fiscal.AgregarAutorizacion("NO-ES-UN-CAI", "000", "999", 1, 10, DateTime.Today.AddMonths(1)))
+        Finally
+            ApagarFiscal()
+        End Try
+    End Sub
+
+    <TestMethod>
+    Public Sub UnEmpleado_NoPuedeRegistrarCaiNiActivarLaFacturacion()
+        Seguridad.UsuarioActual = "cajero"
+        Seguridad.TipoActual = "Empleado"
+        Try
+            Assert.ThrowsException(Of UnauthorizedAccessException)(
+                Function() Fiscal.AgregarAutorizacion(CaiPrueba, "000", "998", 1, 10, DateTime.Today.AddMonths(1)))
+            Assert.ThrowsException(Of UnauthorizedAccessException)(Sub() Fiscal.GuardarAjustes(Fiscal.Honduras, 15D, 18D))
+        Finally
+            Seguridad.UsuarioActual = "admin"
+            Seguridad.TipoActual = "Administrador"
+        End Try
+        Assert.AreEqual(0L, Contar("SELECT COUNT(*) FROM fiscal_autorizaciones WHERE punto_emision = '998'"))
+    End Sub
+
+    <TestMethod>
+    Public Sub ElImpuestoDelProducto_SeGuardaYPasaAlDetalle()
+        Dim codigo As String = NuevoProducto(10)
+        Assert.IsTrue(Inventario.GuardarProducto(False, codigo, DBNull.Value, "Cerveza", "Cerveza", "Accesorios", 30D, 10, 0, Impuestos.Especial))
+        Assert.AreEqual(Impuestos.Especial, Convert.ToString(BD.Escalar("SELECT impuesto FROM productos WHERE codigo = @c", "@c", codigo)))
+        Dim t As DatosTicket = Venta(codigo, 1, 30D)
+        t.Lineas(0).Impuesto = Impuestos.Especial
+        Dim n As Integer = Ventas.Guardar(t, "")
+        Assert.AreEqual(Impuestos.Especial, Ventas.Cargar(n).Lineas(0).Impuesto)
+    End Sub
+
+    <TestMethod>
+    Public Sub RestaurarUnaCopiaVieja_NoRetrocedeLaNumeracion()
+        PrenderFiscal(1, 100)
+        Try
+            Dim codigo As String = NuevoProducto(10)
+            Ventas.Guardar(VentaFiscal(codigo, 1, 100D), "")
+            Dim archivo As String = Respaldo.CrearEnCarpeta("prueba-fiscal")
+            Ventas.Guardar(VentaFiscal(codigo, 1, 100D), "")
+            Ventas.Guardar(VentaFiscal(codigo, 1, 100D), "")   ' las facturas 2 y 3 ya se entregaron
+
+            Respaldo.Restaurar(archivo)
+
+            ' Las ventas 2 y 3 se pierden con la copia, pero sus números ya los tiene el cliente: no se repiten.
+            Dim n As Integer = Ventas.Guardar(VentaFiscal(codigo, 1, 100D), "")
+            Assert.AreEqual(4, Ventas.Cargar(n).Fiscal.Correlativo)
+        Finally
+            ApagarFiscal()
+        End Try
+    End Sub
+
     <TestMethod>
     Public Sub UnaCopia_SeRestauraTalCual()
         Dim codigo As String = NuevoProducto(7)

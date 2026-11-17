@@ -167,6 +167,33 @@ Public NotInheritable Class AppConfig
         End Get
     End Property
 
+    ' ---------------------------------------------------------------- Facturación
+    ''' <summary>Establecimiento de esta caja para la numeración fiscal (3 dígitos, por ejemplo 000).</summary>
+    Public Shared Property FiscalEstablecimiento As String
+        Get
+            Return TresDigitos(Leer("fiscal.establecimiento", "000"), "000")
+        End Get
+        Set(value As String)
+            Escribir("fiscal.establecimiento", TresDigitos(value, "000"))
+        End Set
+    End Property
+
+    ''' <summary>Punto de emisión de esta caja (3 dígitos, por ejemplo 001). Cada caja que factura tiene el suyo.</summary>
+    Public Shared Property FiscalPuntoEmision As String
+        Get
+            Return TresDigitos(Leer("fiscal.punto_emision", "001"), "001")
+        End Get
+        Set(value As String)
+            Escribir("fiscal.punto_emision", TresDigitos(value, "001"))
+        End Set
+    End Property
+
+    Private Shared Function TresDigitos(valor As String, defecto As String) As String
+        Dim v As String = If(valor, "").Trim()
+        If v.Length = 3 AndAlso v.All(Function(ch) Char.IsDigit(ch)) Then Return v
+        Return defecto
+    End Function
+
     ' ---------------------------------------------------------------- Negocio
     Public Shared Property NegocioNombre As String
         Get

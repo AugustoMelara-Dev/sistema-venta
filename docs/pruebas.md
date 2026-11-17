@@ -1,6 +1,6 @@
 # Pruebas
 
-El proyecto [`Pruebas/`](../Pruebas) usa MSTest y tiene **66 pruebas** en cuatro archivos. Corren en cada `push` a `main` en GitHub Actions, contra un MySQL 8.0 real.
+El proyecto [`Pruebas/`](../Pruebas) usa MSTest y tiene **107 pruebas** en cuatro archivos. Corren en cada `push` a `main` en GitHub Actions, contra un MySQL 8.0 real.
 
 ## Cómo correrlas
 
@@ -57,6 +57,11 @@ Las pruebas de base de datos usan un MySQL real:
 | `ElHashNoContieneLaClave` | la contraseña no aparece en el texto guardado |
 | `UnHashDañado_SeRechazaSinError` | un hash mal formado o con base64 inválida devuelve "no" sin lanzar errores |
 | `Esperado_FondoMasEfectivoMasEntradasMenosSalidas` | efectivo esperado = fondo + ventas en efectivo + entradas − salidas |
+| `TasasMixtasConDescuento_DesglosaCadaTipo` | 100 gravado al 15 %, 100 al 18 % y 50 exento con 10 % de descuento dan bases 90 / 90 / 45, ISV 13.50 y 16.20 y total 254.70 |
+| `ElDescuentoRepartido_SumaExactamenteElDescuento` | las partes del descuento por tipo suman exactamente el descuento |
+| `SoloExento_NoLlevaImpuesto`, `UnTipoDesconocido_CuentaComoGeneral` | exento sin impuesto; un tipo desconocido cuenta como general |
+| `MontoEnLetras` | 1, 21, 100, 101.50, 1 000, 1 000 000… en letras ("VEINTIÚN", "CIEN", "UN MILLÓN DE LEMPIRAS") |
+| `RtnDe14Digitos`, `FormatoDelCai`, `NumeroDeFactura_TieneDieciseisDigitos` | validación del RTN y del CAI, y número `000-001-01-00000015` |
 | `TarjetaYTransferencia_NoCuentanEnElCajon` | los pagos con tarjeta y transferencia no suman al efectivo |
 
 ### Ticket — `PruebasTicket.vb`
@@ -70,6 +75,9 @@ Las pruebas de base de datos usan un MySQL real:
 | `LlevaNumeroTotalYCambio` | el ticket muestra número de factura, total y cambio |
 | `ConTarjeta_NoMuestraRecibidoNiCambio` | con tarjeta no aparecen "Recibido" ni "Cambio" |
 | `UnaVentaAnulada_LoDiceEnElTicket` | la reimpresión de una venta anulada lo indica |
+| `UnaFactura_CabeEnElPapelYLlevaLoQuePideElSar` | la factura con CAI cabe en 58 y 80 mm y lleva RTN, número, CAI, RTN del cliente, desglose de ISV, total en letras, rango y fecha límite |
+| `UnaFacturaAnulada_LoDiceEnElTicket` | la reimpresión dice "FACTURA ANULADA" |
+| `UnTicketSinCai_MarcaLosProductosExentos` | sin facturación, el ticket marca los exentos y no muestra CAI |
 
 ### Base de datos — `PruebasBaseDeDatos.vb`
 
@@ -105,6 +113,16 @@ Las pruebas de base de datos usan un MySQL real:
 | `CerrarMientrasSeVende_ElCorteCuadraConLasVentasDelTurno` | se cierra la caja mientras otras 12 cobran: el efectivo esperado guardado es igual a la suma de las ventas del turno y ninguna venta se pierde |
 | `UnMovimientoConLaCajaCerrada_SeRechaza` | no se registran entradas ni salidas sin un turno abierto |
 | `LaConexionSeCifraSiElServidorLoPermite` | la conexión pide TLS por omisión |
+| `ConCai_LasFacturasSeNumeranSeguidas` | dos ventas reciben `…-00000001` y `…-00000002` con el CAI, el RTN y el ISV guardados |
+| `ConCai_UnaVentaQueFalla_NoGastaNumero` | una venta rechazada por falta de stock no consume número |
+| `ConCai_UnRangoAgotado_RechazaLaVentaSinGuardarNada`, `ConCai_UnCaiVencido_RechazaLaVenta` | sin CAI vigente no se cobra y no cambia el stock |
+| `ConCai_SinRtnDelNegocio_NoSeFactura`, `ConCai_ElRtnDelClienteDebeSerValido` | se exige el RTN del negocio y un RTN de cliente válido |
+| `ConCai_VariasCajasALaVez_NumerosDistintosYSinHuecos` | 12 cobros simultáneos reciben los números 1 a 12, sin repetir ni saltar |
+| `ConCai_AnularMarcaLaFacturaYNoReusaElNumero` | anular deja la factura "Anulada" y la siguiente venta usa el número siguiente |
+| `ConCai_LasTasasCambiadasEnOtraCaja_RechazanLaVenta` | si otra caja cambió el ISV, la venta calculada con la tasa vieja se rechaza |
+| `UnRangoQueSeCruza_NoSeRegistra`, `UnEmpleado_NoPuedeRegistrarCaiNiActivarLaFacturacion` | rangos encimados y CAI inválidos se rechazan; un empleado no administra la facturación |
+| `ElImpuestoDelProducto_SeGuardaYPasaAlDetalle` | el tipo de impuesto del producto se guarda y queda en el detalle de la venta |
+| `RestaurarUnaCopiaVieja_NoRetrocedeLaNumeracion` | tras restaurar una copia anterior, la próxima factura no repite números ya entregados |
 
 ## Qué no cubren las pruebas automáticas
 

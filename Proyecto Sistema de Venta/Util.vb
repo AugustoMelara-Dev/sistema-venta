@@ -1,4 +1,6 @@
 ﻿Imports System.Globalization
+Imports System.IO
+Imports System.Text
 
 ''' <summary>Funciones pequeñas que usan varias pantallas.</summary>
 Public Module Util
@@ -69,5 +71,42 @@ Public Module Util
                               Optional accion As String = "Aceptar", Optional peligro As Boolean = False) As Boolean
         Return Ui.Confirmar(Form.ActiveForm, titulo, mensaje, accion, peligro)
     End Function
+
+    Private Function CampoCsv(valor As Object) As String
+        Dim texto As String
+        If valor Is Nothing OrElse valor Is DBNull.Value Then
+            texto = ""
+        ElseIf TypeOf valor Is DateTime Then
+            Dim d As DateTime = DirectCast(valor, DateTime)
+            texto = If(d.TimeOfDay = TimeSpan.Zero, d.ToString("dd/MM/yyyy"), d.ToString("dd/MM/yyyy HH:mm"))
+        Else
+            texto = Convert.ToString(valor)
+        End If
+        If texto.IndexOfAny(New Char() {";"c, """"c, ChrW(10), ChrW(13)}) >= 0 Then
+            texto = """" & texto.Replace("""", """""") & """"
+        End If
+        Return texto
+    End Function
+
+    ''' <summary>
+    ''' Guarda una tabla como CSV separado por punto y coma (lo que espera Excel en español),
+    ''' en UTF-8 con marca para que se vean bien los acentos.
+    ''' </summary>
+    Public Sub GuardarCsv(t As DataTable, archivo As String)
+        Dim sb As New StringBuilder()
+        Dim nombres As New List(Of String)
+        For Each c As DataColumn In t.Columns
+            nombres.Add(CampoCsv(c.ColumnName))
+        Next
+        sb.AppendLine(String.Join(";", nombres))
+        For Each fila As DataRow In t.Rows
+            Dim campos As New List(Of String)
+            For Each c As DataColumn In t.Columns
+                campos.Add(CampoCsv(fila(c)))
+            Next
+            sb.AppendLine(String.Join(";", campos))
+        Next
+        File.WriteAllText(archivo, sb.ToString(), New UTF8Encoding(True))
+    End Sub
 
 End Module

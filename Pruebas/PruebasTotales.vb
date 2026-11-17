@@ -5,6 +5,98 @@ Imports Proyecto_Sistema_de_Venta
 <TestClass>
 Public Class PruebasTotales
 
+    ' ------------------------------------------------------------------ ISV por tipo
+
+    Private Shared Function LineaDe(impuesto As String, precio As Decimal) As LineaVenta
+        Return New LineaVenta() With {.Codigo = "X", .Descripcion = "Producto", .Cantidad = 1, .Precio = precio, .Impuesto = impuesto}
+    End Function
+
+    <TestMethod>
+    Public Sub TasasMixtasConDescuento_DesglosaCadaTipo()
+        Dim t = TotalesVenta.Calcular({LineaDe(Impuestos.General, 100D), LineaDe(Impuestos.Especial, 100D), LineaDe(Impuestos.Exento, 50D)},
+                                      10D, 15D, 18D)
+        Assert.AreEqual(250D, t.Subtotal)
+        Assert.AreEqual(25D, t.Descuento)
+        Assert.AreEqual(90D, t.BaseGeneral)
+        Assert.AreEqual(90D, t.BaseEspecial)
+        Assert.AreEqual(45D, t.BaseExenta)
+        Assert.AreEqual(13.5D, t.ImpuestoGeneral)
+        Assert.AreEqual(16.2D, t.ImpuestoEspecial)
+        Assert.AreEqual(29.7D, t.Impuesto)
+        Assert.AreEqual(254.7D, t.Total)
+    End Sub
+
+    <TestMethod>
+    Public Sub ElDescuentoRepartido_SumaExactamenteElDescuento()
+        ' Tres tipos con importes que no se dividen exacto: las partes deben sumar el descuento.
+        Dim t = TotalesVenta.Calcular({LineaDe(Impuestos.General, 33.33D), LineaDe(Impuestos.Especial, 33.33D), LineaDe(Impuestos.Exento, 33.34D)},
+                                      7.5D, 15D, 18D)
+        Assert.AreEqual(t.Subtotal - t.Descuento, t.BaseGeneral + t.BaseEspecial + t.BaseExenta)
+        Assert.AreEqual(t.Subtotal - t.Descuento + t.Impuesto, t.Total)
+    End Sub
+
+    <TestMethod>
+    Public Sub SoloExento_NoLlevaImpuesto()
+        Dim t = TotalesVenta.Calcular({LineaDe(Impuestos.Exento, 80D)}, 0D, 15D, 18D)
+        Assert.AreEqual(0D, t.Impuesto)
+        Assert.AreEqual(80D, t.Total)
+        Assert.AreEqual(80D, t.BaseExenta)
+    End Sub
+
+    <TestMethod>
+    Public Sub UnTipoDesconocido_CuentaComoGeneral()
+        Assert.AreEqual(Impuestos.General, Impuestos.Normalizar("otro"))
+        Assert.AreEqual(Impuestos.General, Impuestos.Normalizar(Nothing))
+        Assert.AreEqual(Impuestos.Exento, Impuestos.Normalizar(" EXENTO "))
+    End Sub
+
+    ' ------------------------------------------------------------------ montos en letras
+
+    <DataTestMethod>
+    <DataRow(1.0, "UN LEMPIRA CON 00/100")>
+    <DataRow(21.0, "VEINTIÚN LEMPIRAS CON 00/100")>
+    <DataRow(100.0, "CIEN LEMPIRAS CON 00/100")>
+    <DataRow(101.5, "CIENTO UN LEMPIRAS CON 50/100")>
+    <DataRow(254.7, "DOSCIENTOS CINCUENTA Y CUATRO LEMPIRAS CON 70/100")>
+    <DataRow(1000.0, "MIL LEMPIRAS CON 00/100")>
+    <DataRow(15999.99, "QUINCE MIL NOVECIENTOS NOVENTA Y NUEVE LEMPIRAS CON 99/100")>
+    <DataRow(1000000.0, "UN MILLÓN DE LEMPIRAS CON 00/100")>
+    <DataRow(2500000.0, "DOS MILLONES QUINIENTOS MIL LEMPIRAS CON 00/100")>
+    <DataRow(0.35, "CERO LEMPIRAS CON 35/100")>
+    Public Sub MontoEnLetras(valor As Double, esperado As String)
+        Assert.AreEqual(esperado, Letras.Monto(CDec(valor)))
+    End Sub
+
+    ' ------------------------------------------------------------------ Honduras
+
+    <DataTestMethod>
+    <DataRow("08011999123456", True)>
+    <DataRow("0801-1999-123456", True)>
+    <DataRow("0801199912345", False)>
+    <DataRow("080119991234567", False)>
+    <DataRow("", False)>
+    Public Sub RtnDe14Digitos(rtn As String, valido As Boolean)
+        Assert.AreEqual(valido, New FiscalHonduras().IdentificacionValida(rtn))
+    End Sub
+
+    <TestMethod>
+    Public Sub NumeroDeFactura_TieneDieciseisDigitos()
+        Dim n As String = Fiscal.NumeroCompleto("000", "001", "01", 15)
+        Assert.AreEqual("000-001-01-00000015", n)
+        Assert.AreEqual(16, n.Replace("-", "").Length)
+    End Sub
+
+    <DataTestMethod>
+    <DataRow("A1B2C3-D4E5F6-012345-6789AB-CDEF01-23", True)>
+    <DataRow("a1b2c3-d4e5f6-012345-6789ab-cdef01-23", True)>
+    <DataRow("A1B2C3-D4E5F6-012345-6789AB-CDEF01", False)>
+    <DataRow("G1B2C3-D4E5F6-012345-6789AB-CDEF01-23", False)>
+    Public Sub FormatoDelCai(cai As String, valido As Boolean)
+        Assert.AreEqual(valido, Fiscal.CaiValido(cai))
+    End Sub
+
+    ' ------------------------------------------------------------------ una sola tasa
+
     Private Shared Function Linea(cantidad As Integer, precio As Decimal) As LineaVenta
         Return New LineaVenta() With {.Codigo = "X", .Descripcion = "Producto", .Cantidad = cantidad, .Precio = precio}
     End Function

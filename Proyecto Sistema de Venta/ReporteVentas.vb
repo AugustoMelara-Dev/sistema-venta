@@ -1,7 +1,4 @@
-﻿Imports System.IO
-Imports System.Text
-
-''' <summary>Ventas guardadas entre dos fechas, con su detalle, reimpresión del ticket y exportación.</summary>
+﻿''' <summary>Ventas guardadas entre dos fechas, con su detalle, reimpresión del ticket y exportación.</summary>
 Public Class ReporteVentas
 
     Private btnAnular As Button
@@ -195,21 +192,6 @@ Public Class ReporteVentas
 
     ' ------------------------------------------------------------------ Exportar
 
-    Private Shared Function CampoCsv(valor As Object) As String
-        Dim texto As String
-        If valor Is Nothing OrElse valor Is DBNull.Value Then
-            texto = ""
-        ElseIf TypeOf valor Is DateTime Then
-            texto = DirectCast(valor, DateTime).ToString("dd/MM/yyyy HH:mm")
-        Else
-            texto = Convert.ToString(valor)
-        End If
-        If texto.IndexOfAny(New Char() {";"c, """"c, ChrW(10), ChrW(13)}) >= 0 Then
-            texto = """" & texto.Replace("""", """""") & """"
-        End If
-        Return texto
-    End Function
-
     Private Sub btnExportar_Click(sender As Object, e As EventArgs) Handles btnExportar.Click
         Dim t As DataTable = TryCast(dgvVentas.DataSource, DataTable)
         If t Is Nothing OrElse t.Rows.Count = 0 Then
@@ -221,21 +203,7 @@ Public Class ReporteVentas
             dialogo.FileName = "ventas_" & dtpDesde.Value.ToString("yyyyMMdd") & "_" & dtpHasta.Value.ToString("yyyyMMdd") & ".csv"
             If dialogo.ShowDialog(Me) <> System.Windows.Forms.DialogResult.OK Then Return
             Try
-                Dim sb As New StringBuilder()
-                Dim nombres As New List(Of String)
-                For Each c As DataColumn In t.Columns
-                    nombres.Add(CampoCsv(c.ColumnName))
-                Next
-                sb.AppendLine(String.Join(";", nombres))
-                For Each fila As DataRow In t.Rows
-                    Dim campos As New List(Of String)
-                    For Each c As DataColumn In t.Columns
-                        campos.Add(CampoCsv(fila(c)))
-                    Next
-                    sb.AppendLine(String.Join(";", campos))
-                Next
-                ' UTF-8 con marca para que Excel muestre bien los acentos.
-                File.WriteAllText(dialogo.FileName, sb.ToString(), New UTF8Encoding(True))
+                Util.GuardarCsv(t, dialogo.FileName)
                 Util.Informar("Archivo guardado:" & vbCrLf & dialogo.FileName, "Reporte de ventas")
             Catch ex As Exception
                 Util.Advertir("No se pudo guardar el archivo." & vbCrLf & BD.MensajeError(ex, "Si el archivo está abierto en Excel, ciérrelo e intente de nuevo."), "Historial de ventas")
