@@ -6,6 +6,7 @@ Public Class Usuarios
 
     Private Sub Usuarios_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         Util.PrepararGrilla(dgvUsuarios)
+        Tema.SinSeleccionInicial(dgvUsuarios, Function() txtnombreusuario.Text.Trim() = "")
         ' El código se asigna solo: no se muestra.
         Dim delta As Integer = label12.Top - Label7.Top
         Label7.Visible = False
@@ -82,7 +83,7 @@ Public Class Usuarios
             Seguridad.ExigirAdministrador("administrar usuarios")
             Dim existe As Boolean = Convert.ToInt64(BD.Escalar("SELECT COUNT(*) FROM usuarios WHERE codigo = @c", "@c", codigo)) > 0
             If existe Then
-                If Not Util.Confirmar("¿Guardar los cambios de """ & nombre & """ (nombre, contraseña y rol)?", "Usuarios") Then Return
+                If Not Util.Confirmar("¿Guardar los cambios de “" & nombre & "” (nombre, contraseña y rol)?", "Usuarios", "Guardar cambios") Then Return
                 BD.Ejecutar("UPDATE usuarios SET nombre = @n, clave_hash = @h, tipo = @t, cambiar_clave = @x WHERE codigo = @c",
                             "@n", nombre, "@h", Seguridad.CrearHash(clave), "@t", tipo, "@x", debeCambiar, "@c", codigo)
                 Util.Informar("Usuario actualizado.", "Usuarios")

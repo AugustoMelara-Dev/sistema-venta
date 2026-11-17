@@ -23,6 +23,7 @@ Public Class SelectorProducto
         Padding = New Padding(12)
 
         _filtro.Dock = DockStyle.Top
+        _filtro.AccessibleName = "Buscar producto por código o nombre"
         _filtro.Text = filtroInicial
 
         _grilla.Dock = DockStyle.Fill

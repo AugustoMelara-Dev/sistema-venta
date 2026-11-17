@@ -1,4 +1,4 @@
-''' <summary>
+﻿''' <summary>
 ''' Piezas para armar pantallas por código con el mismo acabado que las del diseñador
 ''' (tarjetas blancas, botones planos redondeados, títulos). Los tamaños se escriben a 96 ppp
 ''' y WinForms los escala solo al terminar (AutoScaleMode.Dpi), igual que las pantallas del diseñador.
@@ -137,6 +137,133 @@ Public Module Ui
             End If
         Next
     End Sub
+
+    Private Declare Unicode Function SendMessage Lib "user32" Alias "SendMessageW" (hWnd As IntPtr, msg As Integer, wParam As IntPtr, lParam As String) As IntPtr
+
+    ''' <summary>
+    ''' Pone una caja de búsqueda encima de una tabla (en su mismo contenedor) que filtra
+    ''' mientras se escribe por las columnas indicadas. Sigue filtrando cuando la tabla se recarga.
+    ''' </summary>
+    Public Function Buscador(g As DataGridView, ayuda As String, ParamArray columnas() As String) As TextBox
+        ' La tabla y la caja van juntas en un contenedor que ocupa el lugar exacto de la tabla:
+        ' así nada depende de coordenadas (que Windows reescala después según los DPI).
+        Dim padre As Control = g.Parent
+        Dim host As New Panel()
+        host.BackColor = Color.Transparent
+        host.Bounds = g.Bounds
+        host.Anchor = g.Anchor
+        host.TabIndex = g.TabIndex
+        padre.Controls.Remove(g)
+        g.Dock = DockStyle.Fill
+
+        Dim t As New TextBox()
+        t.Font = New Font("Segoe UI", 10.5F)
+        t.AccessibleName = ayuda
+        t.Dock = DockStyle.Top
+        AddHandler t.HandleCreated, Sub(s As Object, e As EventArgs) SendMessage(t.Handle, &H1501, New IntPtr(1), ayuda)
+        Dim separador As New Panel() With {.Dock = DockStyle.Top, .Height = 12, .BackColor = Color.Transparent}
+        Dim fila As New Panel() With {.Dock = DockStyle.Top, .Height = t.PreferredHeight, .BackColor = Color.Transparent}
+        ' La caja no ocupa todo el ancho: un buscador corto se lee como buscador, no como un campo más.
+        t.Dock = DockStyle.Left
+        t.Width = 340
+        fila.Controls.Add(t)
+        host.Controls.Add(g)
+        host.Controls.Add(separador)
+        host.Controls.Add(fila)
+        padre.Controls.Add(host)
+        t.TabIndex = 0 : g.TabIndex = 1
+
+        Dim aplicar As Action =
+            Sub()
+                Dim dt As DataTable = TryCast(g.DataSource, DataTable)
+                If dt Is Nothing Then Return
+                Dim texto As String = t.Text.Trim()
+                If texto = "" Then
+                    dt.DefaultView.RowFilter = ""
+                    Tema.MensajeVacia(g, "No hay nada para mostrar.")
+                    Return
+                End If
+                Dim seguro As New System.Text.StringBuilder()
+                For Each ch As Char In texto
+                    Select Case ch
+                        Case "'"c : seguro.Append("''")
+                        Case "["c, "]"c, "*"c, "%"c : seguro.Append("[").Append(ch).Append("]")
+                        Case Else : seguro.Append(ch)
+                    End Select
+                Next
+                Dim partes As New List(Of String)()
+                For Each c As String In columnas
+                    If dt.Columns.Contains(c) Then partes.Add("CONVERT([" & c & "], 'System.String') LIKE '%" & seguro.ToString() & "%'")
+                Next
+                dt.DefaultView.RowFilter = String.Join(" OR ", partes)
+                Tema.MensajeVacia(g, "Nada coincide con “" & texto & "”.")
+            End Sub
+        AddHandler t.TextChanged, Sub(s As Object, e As EventArgs) aplicar()
+        AddHandler g.DataSourceChanged, Sub(s As Object, e As EventArgs) aplicar()
+        AddHandler t.KeyDown, Sub(s As Object, e As KeyEventArgs)
+                                  If e.KeyCode = Keys.Escape AndAlso t.Text <> "" Then
+                                      t.Clear()
+                                      e.SuppressKeyPress = True
+                                  End If
+                              End Sub
+        Return t
+    End Function
+
+    ''' <summary>Diálogo de confirmación con el botón nombrado por la acción.</summary>
+    Public Function Confirmar(propietario As IWin32Window, titulo As String, mensaje As String,
+                              accion As String, peligro As Boolean) As Boolean
+        Using f As New Form()
+            f.SuspendLayout()
+            f.Text = titulo
+            f.FormBorderStyle = FormBorderStyle.FixedDialog
+            f.MaximizeBox = False : f.MinimizeBox = False : f.ShowIcon = False : f.ShowInTaskbar = False
+            f.StartPosition = If(propietario Is Nothing, FormStartPosition.CenterScreen, FormStartPosition.CenterParent)
+            f.BackColor = Color.White
+            f.Font = New Font("Segoe UI", 10.0F)
+            f.Padding = New Padding(24, 20, 24, 18)
+
+            Const anchoTexto As Integer = 400
+            Dim alto As Integer
+            Using g As Graphics = f.CreateGraphics()
+                Dim medida As Size = TextRenderer.MeasureText(g, mensaje, f.Font, New Size(CInt(anchoTexto * g.DpiX / 96.0F), 0),
+                                                            TextFormatFlags.WordBreak Or TextFormatFlags.NoPrefix)
+                alto = CInt(Math.Ceiling(medida.Height * 96.0F / g.DpiY))
+            End Using
+            f.ClientSize = New Size(anchoTexto + 48, alto + 20 + 18 + 24 + 38)
+
+            Dim lbl As Label = Etiqueta(mensaje, False, 10.0F)
+            lbl.UseMnemonic = False
+            lbl.Dock = DockStyle.Fill
+            lbl.TextAlign = ContentAlignment.TopLeft
+
+            Dim ok As Button = Boton(accion, If(peligro, EstiloBoton.Peligro, EstiloBoton.Primario), 0, 110)
+            ' Ancho según el texto (a 96 ppp; Windows lo escala después) para que nunca se corte.
+            Using g As Graphics = f.CreateGraphics()
+                Dim textoAncho As Integer = CInt(Math.Ceiling(TextRenderer.MeasureText(g, accion, ok.Font).Width * 96.0F / g.DpiX))
+                ok.Width = Math.Max(110, textoAncho + 40)
+            End Using
+            Dim cancelar As Button = Boton("Cancelar", EstiloBoton.Secundario, 0, 110)
+            ok.DialogResult = System.Windows.Forms.DialogResult.OK
+            cancelar.DialogResult = System.Windows.Forms.DialogResult.Cancel
+            ok.Margin = New Padding(0) : cancelar.Margin = New Padding(0, 0, 8, 0)
+            Dim botones As New FlowLayoutPanel()
+            botones.Dock = DockStyle.Bottom : botones.Height = 38
+            botones.FlowDirection = FlowDirection.RightToLeft
+            botones.Controls.Add(ok) : botones.Controls.Add(cancelar)
+            f.CancelButton = cancelar
+            ' En lo que no se puede deshacer, Enter no confirma: hay que elegir el botón rojo.
+            If Not peligro Then f.AcceptButton = ok
+
+            f.Controls.Add(lbl)
+            f.Controls.Add(botones)
+            f.AutoScaleDimensions = New SizeF(96.0F, 96.0F)
+            f.AutoScaleMode = AutoScaleMode.Dpi
+            f.ResumeLayout(False)
+            Tema.Aplicar(f)
+            f.ActiveControl = If(peligro, cancelar, ok)
+            Return f.ShowDialog(propietario) = System.Windows.Forms.DialogResult.OK
+        End Using
+    End Function
 
     ''' <summary>
     ''' Pide un número con un pequeño diálogo. Devuelve Nothing si se cancela.

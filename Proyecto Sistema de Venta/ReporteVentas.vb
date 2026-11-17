@@ -105,7 +105,7 @@ Public Class ReporteVentas
         Dim total As Decimal = Convert.ToDecimal(dgvVentas.CurrentRow.Cells("Total").Value)
         If Not Util.Confirmar("¿Anular la venta N° " & numero.ToString("000000") & " por " & ImpresorTicket.Dinero(total) & "?" & vbCrLf & vbCrLf &
                               "Los productos vuelven al inventario y la venta deja de contar en los totales y en la caja. " &
-                              "Si se pagó en efectivo, entregue el dinero al cliente.", "Anular venta") Then Return
+                              "Si se pagó en efectivo, entregue el dinero al cliente.", "Anular venta", "Anular venta", True) Then Return
         Dim motivo As String = InputBox("Motivo de la anulación (opcional):", "Anular venta")
         Try
             Ventas.Anular(numero, motivo.Trim())

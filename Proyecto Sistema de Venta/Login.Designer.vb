@@ -84,7 +84,7 @@ Partial Class Login
         Me.lblSub.Name = "lblSub"
         Me.lblSub.Size = New System.Drawing.Size(340, 20)
         Me.lblSub.TabIndex = 4
-        Me.lblSub.Text = "Escribe tu usuario y tu contraseña."
+        Me.lblSub.Text = "Escriba su usuario y su contraseña."
         '
         'Label2
         '

@@ -458,7 +458,76 @@ Public NotInheritable Class Tema
         fila.SelectionForeColor = If(AltoContraste, SystemColors.HighlightText, Texto)
         fila.Padding = New Padding(6, 0, 6, 0)
         AddHandler g.Paint, AddressOf PintarVacia
-        AddHandler g.DataBindingComplete, Sub(s As Object, e As DataGridViewBindingCompleteEventArgs) g.Invalidate()
+        AddHandler g.RowPostPaint, AddressOf MarcarFilaElegida
+        AddHandler g.DataBindingComplete, Sub(s As Object, e As DataGridViewBindingCompleteEventArgs)
+                                              AjustarColumnas(g)
+                                              g.Invalidate()
+                                          End Sub
+    End Sub
+
+    ''' <summary>
+    ''' El tinte azul claro de la fila elegida casi no se distingue del blanco (1,2:1).
+    ''' Una barra de acento al inicio de la fila la marca con contraste suficiente (5:1).
+    ''' </summary>
+    Private Shared Sub MarcarFilaElegida(sender As Object, e As DataGridViewRowPostPaintEventArgs)
+        Dim g As DataGridView = DirectCast(sender, DataGridView)
+        If AltoContraste OrElse Not g.Rows(e.RowIndex).Selected Then Return
+        Dim ancho As Integer = Math.Max(3, CInt(3 * g.DeviceDpi / 96.0))
+        Using br As New SolidBrush(Acento)
+            e.Graphics.FillRectangle(br, e.RowBounds.Left, e.RowBounds.Top, ancho, e.RowBounds.Height - 1)
+        End Using
+    End Sub
+
+    ''' <summary>
+    ''' Números, fechas y textos cortos (códigos, estados, formas de pago) toman el ancho de su contenido
+    ''' para no cortarse; los textos largos (nombres, descripciones) reparten el espacio que sobra.
+    ''' </summary>
+    Private Shared Sub AjustarColumnas(g As DataGridView)
+        If g.AutoSizeColumnsMode <> DataGridViewAutoSizeColumnsMode.Fill Then Return
+        Dim alguna As DataGridViewColumn = Nothing
+        Dim largas As Integer = 0
+        For Each c As DataGridViewColumn In g.Columns
+            If Not c.Visible Then Continue For
+            alguna = c
+            If EsColumnaCorta(g, c) Then
+                c.AutoSizeMode = DataGridViewAutoSizeColumnMode.AllCells
+            Else
+                c.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill
+                largas += 1
+            End If
+        Next
+        If largas = 0 AndAlso alguna IsNot Nothing Then alguna.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill
+    End Sub
+
+    Private Shared Function EsColumnaCorta(g As DataGridView, c As DataGridViewColumn) As Boolean
+        Dim t As Type = c.ValueType
+        If t IsNot Nothing AndAlso (t Is GetType(Decimal) OrElse t Is GetType(Double) OrElse t Is GetType(Single) OrElse
+                                    t Is GetType(Integer) OrElse t Is GetType(Long) OrElse t Is GetType(Short) OrElse
+                                    t Is GetType(Byte) OrElse t Is GetType(SByte) OrElse t Is GetType(UInteger) OrElse
+                                    t Is GetType(ULong) OrElse t Is GetType(UShort) OrElse t Is GetType(DateTime) OrElse
+                                    t Is GetType(TimeSpan)) Then Return True
+        If t IsNot Nothing AndAlso t IsNot GetType(String) Then Return False
+        Dim mayor As Integer = 0
+        For Each f As DataGridViewRow In g.Rows
+            mayor = Math.Max(mayor, Convert.ToString(f.Cells(c.Index).Value).Length)
+            If mayor > 12 Then Return False
+        Next
+        Return g.Rows.Count > 0
+    End Function
+
+    ''' <summary>
+    ''' La tabla marca sola la primera fila al mostrarse. En pantallas de lista + formulario eso hace creer
+    ''' que se está editando esa fila: mientras el formulario esté en "nuevo", no queda ninguna marcada.
+    ''' </summary>
+    Public Shared Sub SinSeleccionInicial(g As DataGridView, esNuevo As Func(Of Boolean))
+        AddHandler g.DataBindingComplete, Sub(s As Object, e As DataGridViewBindingCompleteEventArgs)
+                                              If esNuevo() Then g.ClearSelection()
+                                          End Sub
+        AddHandler g.VisibleChanged, Sub(s As Object, e As EventArgs)
+                                         If g.Visible AndAlso g.IsHandleCreated AndAlso esNuevo() Then
+                                             g.BeginInvoke(New MethodInvoker(AddressOf g.ClearSelection))
+                                         End If
+                                     End Sub
     End Sub
 
     Private Shared ReadOnly _mensajesVacia As New System.Runtime.CompilerServices.ConditionalWeakTable(Of DataGridView, String)()

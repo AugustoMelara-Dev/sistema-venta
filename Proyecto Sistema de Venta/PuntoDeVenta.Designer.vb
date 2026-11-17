@@ -165,9 +165,10 @@ Partial Class PuntoDeVenta
         Me.btnAgregar.FlatStyle = System.Windows.Forms.FlatStyle.Flat
         Me.btnAgregar.Font = New System.Drawing.Font("Segoe UI Semibold", 9.5!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
         Me.btnAgregar.UseVisualStyleBackColor = False
-        Me.btnAgregar.BackColor = System.Drawing.Color.FromArgb(CType(CType(37, Byte), Integer), CType(CType(99, Byte), Integer), CType(CType(235, Byte), Integer))
-        Me.btnAgregar.ForeColor = System.Drawing.Color.White
-        Me.btnAgregar.FlatAppearance.BorderSize = 0
+        Me.btnAgregar.BackColor = System.Drawing.Color.White
+        Me.btnAgregar.ForeColor = System.Drawing.Color.FromArgb(CType(CType(31, Byte), Integer), CType(CType(41, Byte), Integer), CType(CType(55, Byte), Integer))
+        Me.btnAgregar.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(CType(CType(209, Byte), Integer), CType(CType(213, Byte), Integer), CType(CType(219, Byte), Integer))
+        Me.btnAgregar.FlatAppearance.BorderSize = 1
         Me.btnAgregar.Location = New System.Drawing.Point(470, 32)
         Me.btnAgregar.Name = "btnAgregar"
         Me.btnAgregar.Size = New System.Drawing.Size(120, 33)
