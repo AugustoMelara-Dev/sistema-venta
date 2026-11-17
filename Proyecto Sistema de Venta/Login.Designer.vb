@@ -157,7 +157,7 @@ Partial Class Login
         Me.btnConexion.Name = "btnConexion"
         Me.btnConexion.Size = New System.Drawing.Size(170, 30)
         Me.btnConexion.TabIndex = 11
-        Me.btnConexion.Text = "Conexión a MySQL"
+        Me.btnConexion.Text = "Configurar conexión"
         '
         'Login
         '

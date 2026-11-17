@@ -4,12 +4,20 @@
 ''' </summary>
 Public Class Productos
 
+    ''' <summary>True si el formulario muestra un producto que ya existe (Guardar actualiza).</summary>
+    Private _editando As Boolean = False
+
     Private Sub Productos_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         Util.PrepararGrilla(DataGridView1)
+        ' Un solo "Guardar" crea o actualiza; "Nuevo" deja el formulario en blanco.
+        BTNACTUALIZAR.Visible = False
+        buttonGuardar.Text = "Guardar"
+        buttonNuevo.Text = "Nuevo"
+        buttonNuevo.Location = BTNACTUALIZAR.Location
+        buttonEliminar.SetBounds(buttonGuardar.Left, buttonEliminar.Top, BTNACTUALIZAR.Right - buttonGuardar.Left, buttonEliminar.Height)
         ' Los empleados consultan productos e imprimen etiquetas, pero no cambian precios ni stock.
         Dim admin As Boolean = Seguridad.EsAdministrador
         buttonGuardar.Visible = admin
-        BTNACTUALIZAR.Visible = admin
         buttonEliminar.Visible = admin
         LlenarCombo()
         CargarDatos()
@@ -77,7 +85,7 @@ Public Class Productos
     Private Sub MostrarProducto(codigoOBarras As String)
         Dim t As DataTable = BD.Consultar("SELECT * FROM productos WHERE codigo = @c OR codigo_barras = @c LIMIT 1", "@c", codigoOBarras)
         If t.Rows.Count = 0 Then
-            Util.Informar("No se encontraron resultados para el código proporcionado.", "Productos")
+            Util.Informar("No hay ningún producto con ese código.", "Productos")
             Return
         End If
         Dim f As DataRow = t.Rows(0)
@@ -89,6 +97,8 @@ Public Class Productos
         txtprecio.Text = Convert.ToDecimal(f("precio")).ToString("0.00")
         txtstock.Text = Convert.ToString(f("stock"))
         txtstockminimo.Text = Convert.ToString(f("stock_minimo"))
+        _editando = True
+        txtcodigo.ReadOnly = True
     End Sub
 
     Private Sub DataGridView1_CellClick(sender As Object, e As DataGridViewCellEventArgs) Handles DataGridView1.CellClick
@@ -144,46 +154,33 @@ Public Class Productos
         Dim precio As Decimal, stock As Integer, minimo As Integer
         If Not Validar(precio, stock, minimo) Then Return
         Try
-            Inventario.GuardarProducto(True, txtcodigo.Text.Trim(), BarrasONulo(), txtdescripcion.Text.Trim(),
-                                       txtnombre.Text.Trim(), cmbgenero.Text, precio, stock, minimo)
-            Util.Informar("Producto guardado correctamente.", "Productos")
+            If Not Inventario.GuardarProducto(Not _editando, txtcodigo.Text.Trim(), BarrasONulo(), txtdescripcion.Text.Trim(),
+                                              txtnombre.Text.Trim(), cmbgenero.Text, precio, stock, minimo) Then
+                Util.Advertir("Ese producto ya no existe. Presione Nuevo para crearlo otra vez.", "Productos")
+                Return
+            End If
+            _editando = True
+            txtcodigo.ReadOnly = True
             CargarDatos()
         Catch ex As Exception
             Util.Advertir("No se pudo guardar el producto." & vbCrLf & BD.MensajeError(ex), "Productos")
         End Try
     End Sub
 
-    Private Sub btnActualizar_Click(sender As Object, e As EventArgs) Handles BTNACTUALIZAR.Click
-        Dim precio As Decimal, stock As Integer, minimo As Integer
-        If Not Validar(precio, stock, minimo) Then Return
-        Try
-            If Not Inventario.GuardarProducto(False, txtcodigo.Text.Trim(), BarrasONulo(), txtdescripcion.Text.Trim(),
-                                              txtnombre.Text.Trim(), cmbgenero.Text, precio, stock, minimo) Then
-                Util.Advertir("No existe un producto con ese código. Use ""Agregar"" para crearlo.", "Productos")
-                Return
-            End If
-            Util.Informar("Datos del producto actualizados correctamente.", "Productos")
-            CargarDatos()
-        Catch ex As Exception
-            Util.Advertir("No se pudo actualizar el producto." & vbCrLf & BD.MensajeError(ex), "Productos")
-        End Try
-    End Sub
-
     Private Sub buttonEliminar_Click(sender As Object, e As EventArgs) Handles buttonEliminar.Click
-        If DataGridView1.CurrentRow Is Nothing Then
-            Util.Advertir("Por favor, seleccione una fila para eliminar.", "Eliminar Producto")
+        If Not _editando Then
+            Util.Advertir("Elija en la lista el producto que quiere eliminar.", "Productos")
             Return
         End If
-        Dim codigo As String = Convert.ToString(DataGridView1.CurrentRow.Cells(0).Value)
-        Dim descripcion As String = Convert.ToString(DataGridView1.CurrentRow.Cells(2).Value)
-        If Not Util.Confirmar("¿Eliminar el producto " & codigo & " - " & descripcion & "?", "Eliminar Producto") Then Return
+        Dim codigo As String = txtcodigo.Text.Trim()
+        If Not Util.Confirmar("¿Eliminar """ & txtdescripcion.Text.Trim() & """?" & vbCrLf & "Las ventas anteriores se conservan.", "Productos") Then Return
         Try
             Seguridad.ExigirAdministrador("eliminar productos")
             BD.Ejecutar("DELETE FROM productos WHERE codigo = @c", "@c", codigo)
             CargarDatos()
             Limpiar()
         Catch ex As Exception
-            Util.Advertir("No se pudo eliminar el producto." & vbCrLf & BD.MensajeError(ex), "Eliminar Producto")
+            Util.Advertir("No se pudo eliminar el producto." & vbCrLf & BD.MensajeError(ex), "Productos")
         End Try
     End Sub
 
@@ -191,7 +188,7 @@ Public Class Productos
         Dim codigo As String = txtcodigo.Text.Trim()
         If codigo = "" Then codigo = txtcodigobarras.Text.Trim()
         If codigo = "" Then
-            Util.Advertir("Por favor, ingresa un código para buscar.", "Productos")
+            Util.Advertir("Escriba o escanee un código para buscar.", "Productos")
             Return
         End If
         Try
@@ -202,6 +199,9 @@ Public Class Productos
     End Sub
 
     Private Sub Limpiar()
+        _editando = False
+        txtcodigo.ReadOnly = False
+        DataGridView1.ClearSelection()
         txtcodigo.Text = ""
         txtcodigobarras.Text = ""
         txtdescripcion.Text = ""
@@ -229,7 +229,7 @@ Public Class Productos
             Try
                 ImpresorTicket.Imprimir(etiqueta)
             Catch ex As Exception
-                Util.Advertir("No se pudo imprimir la etiqueta." & vbCrLf & ex.Message, "Etiqueta")
+                Util.Advertir("No se pudo imprimir la etiqueta." & vbCrLf & BD.MensajeError(ex, "Revise que la impresora esté encendida, conectada y con papel."), "Etiqueta")
             End Try
         Else
             ' Sin impresora configurada se muestra en pantalla.

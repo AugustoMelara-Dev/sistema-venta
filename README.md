@@ -10,7 +10,7 @@ Pensado para una tienda pequeña: se vende con lector de código de barras, se i
 | Ventas con lector de código de barras | Caja: turno, movimientos y efectivo esperado |
 | --- | --- |
 | ![Ventas](docs/capturas/ventas.png) | ![Caja](docs/capturas/caja.png) |
-| **Inventario con filtros y kardex** | **Historial de ventas con anulación** |
+| **Inventario con filtros y movimientos** | **Historial de ventas con anulación** |
 | ![Inventario](docs/capturas/inventario.png) | ![Historial de ventas](docs/capturas/historial.png) |
 
 > Las capturas usan los datos de demostración que trae el programa (productos y clientes ficticios).
@@ -23,7 +23,7 @@ Pensado para una tienda pequeña: se vende con lector de código de barras, se i
 | **Ventas** | Carrito con lector USB, cámara del celular o búsqueda por nombre. Descuento, impuesto, **formas de pago (efectivo, tarjeta, transferencia)**, cálculo de cambio, ticket térmico (ESC/POS o Windows) y apertura de cajón. Valida stock al agregar y al cobrar. |
 | **Caja** | Apertura de turno con fondo inicial, **entradas y salidas de efectivo**, efectivo esperado en tiempo real, **cierre con arqueo** (sobrante/faltante) y corte de caja impreso. Historial de turnos con reimpresión. |
 | **Productos** | Alta, edición y baja; código de barras; etiquetas con código de barras. |
-| **Inventario** | Existencias con filtros (con stock, bajo mínimo, agotados), valor del inventario, **entrada de mercadería**, **ajuste por conteo físico** y **kardex** por producto. |
+| **Inventario** | Existencias con filtros (con stock, bajo mínimo, agotados), valor del inventario, **entrada de mercadería**, **ajuste por conteo físico** y **movimientos** (kardex) por producto. |
 | **Clientes / Categorías** | Mantenimiento de clientes y categorías. |
 | **Historial de ventas** | Ventas por rango de fechas con detalle, totales por forma de pago, reimpresión, exportación a Excel (CSV) y **anulación de ventas** (devuelve el stock y queda registrada). |
 | **Usuarios** | Administradores y empleados; claves cifradas con PBKDF2 y cambio de clave obligatorio en el primer ingreso. Los empleados no ven la administración. |
@@ -84,7 +84,7 @@ Pensado para una tienda pequeña: se vende con lector de código de barras, se i
 1. Descargue el `.zip` de la última versión en **[Releases](../../releases)** y descomprímalo.
 2. Encienda MySQL (en XAMPP, botón **Start** de MySQL).
 3. Abra `Proyecto Sistema de Venta.exe`. El programa **crea la base `sistema_venta` y sus tablas** automáticamente y carga productos y clientes de demostración.
-   Si MySQL no usa `root` sin clave en `localhost:3306`, use el botón **Conexión a MySQL** de la pantalla de inicio de sesión.
+   Si MySQL no usa `root` sin clave en `localhost:3306`, el inicio de sesión muestra el botón **Configurar conexión** (solo aparece cuando no hay conexión). Con el sistema funcionando, un administrador la cambia en **Configuración → Cambiar conexión**.
 4. Inicie sesión con uno de los usuarios de demostración. La primera vez, el sistema pide elegir una contraseña nueva.
 
 | Usuario | Clave inicial | Tipo |

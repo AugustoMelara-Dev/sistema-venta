@@ -441,7 +441,7 @@ Public NotInheritable Class ImpresorTicket
                     Try
                         Imprimir(renglones)
                     Catch ex As Exception
-                        MessageBox.Show(f, ex.Message, "Impresión", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                        MessageBox.Show(f, "No se pudo imprimir." & vbCrLf & BD.MensajeError(ex, "Revise que la impresora esté encendida, conectada y con papel."), "Impresión", MessageBoxButtons.OK, MessageBoxIcon.Warning)
                     End Try
                 End Sub
 

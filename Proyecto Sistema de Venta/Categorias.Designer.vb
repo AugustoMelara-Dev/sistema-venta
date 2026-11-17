@@ -126,7 +126,7 @@ Partial Class Categorias
         Me.buttonNuevo.Name = "buttonNuevo"
         Me.buttonNuevo.Size = New System.Drawing.Size(150, 36)
         Me.buttonNuevo.TabIndex = 7
-        Me.buttonNuevo.Text = "Limpiar"
+        Me.buttonNuevo.Text = "Nuevo"
         '
         'buttonEliminar
         '

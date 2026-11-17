@@ -40,6 +40,19 @@ Public Module Util
         If Not Char.IsDigit(e.KeyChar) AndAlso Not Char.IsControl(e.KeyChar) Then e.Handled = True
     End Sub
 
+    ''' <summary>
+    ''' Siguiente código libre con el prefijo dado (GN006, CL005, UR003...), para que nadie
+    ''' tenga que inventar códigos. La tabla viene siempre del propio programa, nunca del usuario.
+    ''' </summary>
+    Public Function SiguienteCodigo(tabla As String, prefijo As String) As String
+        Dim mayor As Integer = 0
+        For Each f As DataRow In BD.Consultar("SELECT codigo FROM `" & tabla & "` WHERE codigo LIKE @p", "@p", prefijo & "%").Rows
+            Dim n As Integer
+            If Integer.TryParse(Convert.ToString(f("codigo")).Substring(prefijo.Length), n) AndAlso n > mayor Then mayor = n
+        Next
+        Return prefijo & (mayor + 1).ToString("000")
+    End Function
+
     Public Sub Informar(mensaje As String, Optional titulo As String = "Sistema de Venta")
         MessageBox.Show(mensaje, titulo, MessageBoxButtons.OK, MessageBoxIcon.Information)
     End Sub

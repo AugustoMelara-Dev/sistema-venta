@@ -6,20 +6,27 @@ Public Class LectorCelular
 
     Private Sub LectorCelular_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         lblPasos.Text =
-            "1. Conecte el celular a la MISMA red WiFi que esta computadora." & vbCrLf &
-            "2. Presione ""Encender lector"". Si Windows pregunta por el Firewall, elija Permitir." & vbCrLf &
-            "3. Con la cámara del celular lea el código QR de la izquierda y abra el enlace." & vbCrLf &
-            "4. El celular mostrará un aviso de ""conexión no privada"": elija Avanzado o Detalles " &
-            "y luego Continuar. Es normal: la conexión es directa con esta computadora." & vbCrLf &
-            "5. Toque ""Iniciar cámara"", permita el uso de la cámara y apunte al código de barras." & vbCrLf & vbCrLf &
-            "Lo que lea el celular llega a la pantalla que esté abierta: en Ventas agrega el producto, " &
+            "1. Conecte el celular al mismo WiFi que esta computadora." & vbCrLf &
+            "2. Presione ""Encender lector"". Si Windows pide permiso, elija Permitir." & vbCrLf &
+            "3. Lea el código QR con la cámara del celular y abra el enlace." & vbCrLf &
+            "4. Si el celular avisa que la conexión no es privada, elija Avanzado y luego Continuar. " &
+            "Es seguro: el celular se comunica solo con esta computadora." & vbCrLf &
+            "5. Toque ""Iniciar cámara"" y apunte al código de barras." & vbCrLf & vbCrLf &
+            "Lo que lea el celular llega a la pantalla abierta: en Ventas agrega el producto y " &
             "en Productos llena el código de barras." & vbCrLf & vbCrLf &
-            "Un lector USB no necesita nada de esto: se conecta y funciona como un teclado."
+            "Un lector de códigos USB no necesita nada de esto: se conecta y funciona solo."
 
         For Each ip As String In ServidorEscaner.DireccionesLocales()
             cmbIp.Items.Add(ip)
         Next
         If cmbIp.Items.Count > 0 Then cmbIp.SelectedIndex = 0
+        ' La red solo se elige si la computadora tiene más de una (por ejemplo, cable y WiFi).
+        lblIp.Text = "Red"
+        lblIp.Visible = cmbIp.Items.Count > 1
+        cmbIp.Visible = cmbIp.Items.Count > 1
+        ' El enlace va en el código QR; escrito no le dice nada a quien lo ve.
+        txtUrl.Visible = False
+        btnCopiar.Text = "Copiar enlace"
 
         AddHandler ServidorEscaner.Suceso, AddressOf AlSuceso
         ActualizarVista()
@@ -57,6 +64,7 @@ Public Class LectorCelular
         Dim activo As Boolean = ServidorEscaner.Activo
         btnIniciar.Enabled = Not activo
         btnDetener.Enabled = activo
+        btnCopiar.Enabled = activo
         picQr.Visible = activo
         lblQr.Visible = Not activo
         LiberarQr()
@@ -74,7 +82,7 @@ Public Class LectorCelular
             txtUrl.Text = direccion
             picQr.Image = CodigosDeBarras.GenerarQr(direccion, 320)
             lblEstado.ForeColor = Tema.Exito
-            lblEstado.Text = "ENCENDIDO - lea el código QR con el celular"
+            lblEstado.Text = "Encendido: lea el código QR con el celular"
         Else
             txtUrl.Text = ""
             lblEstado.ForeColor = Tema.Tenue
@@ -87,9 +95,9 @@ Public Class LectorCelular
             Cursor = Cursors.WaitCursor
             ServidorEscaner.Iniciar()
         Catch ex As Exception
-            Util.Advertir("No se pudo encender el lector con celular." & vbCrLf & ex.Message & vbCrLf & vbCrLf &
-                          "Si otro programa usa el puerto " & AppConfig.EscanerPuerto.ToString() &
-                          ", ciérrelo e intente de nuevo.", "Lector con celular")
+            BD.Registrar(ex)
+            Util.Advertir("No se pudo encender el lector con celular." & vbCrLf & vbCrLf &
+                          "Cierre otros programas que puedan estar usándolo y vuelva a intentarlo. Si sigue sin funcionar, reinicie la computadora.", "Lector con celular")
         Finally
             Cursor = Cursors.Default
         End Try
@@ -108,7 +116,7 @@ Public Class LectorCelular
     Private Sub btnCopiar_Click(sender As Object, e As EventArgs) Handles btnCopiar.Click
         If txtUrl.Text <> "" Then
             Clipboard.SetText(txtUrl.Text)
-            Anotar("Dirección copiada.")
+            Anotar("Enlace copiado. Péguelo en el navegador del celular.")
         End If
     End Sub
 

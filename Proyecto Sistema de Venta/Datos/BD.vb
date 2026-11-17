@@ -83,23 +83,51 @@ Public Module BD
         End Using
     End Function
 
-    ''' <summary>Convierte errores de MySQL en mensajes que entiende el usuario.</summary>
-    Public Function MensajeError(ex As Exception) As String
+    ''' <summary>Mensaje para cuando no hay conexión con el servidor de datos.</summary>
+    Public Const SinConexion As String = "No hay conexión con el servidor. Revise que esté encendido e intente de nuevo."
+
+    ''' <summary>
+    ''' Convierte cualquier error en un mensaje que entiende quien usa el programa.
+    ''' Nunca muestra textos técnicos: el detalle queda en el registro de errores
+    ''' (%AppData%\SistemaVentaPcPlanet\errores.log) para quien dé soporte.
+    ''' </summary>
+    ''' <param name="siNoSeSabe">Mensaje para un error inesperado (por ejemplo, uno de la impresora).</param>
+    Public Function MensajeError(ex As Exception, Optional siNoSeSabe As String = Nothing) As String
         Dim errorSql As MySqlException = TryCast(ex, MySqlException)
         If errorSql IsNot Nothing Then
             Select Case errorSql.Number
                 Case 1062
-                    Return "Ya existe un registro con ese código (o ese código de barras)."
-                Case 1045
-                    Return "MySQL rechazó el usuario o la clave. Revise la Configuración."
-                Case 1042, 0
-                    Return "No se pudo conectar con MySQL. Verifique que el servidor esté encendido (XAMPP) y revise la Configuración." & vbCrLf & errorSql.Message
+                    Return "Ya existe un registro con ese código o ese código de barras."
                 Case 1451
-                    Return "No se puede eliminar porque tiene registros relacionados."
+                    Return "No se puede eliminar porque ya se usó en ventas u otros registros."
+                Case 1042, 1045, 0
+                    Registrar(ex)
+                    Return SinConexion
             End Select
         End If
-        Return ex.Message
+        ' Los avisos que lanza el propio programa ya están escritos para el usuario.
+        If (TypeOf ex Is InvalidOperationException OrElse TypeOf ex Is ArgumentException OrElse TypeOf ex Is UnauthorizedAccessException) AndAlso
+           ex.TargetSite IsNot Nothing AndAlso ex.TargetSite.DeclaringType IsNot Nothing AndAlso
+           ex.TargetSite.DeclaringType.Assembly Is GetType(BD).Assembly Then
+            Return ex.Message.Split({vbCr, vbLf}, StringSplitOptions.RemoveEmptyEntries)(0)
+        End If
+        Registrar(ex)
+        Return If(siNoSeSabe, "Ocurrió un problema inesperado. Intente de nuevo; si se repite, avise al administrador.")
     End Function
+
+    ''' <summary>Anota el detalle técnico de un error en errores.log (sin interrumpir nunca al usuario).</summary>
+    Public Sub Registrar(ex As Exception)
+        Try
+            Dim archivo As String = Path.Combine(AppConfig.Carpeta, "errores.log")
+            If File.Exists(archivo) AndAlso New FileInfo(archivo).Length > 1024 * 1024 Then
+                File.Copy(archivo, archivo & ".anterior", True)
+                File.Delete(archivo)
+            End If
+            File.AppendAllText(archivo, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") & "  " & ex.ToString() & Environment.NewLine & Environment.NewLine)
+        Catch
+            ' Si ni siquiera se puede escribir el registro, no hay nada más que hacer.
+        End Try
+    End Sub
 
     ' ------------------------------------------------------------------
     ' Creación automática de la base de datos
