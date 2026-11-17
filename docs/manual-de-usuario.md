@@ -1,0 +1,239 @@
+# Manual de usuario
+
+Guía para quien usa el sistema todos los días: cajeros y administradores.
+Para instalarlo, vea la [guía de instalación](instalacion.md).
+
+## Contenido
+
+1. [Entrar al sistema](#entrar-al-sistema)
+2. [La pantalla principal](#la-pantalla-principal)
+3. [El día de trabajo, paso a paso](#el-día-de-trabajo-paso-a-paso)
+4. [Inicio](#inicio)
+5. [Ventas](#ventas)
+6. [Caja](#caja)
+7. [Productos](#productos)
+8. [Inventario](#inventario)
+9. [Clientes](#clientes)
+10. [Categorías](#categorías)
+11. [Lector con celular](#lector-con-celular)
+12. [Historial de ventas](#historial-de-ventas)
+13. [Usuarios](#usuarios)
+14. [Configuración](#configuración)
+15. [Qué puede hacer cada rol](#qué-puede-hacer-cada-rol)
+16. [Preguntas frecuentes](#preguntas-frecuentes)
+
+---
+
+## Entrar al sistema
+
+1. Abra **Sistema de Venta**.
+2. Escriba su usuario y su contraseña y presione **Ingresar** (o Enter).
+3. La primera vez, o cuando un administrador le cambió la contraseña, el sistema pide elegir una nueva: mínimo 6 caracteres, escrita dos veces.
+
+| Situación | Qué hacer |
+| --- | --- |
+| "Usuario o contraseña incorrectos" | Revise mayúsculas y que el teclado esté en el idioma correcto. |
+| "Usuario bloqueado" | Tras 5 intentos fallidos la cuenta se bloquea 5 minutos. Espere o pida a un administrador que la active en **Usuarios**. |
+| Aparece el botón **Configurar conexión** | El sistema no encuentra el servidor de datos. Vea [Solución de problemas](instalacion.md#solución-de-problemas). |
+
+## La pantalla principal
+
+- **Menú lateral (izquierda):** cada pantalla del sistema. La sección **Administración** solo la ven los administradores.
+- **Abajo a la izquierda:** el usuario que inició sesión, su rol y **Cerrar sesión**.
+- **Barra inferior:** si la caja está abierta, si hay impresora de tickets y si el lector con celular está encendido.
+
+Todo se puede usar con el teclado: Tab avanza entre campos y botones, Enter confirma y Esc cierra los diálogos.
+
+## El día de trabajo, paso a paso
+
+1. **Caja → Abrir caja** con el efectivo que hay en el cajón. Si lo olvida, el sistema lo pide al primer cobro.
+2. Venda en **Ventas**. Elija la forma de pago y cobre con **F12**.
+3. Si entra o sale efectivo que no es una venta (cambio en monedas, pago a un proveedor), regístrelo en **Caja**.
+4. Al cerrar: **Caja → Cerrar caja y contar dinero**. Escriba lo que contó; el sistema calcula el sobrante o faltante e imprime el corte.
+
+## Inicio
+
+Resumen del día, de solo lectura:
+
+- **Vendido hoy**, con la comparación contra ayer.
+- **Tickets de hoy** y artículos vendidos.
+- **Ticket promedio** y descuentos del día.
+- **Caja:** efectivo esperado y desde cuándo está abierta.
+- **Ventas de los últimos 7 días** (gráfico).
+- **Productos por agotarse:** los que están en cero o bajo su mínimo.
+- **Más vendidos del mes** y **Últimas ventas**.
+
+**Actualizar** vuelve a leer los datos.
+
+## Ventas
+
+### Agregar productos
+
+Hay tres formas, y las tres llevan el producto al carrito:
+
+| Forma | Cómo |
+| --- | --- |
+| Lector de código de barras USB | Escanee. El producto entra solo. |
+| Código o nombre | Escríbalo en **Código, código de barras o nombre** y presione Enter. |
+| Búsqueda | **F2** abre la lista de productos; escriba para filtrar y elija con Enter. |
+| Celular | Con el [lector con celular](#lector-con-celular) encendido, lo que lea el celular llega aquí. |
+
+**Cantidad** indica cuántas unidades se agregan con la próxima lectura. Si el producto ya está en el carrito, se suma a la línea existente. El sistema no deja vender más de lo que hay en stock.
+
+Para quitar un producto, selecciónelo y presione **Supr** (o **Quitar producto**). **Nueva venta** vacía el carrito.
+
+### Cliente (opcional)
+
+Escriba el código del cliente o use **Buscar** (**F3** lleva directo a ese campo). Si no elige ninguno, la venta queda a nombre de "Consumidor final".
+
+### Cobrar
+
+1. Marque **Descuento** (F4) si corresponde. El porcentaje se define en Configuración.
+2. Elija la forma de pago: **Efectivo** (F5), **Tarjeta** (F6) o **Transferencia** (F7).
+3. En efectivo, escriba lo **Recibido**; el sistema calcula el **Cambio**.
+4. Presione **Cobrar** (F12). Si está marcado **Imprimir ticket al cobrar**, sale el ticket.
+
+El orden de cálculo es: subtotal → descuento → impuesto sobre lo que queda → total. Los montos se redondean como en una calculadora (0,225 → 0,23).
+
+**Reimprimir último** vuelve a imprimir el último ticket y **Vista previa** lo muestra en pantalla.
+
+### Atajos de teclado
+
+| Tecla | Acción |
+| --- | --- |
+| F2 | Buscar producto |
+| F3 | Ir al cliente |
+| F4 | Activar o quitar el descuento |
+| F5 / F6 / F7 | Efectivo / Tarjeta / Transferencia |
+| F12 | Cobrar |
+| Supr | Quitar el producto seleccionado |
+
+## Caja
+
+Controla el efectivo de cada turno.
+
+- **Abrir caja:** se indica el fondo inicial (el efectivo con que empieza el cajón).
+- **Registrar entrada de efectivo:** dinero que entra y no es una venta, como cambio en monedas.
+- **Registrar salida de efectivo:** dinero que sale, como un pago a un proveedor. Si la salida es mayor que el efectivo esperado, el sistema pide confirmarla.
+- **Corte parcial (sin cerrar):** imprime cómo va el turno sin cerrarlo.
+- **Cerrar caja y contar dinero:** se escribe el efectivo contado; el sistema muestra la diferencia y cierra el turno.
+
+**Efectivo esperado = fondo inicial + ventas en efectivo + entradas − salidas.** Las ventas con tarjeta o transferencia se muestran aparte y no cuentan para el efectivo. Las ventas anuladas no cuentan.
+
+Abajo aparecen los **turnos anteriores**; elija uno y use **Reimprimir corte**.
+
+## Productos
+
+Formulario a la izquierda, lista a la derecha.
+
+- **Buscar en la lista:** escriba en la caja que está sobre la tabla (nombre, código, código de barras o categoría). Esc la limpia.
+- **Ver o editar:** haga clic en un producto de la lista. Sus datos pasan al formulario.
+- **Nuevo:** deja el formulario en blanco para crear un producto.
+- **Guardar:** crea el producto o guarda los cambios del que está abierto.
+- **Eliminar:** pide confirmación. Las ventas anteriores se conservan.
+- **Imprimir etiqueta con código de barras:** imprime una etiqueta para pegar en el producto.
+
+| Campo | Para qué sirve |
+| --- | --- |
+| Código | Identificador interno (por ejemplo AC001). No se puede cambiar después de crear el producto. |
+| Código de barras | Lo que lee el escáner. Puede escanearlo directamente en el campo. Debe ser único. |
+| Descripción | Nombre completo, el que sale en el ticket. |
+| Nombre o modelo | Nombre corto. |
+| Categoría | Ver [Categorías](#categorías). |
+| Precio, Stock, Stock mínimo | Cuando el stock llega al mínimo, el producto aparece como "Bajo mínimo" en Inicio e Inventario. |
+
+Si un administrador cambia el stock aquí, la diferencia queda registrada como "Ajuste" en los movimientos del producto.
+
+## Inventario
+
+- **Buscar** y filtrar: **Todos**, **Con stock**, **Bajo mínimo**, **Agotados**.
+- Arriba se ven el total de productos, las unidades, el valor del inventario a precio de venta y cuántos están agotados o bajo mínimo.
+- Al elegir un producto, a la derecha aparecen sus **Movimientos**: cada venta, entrada, ajuste o anulación, con el saldo resultante y quién lo hizo.
+- **Entrada de mercadería:** suma unidades que llegaron (cualquier usuario).
+- **Ajustar por conteo:** corrige el stock según un conteo físico (solo administradores).
+
+Las filas en rojo están agotadas y las amarillas, bajo el mínimo. El estado también aparece escrito en la columna **Estado**.
+
+## Clientes
+
+Funciona igual que Productos: busque en la lista, haga clic para editar, **Nuevo** para crear y **Guardar** para guardar. El código se asigna solo (CL001, CL002…). Solo un administrador puede **Eliminar** clientes.
+
+## Categorías
+
+Escriba el nombre y presione **Agregar**. Para renombrar, elija la categoría en la lista, cambie el nombre y presione **Guardar cambios**: todos sus productos pasan al nuevo nombre. **Productos** muestra cuántos productos tiene cada categoría.
+
+## Lector con celular
+
+Permite usar la cámara de un celular como lector de códigos de barras.
+
+1. Conecte el celular al mismo WiFi que la computadora.
+2. Presione **Encender lector**. Si Windows pide permiso para la red, elija **Permitir**.
+3. Lea el código QR de la pantalla con la cámara del celular y abra el enlace.
+4. La primera vez, el celular avisa que la conexión no es privada: elija **Avanzado** y luego **Continuar**. Es seguro: el celular se comunica solo con esta computadora.
+5. Toque **Iniciar cámara** y apunte al código de barras.
+
+Lo que lea el celular llega a la pantalla abierta: en Ventas agrega el producto y en Productos llena el código de barras. Si la computadora tiene más de una red, elija la correcta en **Red**. **Copiar enlace** copia la dirección para abrirla a mano.
+
+Un lector USB no necesita nada de esto: se conecta y funciona.
+
+## Historial de ventas
+
+Solo administradores.
+
+1. Elija **Desde** y **Hasta** (o **Hoy** / **Este mes**) y presione **Buscar**.
+2. Arriba a la derecha aparecen la cantidad de ventas y los totales por forma de pago.
+3. Al elegir una venta, abajo se ven sus productos.
+
+| Botón | Qué hace |
+| --- | --- |
+| Reimprimir ticket | Imprime de nuevo el ticket de la venta elegida. |
+| Ver ticket en pantalla | Muestra el ticket sin imprimir. |
+| Exportar a Excel | Guarda las ventas del período en un archivo que abre Excel. |
+| Anular venta seleccionada | Pide confirmación y un motivo. Los productos vuelven al inventario, la venta deja de contar en los totales y en la caja, y queda registrado quién la anuló y cuándo. Si se pagó en efectivo, entregue el dinero al cliente. |
+
+## Usuarios
+
+Solo administradores.
+
+- **Crear:** escriba el nombre de usuario, una contraseña y el rol, y presione **Guardar**. La persona deberá cambiar la contraseña al entrar.
+- **Cambiar una contraseña:** elija el usuario en la lista, escriba la nueva y presione **Guardar**.
+- **Desactivar usuario:** impide que entre sin borrar su historial. Activarlo de nuevo también quita un bloqueo por intentos fallidos.
+
+| Rol | Uso |
+| --- | --- |
+| Empleado | Vender y manejar la caja. |
+| Administrador | Todo, incluida la administración. |
+
+## Configuración
+
+Solo administradores.
+
+- **Negocio:** nombre, dirección, teléfono y RUC (salen en el ticket), mensaje del ticket, moneda, impuesto % y descuento %. El impuesto y el descuento nuevos se aplican al volver a abrir Ventas.
+- **Impresora de tickets:** elija la impresora, el tipo (**Impresora de tickets** para térmicas de 58 u 80 mm, o **Impresora normal de Windows** para cualquier otra o para guardar en PDF) y el ancho del papel. Opciones: cortar el papel al terminar y abrir el cajón de dinero al cobrar. **Imprimir prueba**, **Ver en pantalla** y **Abrir cajón** sirven para probar.
+- **Conexión con el servidor:** solo se cambia al instalar o si el servidor cambia de lugar. Vea la [guía de instalación](instalacion.md#conexión-con-el-servidor-de-datos).
+
+## Qué puede hacer cada rol
+
+| Acción | Empleado | Administrador |
+| --- | :---: | :---: |
+| Vender, abrir y cerrar caja, entradas y salidas de efectivo | ✓ | ✓ |
+| Registrar clientes y entradas de mercadería | ✓ | ✓ |
+| Consultar productos e imprimir etiquetas | ✓ | ✓ |
+| Crear o modificar productos y categorías, eliminar clientes | | ✓ |
+| Ajustar stock por conteo | | ✓ |
+| Ver el historial y anular ventas | | ✓ |
+| Administrar usuarios y configuración | | ✓ |
+
+El sistema vuelve a comprobar el rol en la base de datos antes de cada acción de administrador. Si un administrador pasa a empleado, pierde el permiso en ese momento, aunque tenga la sesión abierta.
+
+## Preguntas frecuentes
+
+**¿Puedo deshacer una venta?** Sí, un administrador puede anularla en **Historial de ventas**. No se borra: queda marcada como anulada, con su motivo.
+
+**El escáner escribe el código pero no agrega el producto.** El código de barras no está registrado en ningún producto. Búsquelo en **Productos** y escanéelo en el campo **Código de barras**.
+
+**No sale el ticket.** Revise que la impresora esté encendida, conectada y con papel, y que esté elegida en **Configuración**. Pruebe con **Imprimir prueba**.
+
+**El cambio no aparece.** Solo se calcula en pagos en efectivo, cuando lo recibido es mayor o igual al total.
+
+**Me equivoqué en el stock.** Un administrador puede corregirlo con **Inventario → Ajustar por conteo**. El cambio queda en los movimientos del producto.

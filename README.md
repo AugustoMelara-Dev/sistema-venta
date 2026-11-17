@@ -5,6 +5,18 @@ Pensado para una tienda pequeña: se vende con lector de código de barras, se i
 
 ![Panel de inicio](docs/capturas/inicio.png)
 
+## Documentación
+
+| | |
+| --- | --- |
+| [Manual de usuario](docs/manual-de-usuario.md) | Cómo usar cada pantalla, paso a paso |
+| [Instalación y configuración](docs/instalacion.md) | Instalar en la tienda, impresora, varias cajas, copias de seguridad, solución de problemas |
+| [Documentación técnica](docs/arquitectura.md) | Estructura del código, flujos y cómo extenderlo |
+| [Base de datos](docs/base-de-datos.md) | Diagrama, tablas y migraciones |
+| [Seguridad](docs/seguridad.md) | Permisos, contraseñas y modelo de amenazas |
+| [Pruebas](docs/pruebas.md) | Las 49 pruebas automáticas y cómo correrlas |
+| [Cambios](CHANGELOG.md) | Qué cambió en cada versión |
+
 ## Capturas
 
 | Ventas con lector de código de barras | Caja: turno, movimientos y efectivo esperado |

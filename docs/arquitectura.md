@@ -1,0 +1,230 @@
+# Documentación técnica
+
+Cómo está construido el sistema, cómo fluyen los datos y cómo extenderlo.
+El modelo de datos está en [Base de datos](base-de-datos.md) y las medidas de protección en [Seguridad](seguridad.md).
+
+## Tecnologías
+
+| Pieza | Tecnología |
+| --- | --- |
+| Lenguaje | Visual Basic .NET, con `Option Strict On` en todo el proyecto |
+| Interfaz | Windows Forms, .NET Framework 4.8.1, escalado `PerMonitorV2` |
+| Base de datos | MySQL 5.7+ / MariaDB 10.3+ con `MySql.Data` 6.10.9 (ADO.NET) |
+| Códigos de barras y QR | `ZXing.Net` (etiquetas, QR del lector con celular, lectura de imágenes) |
+| Impresión | ESC/POS directo por la cola de Windows (`winspool`), o `PrintDocument` |
+| Pruebas | MSTest en un proyecto SDK (`Pruebas/`) que apunta a `net481` |
+| Integración continua | GitHub Actions en `windows-latest` |
+
+No hay ORM ni capa de servicios: es una aplicación de escritorio de dos capas que se conecta directamente a MySQL.
+
+## Vista general
+
+```mermaid
+flowchart LR
+    subgraph App["Programa (WinForms)"]
+        UI["Pantallas<br/>PuntoDeVenta, PantallaCaja,<br/>PantallaInventario, Productos…"]
+        Tema["Tema + Ui<br/>(estilo y diálogos comunes)"]
+        Datos["Datos<br/>BD, Ventas, Caja, Inventario,<br/>Seguridad, Totales, AppConfig"]
+        Impr["Impresion<br/>Ticket, RawPrinterHelper"]
+        Esc["Escaner<br/>ServidorEscaner, LectorCodigos"]
+    end
+    UI --> Tema
+    UI --> Datos
+    UI --> Impr
+    Esc --> UI
+    Datos --> MySQL[("MySQL / MariaDB")]
+    Datos --> INI["config.ini<br/>%AppData%"]
+    Impr --> Printer["Impresora de tickets"]
+    Cel["Celular<br/>(navegador)"] -- "HTTPS, red local" --> Esc
+```
+
+## Estructura del código
+
+```
+Proyecto Sistema de Venta.sln
+├─ Proyecto Sistema de Venta/       Programa
+│  ├─ Datos/
+│  │  ├─ BD.vb                      Conexión, consultas parametrizadas, creación y migración del esquema,
+│  │  │                             usuario propio de MySQL, mensajes de error y registro
+│  │  ├─ AppConfig.vb               Lectura y escritura de config.ini (clave de MySQL cifrada con DPAPI)
+│  │  ├─ Ventas.vb                  Guardar, anular y cargar ventas; kardex
+│  │  ├─ Caja.vb                    Turnos, movimientos de efectivo, resumen y corte
+│  │  ├─ Inventario.vb              Entradas, ajustes y guardado de productos con rastro en el kardex
+│  │  ├─ Seguridad.vb               Hash de contraseñas y comprobación del rol en la base
+│  │  ├─ Totales.vb                 Cálculo de subtotal, descuento, impuesto y cambio
+│  │  ├─ esquema.sql                Tablas (recurso incrustado)
+│  │  └─ datos_iniciales.sql        Datos de demostración (recurso incrustado)
+│  ├─ Impresion/Ticket.vb           Armado del ticket, ESC/POS, vista previa, etiquetas y códigos
+│  ├─ rawprinterhelper.vb           Envío de bytes crudos a la impresora
+│  ├─ Escaner/
+│  │  ├─ ServidorEscaner.vb         Servidor HTTPS mínimo para el celular
+│  │  ├─ LectorCodigos.vb           Reparte cada código a la pantalla abierta
+│  │  └─ pagina.html                Página que abre el celular (recurso incrustado)
+│  ├─ Tema.vb                       Colores, botones redondeados, tarjetas, tablas, foco, alto contraste
+│  ├─ Ui.vb                         Fábrica de controles y diálogos (confirmar, pedir monto, clave nueva, buscador)
+│  ├─ Util.vb                       Avisos, confirmaciones, números, siguiente código libre
+│  ├─ Login.vb                      Prepara la base y valida el usuario
+│  ├─ VentanaPrincipal.vb           Menú lateral, área de trabajo y barra de estado
+│  ├─ PuntoDeVenta.vb               Ventas
+│  ├─ PantallaInicio/Caja/Inventario.vb   Pantallas armadas por código (sin diseñador)
+│  └─ Productos, Clientes, Categorias, Usuarios, ReporteVentas, Configuracion, LectorCelular, SelectorProducto
+├─ Pruebas/                         MSTest (49 pruebas)
+└─ .github/workflows/build.yml      Compila y prueba en cada push a main
+```
+
+## Arranque
+
+1. `Login` abre y llama a `BD.AsegurarEsquema()`:
+   - valida que `bd.nombre` solo tenga letras, números y `_`;
+   - `CREATE DATABASE IF NOT EXISTS` en `utf8mb4`;
+   - ejecuta `esquema.sql` (todas las sentencias son `IF NOT EXISTS`);
+   - `Migrar` agrega columnas nuevas a bases de versiones anteriores, consultando `information_schema` (funciona igual en MySQL y MariaDB);
+   - si no hay usuarios, carga `datos_iniciales.sql` y crea `admin` y `cajero` con cambio de clave obligatorio.
+2. Si la conexión es como `root` a un servidor local, `BD.UsarUsuarioPropio()` crea `pos_app` y cambia la configuración para usarlo. Un fallo aquí se registra y no impide entrar.
+3. Si no hay conexión, se muestra **Configurar conexión**, que abre `Configuracion` en modo `SoloConexion`.
+4. Con usuario y clave válidos, se abre `VentanaPrincipal`.
+
+## Navegación
+
+`VentanaPrincipal.Abrir(boton, pantalla)` hospeda cada pantalla como un `Form` con `TopLevel = False` acoplado al panel central. Al cambiar de pantalla se libera la anterior, así que cada pantalla vuelve a leer sus datos al abrirse. Los botones de Administración se ocultan a los empleados y, además, cada uno vuelve a comprobar el rol antes de abrir su pantalla.
+
+## Flujos principales
+
+### Venta
+
+```mermaid
+sequenceDiagram
+    participant U as Cajero
+    participant P as PuntoDeVenta
+    participant T as TotalesVenta
+    participant V as Ventas.Guardar
+    participant DB as MySQL
+    participant I as ImpresorTicket
+    U->>P: Escanea o escribe un código
+    P->>DB: Busca el producto (código o código de barras)
+    P->>P: Agrega al carrito (suma si ya estaba) y valida stock
+    P->>T: Calcular(subtotal, descuento %, impuesto %)
+    U->>P: F12 Cobrar
+    P->>V: Guardar(ticket, cliente)
+    V->>DB: BEGIN
+    loop por cada línea
+        V->>DB: UPDATE productos SET stock = stock - n WHERE stock >= n
+        Note right of V: 0 filas → error "Ya no hay suficiente stock" y ROLLBACK
+    end
+    V->>DB: INSERT ventas + detalle_venta + movimientos_inventario ("Venta")
+    V->>DB: COMMIT
+    P->>I: Imprimir (ESC/POS o Windows) y abrir cajón
+```
+
+El descuento de stock usa una condición (`stock >= n`) en el mismo `UPDATE`: dos cajas que venden el último producto a la vez no pueden dejar el stock en negativo.
+
+### Anulación
+
+`Ventas.Anular` (solo administradores) marca la venta `Anulada` con usuario, fecha y motivo, devuelve el stock de cada línea y deja un movimiento "Anulación" en el kardex, todo en una transacción. Las ventas anuladas no cuentan en los totales ni en el efectivo esperado.
+
+### Caja
+
+```mermaid
+stateDiagram-v2
+    [*] --> Cerrada
+    Cerrada --> Abierta: Abrir(fondo inicial)
+    Abierta --> Abierta: Venta en efectivo / Entrada / Salida
+    Abierta --> Cerrada: Cerrar(efectivo contado) → diferencia
+```
+
+- Solo hay un turno abierto por base de datos (`turnos_caja.cerrado IS NULL`).
+- Cada venta guarda el `turno_id` del turno abierto.
+- `Caja.Resumen` calcula: efectivo esperado = fondo inicial + ventas en efectivo + entradas − salidas, sin ventas anuladas.
+- `Caja.Cerrar` guarda el esperado, el contado y la diferencia. `Caja.ComponerCorte` arma el texto que se imprime.
+
+### Inventario
+
+Todo cambio de stock pasa por un único lugar que también escribe el kardex (`movimientos_inventario`):
+
+| Origen | Tipo en el kardex | Quién |
+| --- | --- | --- |
+| Venta | `Venta` | Cualquiera |
+| Anulación de venta | `Anulación` | Administrador |
+| Entrada de mercadería | `Entrada` | Cualquiera |
+| Ajuste por conteo | `Ajuste` | Administrador |
+| Cambio de stock al editar un producto | `Ajuste` | Administrador |
+
+`Inventario.Mover` rechaza cantidades en cero y cualquier cambio que deje el stock en negativo.
+
+### Totales
+
+`TotalesVenta.Calcular` aplica: subtotal → descuento → impuesto sobre lo que queda → total, redondeando cada paso con `MidpointRounding.AwayFromZero` (0,225 → 0,23). `Math.Round` sin esa opción usa redondeo bancario (0,225 → 0,22), que no coincide con una calculadora. `Cambio` nunca devuelve un número negativo.
+
+## Impresión
+
+- `ImpresorTicket.Componer` arma el ticket como renglones de ancho fijo: 32 caracteres en 58 mm y 48 en 80 mm. Las pruebas comprueban que ningún renglón se pase.
+- **Modo `ESCPOS`:** `BytesEscPos` convierte los renglones a comandos ESC/POS (doble tamaño, código de barras CODE128, corte, cajón) y `RawPrinterHelper` los envía a la cola de Windows sin pasar por el controlador.
+- **Modo `WINDOWS`:** `CrearImagen` dibuja el ticket y lo imprime con `PrintDocument`. Sirve para cualquier impresora y para "Microsoft Print to PDF".
+- `VistaPrevia` muestra la misma imagen en pantalla.
+
+## Lector con celular
+
+```mermaid
+sequenceDiagram
+    participant C as Celular
+    participant S as ServidorEscaner (HTTPS :8443)
+    participant L as LectorCodigos
+    participant P as Pantalla abierta
+    C->>S: GET /?k=token (página con la cámara)
+    loop cada lectura
+        C->>S: POST /api/codigo?k=token
+        S->>L: Procesar(código)
+        L->>P: BeginInvoke → agrega a Ventas o llena el código de barras
+    end
+```
+
+- El servidor es un `TcpListener` con `SslStream`. El certificado se genera la primera vez (por eso el aviso en el celular): los navegadores solo dan acceso a la cámara en páginas seguras.
+- Todas las rutas que reciben datos exigen el token de `config.ini` (`?k=`); sin él responden 403.
+- El cuerpo de una petición tiene un límite de 4 MB.
+- `/api/imagen` recibe una foto y la decodifica con ZXing, para celulares sin lector en vivo.
+- `LectorCodigos` entrega cada código en el hilo de la interfaz a la pantalla registrada (Ventas o Productos).
+
+## Interfaz
+
+- **`Tema.Aplicar(form)`** recorre los controles y les da el acabado común: botones redondeados pintados a mano con anillo de foco para teclado, tarjetas con borde suave, tablas sin rejilla vertical, mensaje de tabla vacía, barra de acento en la fila elegida, columnas que se ajustan a su contenido e ícono de la aplicación. También pone a cada campo el nombre de su etiqueta para los lectores de pantalla.
+- **Alto contraste:** si Windows lo usa (o con `SISTEMAVENTA_ALTO_CONTRASTE=1`), se usan los colores del sistema y la opción elegida se marca con "✓".
+- **`Ui`** crea controles con el estilo del sistema y los diálogos comunes: `Confirmar` (botones con el nombre de la acción, rojo y sin Enter en lo irreversible), `PedirMonto`, `PedirClaveNueva` y `Buscador` (caja que filtra una tabla).
+- **Escala:** el manifiesto declara `PerMonitorV2`. Las medidas en código se escriben a 96 ppp y Windows Forms las escala.
+- **Errores:** las pantallas muestran `BD.MensajeError(ex)`, que traduce errores conocidos (código repetido, registro en uso, sin conexión) y nunca muestra texto técnico. El detalle va a `errores.log` con `BD.Registrar`.
+
+## Convenciones
+
+- **Siempre consultas parametrizadas** (`BD.Consultar(sql, "@p", valor, …)`). Solo se concatenan nombres de tablas o columnas que vienen del propio código, nunca del usuario.
+- **Toda operación de varias filas va en una transacción** (`BD.Abrir` + `BeginTransaction` + `BD.EjecutarEn`).
+- **Las acciones de administrador llaman a `Seguridad.ExigirAdministrador`** en la capa de datos, no solo ocultan el botón.
+- **Dinero en `Decimal`**, nunca `Double`.
+- **Textos de la interfaz en español, tratando de usted**, sin términos técnicos.
+- Los comentarios de documentación (`'''`) explican el porqué, no el qué.
+
+## Compilar
+
+Con Visual Studio 2022 o posterior (carga de trabajo **Desarrollo de escritorio de .NET**): abra `Proyecto Sistema de Venta.sln` y presione F5. Los paquetes NuGet se restauran solos.
+
+Desde la línea de comandos:
+
+```bash
+nuget restore "Proyecto Sistema de Venta.sln"
+msbuild "Proyecto Sistema de Venta.sln" /p:Configuration=Release
+dotnet test Pruebas/Pruebas.vbproj -c Release --no-build
+```
+
+El programa queda en `Proyecto Sistema de Venta/bin/Release/`. Cierre el programa antes de compilar: si está abierto, la copia del `.exe` falla.
+
+## Agregar una pantalla
+
+1. Cree un `Form` (con diseñador o armado por código como `PantallaCaja`).
+2. Use `Ui.Boton`, `Ui.Etiqueta`, `Ui.Grilla` y paneles con `Tag = "tarjeta"` para heredar el estilo.
+3. Agregue el botón al menú en `VentanaPrincipal` y ábrala con `Abrir(boton, New MiPantalla())`. Si es de administración, créela solo cuando `Seguridad.EsAdministrador`.
+4. Ponga la lógica de datos en `Datos/` y, si cambia algo que requiere permisos, empiece con `Seguridad.ExigirAdministrador("acción")`.
+5. Muestre los errores con `Util.Advertir(BD.MensajeError(ex), "Título")`.
+
+## Agregar una columna o tabla
+
+- **Tabla nueva:** agréguela a `esquema.sql` con `CREATE TABLE IF NOT EXISTS`.
+- **Columna nueva en una tabla existente:** agréguela en `esquema.sql` (para bases nuevas) y una línea `AsegurarColumna(...)` en `BD.Migrar` (para bases que ya existen).
+- Nunca borre ni renombre columnas en la migración: las bases de los clientes no deben perder datos.

@@ -1,0 +1,73 @@
+# Cambios
+
+Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones, [Versionado Semántico](https://semver.org/lang/es/).
+
+## [Sin publicar]
+
+### Agregado
+
+- Búsqueda en las listas de **Productos** y **Clientes** (Esc la limpia).
+- Confirmaciones con botones que dicen la acción ("Eliminar producto", "Anular venta"). En lo que no se puede deshacer, el botón es rojo y Enter no confirma.
+- Mensaje en las tablas vacías y en el carrito vacío, con lo que hay que hacer.
+- Ícono propio de la aplicación.
+- 49 pruebas automáticas (MSTest): totales, contraseñas, ticket, caja y MySQL. Corren en GitHub Actions.
+- Bloqueo de 5 minutos tras 5 contraseñas incorrectas seguidas.
+- Usuario propio de MySQL (`pos_app`) con permisos solo sobre la base del sistema, en lugar de `root`.
+- Documentación completa en `docs/`: manual de usuario, instalación, documentación técnica, base de datos, seguridad y pruebas.
+
+### Cambiado
+
+- La interfaz ya no muestra datos técnicos: sin información de MySQL en la barra de estado ni en el inicio de sesión; la conexión pasó a un diálogo aparte (**Configuración → Cambiar conexión**).
+- Los errores se muestran con mensajes claros; el detalle técnico va a `errores.log`.
+- Los códigos de clientes, categorías y usuarios se asignan solos.
+- Un solo botón **Guardar** crea o actualiza en Productos, Clientes y Categorías, con **Nuevo** para empezar en blanco.
+- "Kardex" se muestra como **Movimientos**; "Tipo de usuario", como **Rol**.
+- Totales de Ventas mostrados como texto, con el símbolo de moneda.
+- Ventas tiene una sola acción principal (**Cobrar**); **Agregar** pasa a botón secundario.
+- La fila elegida en las tablas se marca con una barra de color; las columnas de montos, fechas y códigos toman su ancho para no cortarse.
+- Todos los textos tratan de usted, también el inicio de sesión.
+- Los permisos de administrador se comprueban en la base de datos antes de cada acción, no solo en la pantalla.
+- Editar el stock de un producto deja el movimiento "Ajuste" en el kardex.
+- `Option Strict On` en todo el proyecto.
+
+### Corregido
+
+- Renombrar una categoría dejaba sus productos con la categoría anterior.
+- Las listas con formulario abrían con una fila marcada que no era la que se editaba.
+- El número de factura en tickets de 58 mm podía pasarse del ancho del papel.
+- Una contraseña guardada con un formato dañado podía provocar un error en lugar de rechazarse.
+- El buscador de Inventario y el del selector de productos no tenían nombre para lectores de pantalla.
+
+## [1.1.0] — 2026-11-16
+
+### Agregado
+
+- Escalado nítido por monitor (`PerMonitorV2`) a 125 %, 150 % y más.
+- Lectores de pantalla: nombres automáticos para campos y tablas, botón elegido anunciado y descripción del gráfico de ventas.
+- Anillo de foco visible al usar el teclado, también en el menú oscuro.
+- Modo de alto contraste de Windows.
+- Columna **Estado** (Agotado, Bajo mínimo, Disponible) en Inventario, Productos e Inicio.
+
+### Cambiado
+
+- Contraste WCAG AA en textos secundarios (5,6:1) y en verde (5:1).
+
+## [1.0.0] — 2026-11-16
+
+Primera versión publicada.
+
+### Agregado
+
+- **Inicio:** vendido hoy, tickets, ticket promedio, estado de caja, gráfico de 7 días, productos por agotarse, más vendidos y últimas ventas.
+- **Ventas:** lector USB, cámara del celular o búsqueda por nombre; descuento, impuesto, efectivo / tarjeta / transferencia, cambio, ticket ESC/POS o Windows y cajón de dinero.
+- **Caja:** turnos con fondo inicial, entradas y salidas de efectivo, cierre con arqueo y corte impreso.
+- **Inventario:** filtros, valor del inventario, entrada de mercadería, ajuste por conteo y kardex por producto.
+- **Historial de ventas:** rango de fechas, detalle, totales por forma de pago, reimpresión, exportación a Excel y anulación.
+- **Usuarios:** administradores y empleados, contraseñas con PBKDF2 y cambio obligatorio en el primer ingreso.
+- Creación y actualización automática de la base de datos al iniciar.
+- Datos y usuarios de demostración (`admin`, `cajero`).
+- Licencia MIT.
+
+[Sin publicar]: https://github.com/AugustoMelara-Dev/sistema-venta-pos/compare/v1.1.0...main
+[1.1.0]: https://github.com/AugustoMelara-Dev/sistema-venta-pos/compare/v1.0.0...v1.1.0
+[1.0.0]: https://github.com/AugustoMelara-Dev/sistema-venta-pos/releases/tag/v1.0.0

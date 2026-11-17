@@ -1,0 +1,258 @@
+# Base de datos
+
+El sistema usa una base MySQL o MariaDB (por omisión `sistema_venta`) en `utf8mb4` con tablas InnoDB.
+El programa la crea y la actualiza solo al iniciar; no hace falta ejecutar scripts a mano.
+
+- Esquema: [`Proyecto Sistema de Venta/Datos/esquema.sql`](../Proyecto%20Sistema%20de%20Venta/Datos/esquema.sql)
+- Datos de demostración: [`Proyecto Sistema de Venta/Datos/datos_iniciales.sql`](../Proyecto%20Sistema%20de%20Venta/Datos/datos_iniciales.sql)
+- Migraciones: `BD.Migrar` en [`Datos/BD.vb`](../Proyecto%20Sistema%20de%20Venta/Datos/BD.vb)
+
+## Diagrama
+
+```mermaid
+erDiagram
+    usuarios {
+        int id PK
+        varchar codigo UK
+        varchar nombre UK
+        varchar clave_hash
+        varchar tipo
+        tinyint activo
+    }
+    genero {
+        varchar codigo PK
+        varchar nombre UK
+    }
+    productos {
+        varchar codigo PK
+        varchar codigo_barras UK
+        varchar descripcion
+        varchar genero
+        decimal precio
+        int stock
+        int stock_minimo
+    }
+    clientes {
+        varchar codigo PK
+        varchar nombre
+        varchar ruc
+    }
+    ventas {
+        int id PK
+        datetime fecha
+        varchar cliente_codigo
+        decimal total
+        varchar metodo_pago
+        varchar estado
+        int turno_id
+    }
+    detalle_venta {
+        int id PK
+        int venta_id FK
+        varchar producto_codigo
+        int cantidad
+        decimal importe
+    }
+    turnos_caja {
+        int id PK
+        datetime abierto
+        datetime cerrado
+        decimal monto_inicial
+        decimal diferencia
+    }
+    movimientos_caja {
+        int id PK
+        int turno_id FK
+        varchar tipo
+        decimal monto
+    }
+    movimientos_inventario {
+        int id PK
+        varchar producto_codigo
+        varchar tipo
+        int cantidad
+        int stock_resultante
+    }
+
+    ventas ||--|{ detalle_venta : "tiene (FK, borrado en cascada)"
+    turnos_caja ||--o{ movimientos_caja : "tiene (FK)"
+    turnos_caja ||--o{ ventas : "turno_id"
+    clientes |o--o{ ventas : "cliente_codigo"
+    productos ||--o{ detalle_venta : "producto_codigo"
+    productos ||--o{ movimientos_inventario : "producto_codigo"
+    genero ||--o{ productos : "nombre = genero"
+```
+
+Solo `detalle_venta → ventas` y `movimientos_caja → turnos_caja` tienen clave foránea declarada. Las demás relaciones son lógicas, a propósito: una venta guarda una copia del nombre del cliente, la descripción y el precio de cada producto. Así el historial y los tickets reimpresos no cambian si después se edita o elimina un producto o un cliente.
+
+## Tablas
+
+### `usuarios`
+
+| Columna | Tipo | Notas |
+| --- | --- | --- |
+| `id` | INT, autoincremental | Clave primaria |
+| `codigo` | VARCHAR(20) | Único. Se asigna solo (UR001, UR002…) |
+| `nombre` | VARCHAR(80) | Único. Es el nombre con que se inicia sesión |
+| `clave_hash` | VARCHAR(255) | `pbkdf2$iteraciones$sal$hash` (ver [Seguridad](seguridad.md#contraseñas)) |
+| `tipo` | VARCHAR(20) | `Administrador` o `Empleado` |
+| `activo` | TINYINT(1) | 0 = desactivado, no puede entrar |
+| `cambiar_clave` | TINYINT(1) | 1 = debe elegir una contraseña nueva al entrar |
+| `intentos_fallidos` | INT | Contraseñas incorrectas seguidas |
+| `bloqueado_hasta` | DATETIME, nulo | Fin del bloqueo por intentos fallidos |
+| `creado` | DATETIME | Fecha de alta |
+
+### `genero` (categorías)
+
+| Columna | Tipo | Notas |
+| --- | --- | --- |
+| `codigo` | VARCHAR(20) | Clave primaria. Se asigna solo (GN001…) |
+| `nombre` | VARCHAR(80) | Único |
+
+En la interfaz se llama **Categoría**. Los productos guardan el **nombre** de la categoría; al renombrarla, el programa actualiza sus productos en la misma transacción.
+
+### `productos`
+
+| Columna | Tipo | Notas |
+| --- | --- | --- |
+| `codigo` | VARCHAR(30) | Clave primaria (por ejemplo AC001) |
+| `codigo_barras` | VARCHAR(64), nulo | Único. Nulo si no tiene |
+| `descripcion` | VARCHAR(255) | Nombre completo (sale en el ticket) |
+| `nombre` | VARCHAR(150) | Nombre corto o modelo |
+| `genero` | VARCHAR(80) | Nombre de la categoría |
+| `precio` | DECIMAL(12,2) | Precio de venta |
+| `costo` | DECIMAL(12,2) | Agregada por migración; reservada para márgenes |
+| `stock` | INT | Nunca queda negativo (las sentencias lo impiden) |
+| `stock_minimo` | INT | Por omisión 5 |
+
+### `clientes`
+
+| Columna | Tipo | Notas |
+| --- | --- | --- |
+| `codigo` | VARCHAR(20) | Clave primaria. Se asigna solo (CL001…). CL001 es "Consumidor final" |
+| `nombre` | VARCHAR(150) | |
+| `direccion`, `ruc`, `dni`, `celular`, `mail` | VARCHAR | Opcionales |
+| `fecha_registro`, `fecha` | DATE | Fecha de alta (las dos se llenan con la misma fecha) |
+
+### `ventas`
+
+| Columna | Tipo | Notas |
+| --- | --- | --- |
+| `id` | INT, autoincremental | Es el **número de factura** (se muestra como 000054) |
+| `fecha` | DATETIME | Índice `ix_ventas_fecha` |
+| `cliente_codigo` | VARCHAR(20), nulo | |
+| `cliente_nombre`, `cliente_ruc` | VARCHAR | Copia al momento de la venta |
+| `cajero` | VARCHAR(80) | Usuario que cobró |
+| `subtotal`, `descuento`, `impuesto`, `total` | DECIMAL(12,2) | |
+| `impuesto_porc` | DECIMAL(5,2) | Porcentaje aplicado en esa venta |
+| `recibido`, `cambio` | DECIMAL(12,2) | Solo en efectivo |
+| `metodo_pago` | VARCHAR(20) | `Efectivo`, `Tarjeta` o `Transferencia` (migración) |
+| `estado` | VARCHAR(12) | `Completada` o `Anulada` (migración) |
+| `turno_id` | INT, nulo | Turno de caja en que se cobró (migración) |
+| `anulada_por`, `anulada_fecha`, `anulada_motivo` | | Quién, cuándo y por qué se anuló (migración) |
+
+### `detalle_venta`
+
+| Columna | Tipo | Notas |
+| --- | --- | --- |
+| `id` | INT, autoincremental | |
+| `venta_id` | INT | FK a `ventas.id`, `ON DELETE CASCADE` |
+| `producto_codigo` | VARCHAR(30) | |
+| `descripcion` | VARCHAR(255) | Copia al momento de la venta |
+| `cantidad` | INT | |
+| `precio`, `importe` | DECIMAL(12,2) | `importe = cantidad × precio` |
+
+### `turnos_caja`
+
+| Columna | Tipo | Notas |
+| --- | --- | --- |
+| `id` | INT, autoincremental | Número de turno |
+| `abierto` | DATETIME | |
+| `cerrado` | DATETIME, nulo | **Nulo = turno abierto.** Solo puede haber uno |
+| `usuario_apertura`, `usuario_cierre` | VARCHAR(80) | |
+| `monto_inicial` | DECIMAL(12,2) | Fondo con que se abrió |
+| `efectivo_esperado`, `efectivo_contado`, `diferencia` | DECIMAL(12,2), nulos | Se llenan al cerrar. Diferencia = contado − esperado |
+| `nota` | VARCHAR(255) | |
+
+### `movimientos_caja`
+
+Entradas y salidas de efectivo que no son ventas.
+
+| Columna | Tipo | Notas |
+| --- | --- | --- |
+| `turno_id` | INT | FK a `turnos_caja.id` |
+| `fecha` | DATETIME | |
+| `tipo` | VARCHAR(10) | `Entrada` o `Salida` |
+| `monto` | DECIMAL(12,2) | Siempre positivo; el tipo da el signo |
+| `concepto`, `usuario` | VARCHAR | |
+
+### `movimientos_inventario` (kardex)
+
+Cada cambio de stock, con el saldo que dejó.
+
+| Columna | Tipo | Notas |
+| --- | --- | --- |
+| `fecha` | DATETIME | |
+| `producto_codigo` | VARCHAR(30) | Índice por producto y fecha |
+| `tipo` | VARCHAR(20) | `Venta`, `Entrada`, `Ajuste` o `Anulación` |
+| `cantidad` | INT | Negativa si sale stock |
+| `stock_resultante` | INT | Stock después del movimiento |
+| `referencia` | VARCHAR(150) | Por ejemplo "Factura 000053" o el motivo del ajuste |
+| `usuario` | VARCHAR(80) | |
+
+## Datos iniciales
+
+Cuando la tabla `usuarios` está vacía, el programa carga `datos_iniciales.sql` (categorías, productos y clientes de demostración, con `INSERT IGNORE`) y crea dos usuarios con cambio de contraseña obligatorio:
+
+| Usuario | Contraseña inicial | Rol |
+| --- | --- | --- |
+| `admin` | `admin` | Administrador |
+| `cajero` | `cajero` | Empleado |
+
+## Migraciones
+
+Al iniciar, `BD.AsegurarEsquema`:
+
+1. crea la base si no existe;
+2. ejecuta `esquema.sql` (solo `CREATE TABLE IF NOT EXISTS`);
+3. agrega, si faltan, las columnas nuevas de versiones posteriores, consultando `information_schema.COLUMNS`:
+
+| Tabla | Columnas agregadas por migración |
+| --- | --- |
+| `ventas` | `metodo_pago`, `estado`, `turno_id`, `anulada_por`, `anulada_fecha`, `anulada_motivo` |
+| `productos` | `costo` |
+| `usuarios` | `cambiar_clave`, `intentos_fallidos`, `bloqueado_hasta` |
+
+Las migraciones solo agregan; nunca borran ni renombran columnas.
+
+## Consultas útiles
+
+Ventas del día por forma de pago, sin anuladas:
+
+```sql
+SELECT metodo_pago, COUNT(*) AS ventas, SUM(total) AS total
+FROM ventas
+WHERE DATE(fecha) = CURDATE() AND estado <> 'Anulada'
+GROUP BY metodo_pago;
+```
+
+Historial de un producto:
+
+```sql
+SELECT fecha, tipo, cantidad, stock_resultante, referencia, usuario
+FROM movimientos_inventario
+WHERE producto_codigo = 'AC001'
+ORDER BY fecha DESC;
+```
+
+Comprobar que el stock coincide con el kardex (debe devolver cero filas):
+
+```sql
+SELECT p.codigo, p.stock, m.stock_resultante
+FROM productos p
+JOIN movimientos_inventario m ON m.id = (
+  SELECT id FROM movimientos_inventario
+  WHERE producto_codigo = p.codigo
+  ORDER BY fecha DESC, id DESC LIMIT 1)
+WHERE p.stock <> m.stock_resultante;
+```

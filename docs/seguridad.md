@@ -1,0 +1,90 @@
+# Seguridad
+
+Qué protege el sistema, cómo lo hace y qué queda fuera de su alcance.
+
+## Modelo de amenazas
+
+| Riesgo | Protección |
+| --- | --- |
+| Un empleado intenta una acción de administrador (anular, ajustar stock, cambiar precios) | El rol se vuelve a leer en la base antes de cada acción, no solo se ocultan botones |
+| Un administrador es degradado o desactivado con la sesión abierta | Pierde el permiso en la siguiente acción |
+| Alguien prueba contraseñas en el inicio de sesión | Bloqueo de 5 minutos tras 5 intentos fallidos |
+| Robo de la base de datos | Contraseñas con PBKDF2-SHA256, 100 000 iteraciones y sal aleatoria |
+| Robo de `config.ini` | La contraseña de MySQL está cifrada con DPAPI, ligada al usuario de Windows |
+| El programa con permisos de `root` en MySQL | Cambia solo a un usuario propio con permisos únicamente sobre su base |
+| Cambios de stock sin explicación | Todo cambio queda en el kardex con tipo, usuario y referencia |
+| Inyección SQL | Todas las consultas con parámetros |
+| Alguien en la red envía códigos al lector con celular | El servidor exige un token aleatorio en cada petición |
+| Mensajes de error que revelan detalles internos | La interfaz nunca muestra texto técnico; el detalle va a un registro local |
+
+**Fuera de alcance:** es un programa de escritorio que se conecta directamente a MySQL. Quien sea administrador de Windows y de MySQL puede leer y cambiar los datos sin pasar por el programa. Estas medidas protegen contra errores y abusos desde el propio programa, no contra el dueño del servidor.
+
+## Permisos en la base, no en la pantalla
+
+`Seguridad.ExigirAdministrador(acción)` consulta `usuarios` (activo y tipo) del usuario de la sesión. Si no es un administrador activo, lanza un error y la acción no se hace. Se llama en la capa de datos antes de:
+
+- crear, modificar o eliminar productos;
+- modificar o eliminar categorías;
+- eliminar clientes;
+- ajustar el stock;
+- anular ventas;
+- administrar usuarios;
+- cambiar la configuración.
+
+Las pruebas comprueban que un empleado no puede anular ni ajustar, que el rol se lee de la base y no de la memoria, y que un administrador desactivado pierde el permiso.
+
+## Contraseñas
+
+- Formato guardado: `pbkdf2$100000$<sal base64>$<hash base64>`, con una sal de 16 bytes y un hash de 32 bytes (`Rfc2898DeriveBytes` con SHA-256).
+- La comparación usa el número de iteraciones guardado en cada hash, así que se pueden subir en el futuro sin invalidar las contraseñas existentes.
+- La comparación del hash es de tiempo constante (recorre todos los bytes), para no dar pistas por el tiempo de respuesta.
+- Un hash dañado o con base64 inválida se rechaza sin errores.
+- Mínimo 6 caracteres.
+- Los usuarios iniciales y toda contraseña que un administrador asigna a otra persona obligan a elegir una nueva al entrar (`cambiar_clave = 1`). Quien cambia su propia contraseña no tiene que volver a cambiarla.
+
+## Bloqueo por intentos fallidos
+
+- Cada contraseña incorrecta suma 1 a `usuarios.intentos_fallidos`.
+- Al llegar a 5, `bloqueado_hasta` se fija en ahora + 5 minutos.
+- Un inicio de sesión correcto pone el contador en cero.
+- Un administrador puede quitar el bloqueo antes activando al usuario en **Usuarios**.
+
+## Usuario propio de MySQL
+
+Si la configuración usa `root` contra un servidor local (`localhost`, `127.0.0.1` o `::1`) y todavía no existe `pos_app`, el programa:
+
+1. crea `pos_app` en los tres hosts locales con una contraseña aleatoria de 24 caracteres;
+2. le da `SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES` **solo** sobre la base del sistema (sin poder borrar la base, ver otras bases ni crear usuarios);
+3. guarda en `config.ini` el usuario nuevo y su contraseña cifrada, y desde ese momento trabaja con él.
+
+Si `pos_app` ya existe, no lo toca. Si algo falla, lo registra y sigue con la conexión que tenía.
+
+## Configuración local
+
+`%AppData%\SistemaVentaPcPlanet\config.ini` está fuera de la carpeta del programa y del repositorio. La contraseña de MySQL se cifra con DPAPI (`ProtectedData`, ámbito del usuario actual): copiar el archivo a otra computadora o a otro usuario no la revela.
+
+## Lector con celular
+
+- El servidor solo escucha mientras el lector está encendido.
+- Usa HTTPS con un certificado propio generado en la computadora.
+- La página y las rutas que reciben datos exigen `?k=<token>`. El token es aleatorio y se guarda en `config.ini`; sin él, el servidor responde 403.
+- El cuerpo de una petición tiene un límite de 4 MB.
+- El servidor solo entrega códigos a la pantalla abierta; no expone datos del sistema.
+
+## Datos y errores
+
+- **SQL:** todas las consultas usan parámetros. Los únicos textos que se concatenan son nombres de tablas y columnas escritos en el propio código, y el nombre de la base, que se valida con `^[A-Za-z0-9_]{1,60}$`.
+- **Integridad:** ventas, anulaciones, ajustes y renombres de categorías van en transacciones. El stock se descuenta con una condición en el mismo `UPDATE` (`stock >= n`), así que nunca queda negativo, aunque dos cajas vendan a la vez.
+- **Errores:** `BD.MensajeError` muestra solo mensajes pensados para el usuario. El detalle técnico va a `%AppData%\SistemaVentaPcPlanet\errores.log` (al pasar de 1 MB se guarda el anterior en `errores.log.anterior`).
+
+## Recomendaciones para la instalación
+
+- Ponga contraseña al usuario `root` de MySQL después de la primera ejecución (el programa ya no lo necesita).
+- No abra el puerto de MySQL a internet. Para varias cajas, permítalo solo en la red local.
+- Use cuentas de Windows sin permisos de administrador para los cajeros.
+- Cambie las contraseñas de los usuarios de demostración el primer día y desactive los que no use.
+- Haga copias de seguridad de la base fuera de la computadora de la tienda (ver [Instalación](instalacion.md#copias-de-seguridad)).
+
+## Reportar un problema de seguridad
+
+Escriba al autor por un canal privado (no en un issue público) con los pasos para reproducirlo.
