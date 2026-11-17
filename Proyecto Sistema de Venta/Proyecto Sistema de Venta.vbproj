@@ -99,6 +99,7 @@
     <Compile Include="Datos\Caja.vb" />
     <Compile Include="Datos\Inventario.vb" />
     <Compile Include="Datos\Seguridad.vb" />
+    <Compile Include="Datos\Totales.vb" />
     <Compile Include="Datos\Ventas.vb" />
     <Compile Include="Escaner\LectorCodigos.vb" />
     <Compile Include="Escaner\ServidorEscaner.vb" />

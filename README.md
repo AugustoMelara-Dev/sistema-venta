@@ -1,4 +1,4 @@
-# Sistema de Venta (POS) — PcPlanet
+﻿# Sistema de Venta (POS) — PcPlanet
 
 Punto de venta de escritorio para Windows hecho en **VB.NET (WinForms, .NET Framework 4.8.1)** con base de datos **MySQL / MariaDB**.
 Pensado para una tienda pequeña: se vende con lector de código de barras, se imprime el ticket en impresora térmica y se controla la caja y el inventario.
@@ -77,7 +77,7 @@ Pensado para una tienda pequeña: se vende con lector de código de barras, se i
 - Windows 10 u 11.
 - [.NET Framework 4.8.1](https://dotnet.microsoft.com/download/dotnet-framework/net481) (ya viene en Windows 11).
 - MySQL 5.7+ o MariaDB 10.3+ (lo más fácil: [XAMPP](https://www.apachefriends.org/)).
-- Para compilar: Visual Studio 2022 o posterior con la carga de trabajo **Desarrollo de escritorio de .NET**.
+- Para compilar: Visual Studio 2022 o posterior con la carga de trabajo **Desarrollo de escritorio de .NET** (incluye el SDK de .NET que usa el proyecto de pruebas).
 
 ## Descargar y probar
 
@@ -105,7 +105,25 @@ nuget restore "Proyecto Sistema de Venta.sln"
 msbuild "Proyecto Sistema de Venta.sln" /p:Configuration=Release
 ```
 
-El programa queda en `Proyecto Sistema de Venta/bin/Release/`. El flujo de GitHub Actions (`.github/workflows/build.yml`) hace la misma compilación en cada `push` a `main`.
+El programa queda en `Proyecto Sistema de Venta/bin/Release/`. El flujo de GitHub Actions (`.github/workflows/build.yml`) hace la misma compilación y corre las pruebas en cada `push` a `main`.
+
+### Pruebas automáticas
+
+El proyecto `Pruebas/` (MSTest) tiene 49 pruebas:
+
+| Qué se prueba | Ejemplos |
+| --- | --- |
+| **Totales de la venta** | descuento antes del impuesto, redondeo comercial (0.225 → 0.23), cambio nunca negativo, porcentajes inválidos |
+| **Contraseñas** | la clave correcta entra, la sal hace cada hash distinto, un hash dañado se rechaza sin error |
+| **Ticket** | ningún renglón pasa del ancho del papel (58 y 80 mm), número de factura, total y cambio |
+| **Caja** | efectivo esperado = fondo + ventas en efectivo + entradas − salidas |
+| **MySQL** | la venta descuenta stock y anota el kardex, sin stock no se guarda nada, anular devuelve el stock, un empleado no puede anular ni ajustar, el rol se lee de la base |
+
+```bash
+dotnet test Pruebas/Pruebas.vbproj
+```
+
+Las pruebas de MySQL crean una base temporal `sistema_venta_pruebas` y la borran al terminar; no tocan la base real ni `config.ini`. Por omisión se conectan a `localhost:3306` como `root` sin clave (XAMPP); se puede cambiar con las variables `SISTEMAVENTA_PRUEBAS_SERVIDOR`, `_PUERTO`, `_USUARIO` y `_CLAVE`. Si no hay MySQL, esas pruebas quedan como omitidas.
 
 ## Flujo de trabajo diario
 
@@ -121,6 +139,7 @@ Proyecto Sistema de Venta/
 ├─ Datos/            Acceso a MySQL (BD), esquema SQL, ventas, caja, inventario, seguridad y configuración
 ├─ Impresion/        Armado e impresión de tickets (ESC/POS y Windows), códigos de barras
 ├─ Escaner/          Servidor local para usar la cámara del celular como lector
+├─ Datos/Totales.vb  Cálculo de subtotal, descuento, impuesto y cambio (separado de la pantalla para probarlo)
 ├─ Pantalla*.vb      Pantallas armadas por código (Inicio, Caja, Inventario)
 ├─ Ui.vb, Tema.vb    Estilo visual común (colores, botones, tarjetas, tablas, iconos, diálogos)
 ├─ Login.vb          Inicio de sesión (prepara la base y pide cambiar la clave si hace falta)

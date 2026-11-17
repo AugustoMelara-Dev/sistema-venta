@@ -31,5 +31,6 @@ Imports System.Runtime.InteropServices
 ' mediante el asterisco ('*'), como se muestra a continuación:
 ' <Assembly: AssemblyVersion("1.0.*")> 
 
-<Assembly: AssemblyVersion("1.0.0.0")> 
+<Assembly: AssemblyVersion("1.0.0.0")>
+<Assembly: Runtime.CompilerServices.InternalsVisibleTo("Pruebas")>
 <Assembly: AssemblyFileVersion("1.0.0.0")> 
