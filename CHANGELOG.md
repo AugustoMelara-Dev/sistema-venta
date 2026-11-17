@@ -4,6 +4,8 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 
 ## [Sin publicar]
 
+## [1.2.0] — 2026-11-17
+
 ### Agregado
 
 - **Facturación con CAI del SAR (Honduras)**, que se activa en la nueva pantalla **Facturación**. Cada venta recibe un número `000-001-01-00000001` del CAI vigente de su caja, sin saltos ni repetidos aunque cobren varias cajas a la vez; si la venta falla, el número no se gasta. El ticket sale como factura: RTN del emisor y del cliente, CAI, desglose de importe exento, gravado e ISV 15 % y 18 %, total en letras, rango autorizado y fecha límite. La factura emitida no cambia (solo puede pasar a Anulada) y restaurar una copia vieja no repite números. Avisos de CAI por vencer o por agotarse en Facturación e Inicio. Libro de ventas en CSV. Detalles y límites en [docs/facturacion.md](docs/facturacion.md).
@@ -85,6 +87,7 @@ Primera versión publicada.
 - Datos y usuarios de demostración (`admin`, `cajero`).
 - Licencia MIT.
 
-[Sin publicar]: https://github.com/AugustoMelara-Dev/sistema-venta-pos/compare/v1.1.0...main
+[Sin publicar]: https://github.com/AugustoMelara-Dev/sistema-venta-pos/compare/v1.2.0...main
+[1.2.0]: https://github.com/AugustoMelara-Dev/sistema-venta-pos/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/AugustoMelara-Dev/sistema-venta-pos/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/AugustoMelara-Dev/sistema-venta-pos/releases/tag/v1.0.0
