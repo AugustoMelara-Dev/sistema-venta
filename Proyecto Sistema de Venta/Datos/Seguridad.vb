@@ -51,9 +51,15 @@ Public Module Seguridad
         Dim partes() As String = guardado.Split("$"c)
         If partes.Length <> 4 OrElse partes(0) <> "pbkdf2" Then Return False
         Dim n As Integer
-        If Not Integer.TryParse(partes(1), n) Then Return False
-        Dim sal() As Byte = Convert.FromBase64String(partes(2))
-        Dim esperado() As Byte = Convert.FromBase64String(partes(3))
+        If Not Integer.TryParse(partes(1), n) OrElse n < 1 Then Return False
+        Dim sal() As Byte, esperado() As Byte
+        Try
+            sal = Convert.FromBase64String(partes(2))
+            esperado = Convert.FromBase64String(partes(3))
+        Catch ex As FormatException
+            Return False
+        End Try
+        If sal.Length = 0 OrElse esperado.Length = 0 Then Return False
         Using k As New Rfc2898DeriveBytes(clave, sal, n, HashAlgorithmName.SHA256)
             Dim calculado() As Byte = k.GetBytes(esperado.Length)
             Dim diferencia As Integer = 0

@@ -387,14 +387,27 @@ Public Class PuntoDeVenta
     ' Totales
     ' ------------------------------------------------------------------
 
-    Private Sub Recalcular()
-        _subtotal = 0D
+    ''' <summary>Productos del carrito como líneas de venta.</summary>
+    Private Function LineasDelCarrito() As List(Of LineaVenta)
+        Dim lineas As New List(Of LineaVenta)()
         For Each f As DataRow In _carrito.Rows
-            _subtotal += Convert.ToInt32(f("Cantidad")) * Convert.ToDecimal(f("Precio"))
+            Dim l As New LineaVenta()
+            l.Codigo = Convert.ToString(f("Codigo"))
+            l.Descripcion = Convert.ToString(f("Producto"))
+            l.Cantidad = Convert.ToInt32(f("Cantidad"))
+            l.Precio = Convert.ToDecimal(f("Precio"))
+            lineas.Add(l)
         Next
-        _descuento = If(CheckBox1.Checked, Math.Round(_subtotal * AppConfig.DescuentoPorc / 100D, 2), 0D)
-        _impuesto = Math.Round((_subtotal - _descuento) * AppConfig.ImpuestoPorc / 100D, 2)
-        _total = _subtotal - _descuento + _impuesto
+        Return lineas
+    End Function
+
+    Private Sub Recalcular()
+        Dim t As TotalesVenta = TotalesVenta.Calcular(LineasDelCarrito(),
+                                                      If(CheckBox1.Checked, AppConfig.DescuentoPorc, 0D), AppConfig.ImpuestoPorc)
+        _subtotal = t.Subtotal
+        _descuento = t.Descuento
+        _impuesto = t.Impuesto
+        _total = t.Total
 
         TxtSubTotal.Text = _subtotal.ToString("N2")
         TxtDescuento.Text = If(_descuento > 0, "-" & _descuento.ToString("N2"), 0D.ToString("N2"))
@@ -416,7 +429,7 @@ Public Class PuntoDeVenta
     Private Sub CalcularCambio()
         Dim recibido As Decimal
         If txtr.Text.Trim() <> "" AndAlso LeerRecibido(recibido) AndAlso recibido >= _total Then
-            txtcambio.Text = (recibido - _total).ToString("N2")
+            txtcambio.Text = TotalesVenta.Cambio(recibido, _total).ToString("N2")
         Else
             txtcambio.Text = ""
         End If
@@ -486,14 +499,7 @@ Public Class PuntoDeVenta
         t.Cajero = txtcajero.Text.Trim()
         t.ClienteNombre = TxtNombreDC.Text.Trim()
         t.ClienteRuc = TxtRucDC.Text.Trim()
-        For Each f As DataRow In _carrito.Rows
-            Dim l As New LineaVenta()
-            l.Codigo = Convert.ToString(f("Codigo"))
-            l.Descripcion = Convert.ToString(f("Producto"))
-            l.Cantidad = Convert.ToInt32(f("Cantidad"))
-            l.Precio = Convert.ToDecimal(f("Precio"))
-            t.Lineas.Add(l)
-        Next
+        t.Lineas.AddRange(LineasDelCarrito())
         t.Subtotal = _subtotal
         t.Descuento = _descuento
         t.Impuesto = _impuesto
@@ -502,7 +508,7 @@ Public Class PuntoDeVenta
         Dim recibido As Decimal
         If Not LeerRecibido(recibido) Then recibido = _total
         t.Recibido = recibido
-        t.Cambio = Math.Max(0D, recibido - _total)
+        t.Cambio = TotalesVenta.Cambio(recibido, _total)
         t.MetodoPago = _metodo
         Return t
     End Function

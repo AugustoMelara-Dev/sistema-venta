@@ -138,14 +138,30 @@ Public NotInheritable Class ImpresorTicket
         If String.Equals(t.Estado, "Anulada", StringComparison.OrdinalIgnoreCase) Then
             AgregarCentrado(r, "*** VENTA ANULADA ***", c, True)
         End If
-        r.Add(New RenglonTicket(DosColumnas("Factura N°: " & t.Numero.ToString("000000"), t.Fecha.ToString("dd/MM/yyyy HH:mm"), c)))
-        If t.Cajero <> "" Then r.Add(New RenglonTicket("Cajero: " & t.Cajero))
+        Dim factura As String = "Factura N°: " & t.Numero.ToString("000000")
+        Dim fecha As String = t.Fecha.ToString("dd/MM/yyyy HH:mm")
+        If factura.Length + 1 + fecha.Length <= c Then
+            r.Add(New RenglonTicket(DosColumnas(factura, fecha, c)))
+        Else
+            ' En papel de 58 mm no caben juntos: el número nunca se corta.
+            r.Add(New RenglonTicket(factura))
+            r.Add(New RenglonTicket("Fecha: " & fecha))
+        End If
+        If t.Cajero <> "" Then
+            For Each linea As String In Envolver("Cajero: " & t.Cajero, c)
+                r.Add(New RenglonTicket(linea))
+            Next
+        End If
         If t.ClienteNombre <> "" Then
             For Each linea As String In Envolver("Cliente: " & t.ClienteNombre, c)
                 r.Add(New RenglonTicket(linea))
             Next
         End If
-        If t.ClienteRuc <> "" Then r.Add(New RenglonTicket("RUC: " & t.ClienteRuc))
+        If t.ClienteRuc <> "" Then
+            For Each linea As String In Envolver("RUC: " & t.ClienteRuc, c)
+                r.Add(New RenglonTicket(linea))
+            Next
+        End If
         r.Add(New RenglonTicket(raya))
 
         Dim articulos As Integer = 0

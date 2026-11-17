@@ -1,4 +1,4 @@
-name: Compilar
+﻿name: Compilar
 
 on:
   push:
@@ -20,7 +20,11 @@ jobs:
         run: nuget restore "Proyecto Sistema de Venta.sln"
 
       - name: Compilar (Release)
-        run: msbuild "Proyecto Sistema de Venta.sln" /p:Configuration=Release /m /v:m
+        run: msbuild "Proyecto Sistema de Venta.sln" -restore /p:Configuration=Release /m /v:m
+
+      # Sin MySQL en el servidor de GitHub, las pruebas de base de datos quedan "omitidas".
+      - name: Pruebas
+        run: dotnet test Pruebas/Pruebas.vbproj -c Release --no-build
 
       - name: Publicar el programa compilado
         uses: actions/upload-artifact@v4
