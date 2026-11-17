@@ -293,6 +293,14 @@ Public Class PantallaCaja
         If Not Util.Confirmar(texto & vbCrLf & vbCrLf & "¿Cerrar el turno ahora?", "Cerrar caja", "Cerrar caja") Then Return
         Try
             Dim final As ResumenTurno = Caja.Cerrar(contado.Value, nota)
+            ' Copia de seguridad al cerrar el día, en segundo plano (si falla, queda en el registro).
+            Task.Run(Sub()
+                         Try
+                             Respaldo.CrearEnCarpeta("cierre-caja")
+                         Catch ex As Exception
+                             BD.Registrar(ex)
+                         End Try
+                     End Sub)
             Cargar()
             ImprimirCorte(final)
         Catch ex As Exception

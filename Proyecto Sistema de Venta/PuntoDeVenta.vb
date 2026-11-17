@@ -15,6 +15,11 @@ Public Class PuntoDeVenta
     Private _impuesto As Decimal
     Private _total As Decimal
     Private _ultimoTicket As DatosTicket = Nothing
+    ''' <summary>
+    ''' Identificador del cobro en curso. Solo cambia cuando la venta se guarda o se empieza
+    ''' otra: si "Cobrar" falla por la conexión y se reintenta, no se guarda dos veces.
+    ''' </summary>
+    Private _ventaUid As String = Guid.NewGuid().ToString()
     Private _metodo As String = "Efectivo"
     Private _botonesPago() As Button
 
@@ -402,6 +407,7 @@ Public Class PuntoDeVenta
     End Sub
 
     Private Sub LimpiarVenta()
+        _ventaUid = Guid.NewGuid().ToString()
         _carrito.Rows.Clear()
         TxtCodigoDC.Clear()
         TxtNombreDC.Clear()
@@ -546,6 +552,7 @@ Public Class PuntoDeVenta
         t.Recibido = recibido
         t.Cambio = TotalesVenta.Cambio(recibido, _total)
         t.MetodoPago = _metodo
+        t.Uid = _ventaUid
         Return t
     End Function
 
@@ -571,16 +578,38 @@ Public Class PuntoDeVenta
         If Not CajaLista() Then Return
 
         Dim ticket As DatosTicket = ArmarTicket()
+        btnCobrar.Enabled = False
+        Cursor = Cursors.WaitCursor
         Try
             Ventas.Guardar(ticket, TxtCodigoDC.Text)
         Catch ex As Exception
-            MessageBox.Show("No se guardó la venta." & vbCrLf & BD.MensajeError(ex), "Cobrar", MessageBoxButtons.OK, MessageBoxIcon.Error)
+            ' El carrito y su identificador se conservan: reintentar no duplica la venta.
+            MessageBox.Show("No se pudo confirmar la venta." & vbCrLf & BD.MensajeError(ex) & vbCrLf & vbCrLf &
+                            "Puede volver a cobrar sin miedo: si ya se había guardado, no se cobrará dos veces.",
+                            "Cobrar", MessageBoxButtons.OK, MessageBoxIcon.Error)
             Return
+        Finally
+            Cursor = Cursors.Default
+            btnCobrar.Enabled = True
         End Try
-        _ultimoTicket = ticket
 
-        Dim aviso As String = "Venta N° " & ticket.Numero.ToString("000000") & " guardada (" & ticket.MetodoPago.ToLowerInvariant() & "). Total " &
-                              ImpresorTicket.Dinero(ticket.Total) & If(EsEfectivo(), ".  Cambio: " & ImpresorTicket.Dinero(ticket.Cambio), ".")
+        Dim aviso As String
+        If ticket.YaExistia Then
+            ' Se había guardado en el intento anterior: se usa la venta guardada, tal como quedó.
+            Dim guardada As DatosTicket = Nothing
+            Try
+                guardada = Ventas.Cargar(ticket.Numero)
+            Catch ex As Exception
+                BD.Registrar(ex)
+            End Try
+            If guardada IsNot Nothing Then ticket = guardada
+            aviso = "La venta N° " & ticket.Numero.ToString("000000") & " ya estaba guardada; no se cobró dos veces. Total " &
+                    ImpresorTicket.Dinero(ticket.Total) & "."
+        Else
+            aviso = "Venta N° " & ticket.Numero.ToString("000000") & " guardada (" & ticket.MetodoPago.ToLowerInvariant() & "). Total " &
+                    ImpresorTicket.Dinero(ticket.Total) & If(EsEfectivo(), ".  Cambio: " & ImpresorTicket.Dinero(ticket.Cambio), ".")
+        End If
+        _ultimoTicket = ticket
         Dim bien As Boolean = True
         If chkImprimir.Checked Then
             Try

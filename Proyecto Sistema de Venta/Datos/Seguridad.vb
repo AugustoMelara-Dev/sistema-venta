@@ -6,7 +6,7 @@ Public Module Seguridad
     Private Const Iteraciones As Integer = 100000
 
     ''' <summary>Largo mínimo de una contraseña nueva.</summary>
-    Public Const LargoMinimoClave As Integer = 6
+    Public Const LargoMinimoClave As Integer = 8
 
     ' ---- Sesión actual ----
     Public UsuarioActual As String = ""

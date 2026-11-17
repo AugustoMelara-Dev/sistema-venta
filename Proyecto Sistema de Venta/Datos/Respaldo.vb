@@ -1,0 +1,229 @@
+Imports System.IO
+Imports System.IO.Compression
+Imports MySql.Data.MySqlClient
+
+''' <summary>
+''' Copias de seguridad de la base de datos, sin depender de mysqldump ni de XAMPP.
+''' Una copia es un archivo .respaldo (XML comprimido) con todas las tablas y sus datos.
+''' El programa hace una copia automática al día y otra al cerrar la caja, y conserva
+''' las últimas N (Configuración → Copias de seguridad).
+''' </summary>
+Public Module Respaldo
+
+    Private Const Marca As String = "SistemaVentaPcPlanet"
+    Private Const Version As String = "1"
+    Public Const Extension As String = ".respaldo"
+
+    ''' <summary>Horas que pueden pasar sin copia antes de que se haga una automática.</summary>
+    Public Const HorasEntreCopias As Integer = 20
+
+    ''' <summary>Tablas del sistema, en orden (las que dependen de otras van después).</summary>
+    Private ReadOnly Tablas As String() = {
+        "usuarios", "genero", "productos", "clientes", "turnos_caja", "ventas",
+        "detalle_venta", "movimientos_caja", "movimientos_inventario"}
+
+    ''' <summary>Guarda una copia completa en el archivo indicado.</summary>
+    Public Sub Crear(archivo As String)
+        Dim ds As New DataSet("respaldo")
+        ds.ExtendedProperties("sistema") = Marca
+        ds.ExtendedProperties("version") = Version
+        ds.ExtendedProperties("fecha") = DateTime.Now.ToString("o")
+        ds.ExtendedProperties("base") = AppConfig.BdNombre
+
+        Using cn As MySqlConnection = BD.Abrir()
+            ' Una sola transacción de lectura: todas las tablas salen del mismo momento.
+            Using cmd As New MySqlCommand("START TRANSACTION WITH CONSISTENT SNAPSHOT", cn)
+                cmd.ExecuteNonQuery()
+            End Using
+            For Each tabla As String In Tablas
+                Using cmd As New MySqlCommand("SELECT * FROM `" & tabla & "`", cn)
+                    Using da As New MySqlDataAdapter(cmd)
+                        Dim t As New DataTable(tabla)
+                        da.Fill(t)
+                        ds.Tables.Add(t)
+                    End Using
+                End Using
+            Next
+            Using cmd As New MySqlCommand("COMMIT", cn)
+                cmd.ExecuteNonQuery()
+            End Using
+        End Using
+
+        Dim carpeta As String = Path.GetDirectoryName(archivo)
+        If carpeta <> "" AndAlso Not Directory.Exists(carpeta) Then Directory.CreateDirectory(carpeta)
+        ' Se escribe en un temporal y luego se renombra: una copia a medias nunca queda con el nombre final.
+        Dim temporal As String = archivo & ".tmp"
+        Using fs As New FileStream(temporal, FileMode.Create, FileAccess.Write)
+            Using gz As New GZipStream(fs, CompressionLevel.Optimal)
+                ds.WriteXml(gz, XmlWriteMode.WriteSchema)
+            End Using
+        End Using
+        If File.Exists(archivo) Then File.Delete(archivo)
+        File.Move(temporal, archivo)
+    End Sub
+
+    ''' <summary>Lee un archivo de copia y comprueba que sea de este sistema.</summary>
+    Public Function Leer(archivo As String) As DataSet
+        Dim ds As New DataSet()
+        Try
+            Using fs As New FileStream(archivo, FileMode.Open, FileAccess.Read)
+                Using gz As New GZipStream(fs, CompressionMode.Decompress)
+                    ds.ReadXml(gz, XmlReadMode.ReadSchema)
+                End Using
+            End Using
+        Catch ex As Exception When TypeOf ex Is InvalidDataException OrElse TypeOf ex Is System.Xml.XmlException
+            Throw New InvalidOperationException("El archivo no es una copia de seguridad de este sistema o está dañado.")
+        End Try
+        If Not String.Equals(Convert.ToString(ds.ExtendedProperties("sistema")), Marca, StringComparison.Ordinal) OrElse
+           Not ds.Tables.Contains("usuarios") OrElse Not ds.Tables.Contains("ventas") Then
+            Throw New InvalidOperationException("El archivo no es una copia de seguridad de este sistema o está dañado.")
+        End If
+        Return ds
+    End Function
+
+    ''' <summary>Fecha en que se hizo una copia (la que guarda el propio archivo).</summary>
+    Public Function FechaDe(ds As DataSet) As DateTime
+        Dim f As DateTime
+        If DateTime.TryParse(Convert.ToString(ds.ExtendedProperties("fecha")), Nothing, Globalization.DateTimeStyles.RoundtripKind, f) Then Return f
+        Return DateTime.MinValue
+    End Function
+
+    ''' <summary>
+    ''' Reemplaza TODOS los datos de la base por los de la copia. Solo un administrador.
+    ''' Antes guarda una copia del estado actual ("antes-de-restaurar"), por si se eligió mal el archivo.
+    ''' Todo va en una transacción: si algo falla, la base queda como estaba.
+    ''' Devuelve la ruta de la copia de seguridad previa.
+    ''' </summary>
+    Public Function Restaurar(archivo As String) As String
+        Seguridad.ExigirAdministrador("restaurar una copia de seguridad")
+        Dim ds As DataSet = Leer(archivo)
+        BD.AsegurarEsquema()
+
+        Dim previa As String = Path.Combine(AppConfig.RespaldoCarpeta, NombreArchivo("antes-de-restaurar"))
+        Crear(previa)
+
+        Using cn As MySqlConnection = BD.Abrir()
+            Using cmd As New MySqlCommand("SET FOREIGN_KEY_CHECKS = 0", cn)
+                cmd.ExecuteNonQuery()
+            End Using
+            Try
+                Using tx As MySqlTransaction = cn.BeginTransaction()
+                    Try
+                        ' Se borra en orden inverso y se carga en orden normal.
+                        For i As Integer = Tablas.Length - 1 To 0 Step -1
+                            BD.EjecutarEn(cn, tx, "DELETE FROM `" & Tablas(i) & "`")
+                        Next
+                        For Each tabla As String In Tablas
+                            If ds.Tables.Contains(tabla) Then CargarTabla(cn, tx, ds.Tables(tabla))
+                        Next
+                        tx.Commit()
+                    Catch
+                        tx.Rollback()
+                        Throw
+                    End Try
+                End Using
+            Finally
+                Using cmd As New MySqlCommand("SET FOREIGN_KEY_CHECKS = 1", cn)
+                    cmd.ExecuteNonQuery()
+                End Using
+            End Try
+        End Using
+        Return previa
+    End Function
+
+    ''' <summary>
+    ''' Inserta las filas de una tabla de la copia. Solo usa las columnas que existen hoy en la
+    ''' base (una copia de una versión anterior puede no tener las columnas nuevas, y está bien).
+    ''' </summary>
+    Private Sub CargarTabla(cn As MySqlConnection, tx As MySqlTransaction, t As DataTable)
+        If t.Rows.Count = 0 Then Return
+        Dim existentes As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+        Using cmd As New MySqlCommand(
+            "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = @t", cn, tx)
+            cmd.Parameters.AddWithValue("@t", t.TableName)
+            Using r As MySqlDataReader = cmd.ExecuteReader()
+                While r.Read()
+                    existentes.Add(r.GetString(0))
+                End While
+            End Using
+        End Using
+        Dim columnas As New List(Of DataColumn)()
+        For Each c As DataColumn In t.Columns
+            If existentes.Contains(c.ColumnName) Then columnas.Add(c)
+        Next
+        If columnas.Count = 0 Then Return
+
+        ' Los nombres de tabla y columna vienen de la base (information_schema), no del archivo.
+        Dim sql As String = "INSERT INTO `" & t.TableName & "` (" &
+            String.Join(", ", columnas.Select(Function(c) "`" & c.ColumnName & "`")) & ") VALUES (" &
+            String.Join(", ", columnas.Select(Function(c, i) "@p" & i.ToString())) & ")"
+        Using cmd As New MySqlCommand(sql, cn, tx)
+            For i As Integer = 0 To columnas.Count - 1
+                cmd.Parameters.Add(New MySqlParameter() With {.ParameterName = "@p" & i.ToString()})  ' sin tipo fijo: se toma de cada valor
+            Next
+            For Each fila As DataRow In t.Rows
+                For i As Integer = 0 To columnas.Count - 1
+                    cmd.Parameters(i).Value = fila(columnas(i))
+                Next
+                cmd.ExecuteNonQuery()
+            Next
+        End Using
+    End Sub
+
+    ''' <summary>Nombre de archivo con la fecha y la hora, por ejemplo "2026-11-17_2130_diaria.respaldo".</summary>
+    Public Function NombreArchivo(motivo As String) As String
+        Return DateTime.Now.ToString("yyyy-MM-dd_HHmmss") & "_" & motivo & Extension
+    End Function
+
+    ''' <summary>Copias de la carpeta configurada, de la más nueva a la más vieja.</summary>
+    Public Function Copias() As List(Of FileInfo)
+        Dim lista As New List(Of FileInfo)()
+        Dim carpeta As String = AppConfig.RespaldoCarpeta
+        If Directory.Exists(carpeta) Then
+            lista.AddRange(New DirectoryInfo(carpeta).GetFiles("*" & Extension))
+        End If
+        lista.Sort(Function(a, b) b.LastWriteTime.CompareTo(a.LastWriteTime))
+        Return lista
+    End Function
+
+    ''' <summary>Fecha de la última copia, o Nothing si no hay ninguna.</summary>
+    Public Function UltimaCopia() As DateTime?
+        Dim l As List(Of FileInfo) = Copias()
+        If l.Count = 0 Then Return Nothing
+        Return l(0).LastWriteTime
+    End Function
+
+    ''' <summary>Hace una copia en la carpeta configurada y borra las que sobran. Devuelve la ruta.</summary>
+    Public Function CrearEnCarpeta(motivo As String) As String
+        Dim archivo As String = Path.Combine(AppConfig.RespaldoCarpeta, NombreArchivo(motivo))
+        Crear(archivo)
+        Limpiar()
+        Return archivo
+    End Function
+
+    Private Sub Limpiar()
+        Dim l As List(Of FileInfo) = Copias()
+        For i As Integer = AppConfig.RespaldoConservar To l.Count - 1
+            Try
+                l(i).Delete()
+            Catch ex As IOException
+                BD.Registrar(ex)
+            End Try
+        Next
+    End Sub
+
+    ''' <summary>
+    ''' Si pasaron más de <see cref="HorasEntreCopias"/> horas desde la última copia, hace una.
+    ''' Nunca interrumpe a quien usa el programa: si falla, queda en el registro de errores.
+    ''' </summary>
+    Public Sub CopiaDiariaSiToca()
+        Try
+            Dim ultima As DateTime? = UltimaCopia()
+            If ultima.HasValue AndAlso (DateTime.Now - ultima.Value).TotalHours < HorasEntreCopias Then Return
+            CrearEnCarpeta("diaria")
+        Catch ex As Exception
+            BD.Registrar(ex)
+        End Try
+    End Sub
+
+End Module

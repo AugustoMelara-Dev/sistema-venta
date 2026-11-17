@@ -9,6 +9,8 @@ Qué protege el sistema, cómo lo hace y qué queda fuera de su alcance.
 | Un empleado intenta una acción de administrador (anular, ajustar stock, cambiar precios) | El rol se vuelve a leer en la base antes de cada acción, no solo se ocultan botones |
 | Un administrador es degradado o desactivado con la sesión abierta | Pierde el permiso en la siguiente acción |
 | Alguien prueba contraseñas en el inicio de sesión | Bloqueo de 5 minutos tras 5 intentos fallidos |
+| Usuarios con contraseñas de fábrica conocidas | No existen: el primer administrador se crea en el primer uso, con nombre y contraseña propios |
+| Pérdida de datos (disco dañado, robo, error) | Copias de seguridad automáticas diarias y al cerrar la caja; restaurar solo lo hace un administrador |
 | Robo de la base de datos | Contraseñas con PBKDF2-SHA256, 100 000 iteraciones y sal aleatoria |
 | Robo de `config.ini` | La contraseña de MySQL está cifrada con DPAPI, ligada al usuario de Windows |
 | El programa con permisos de `root` en MySQL | Cambia solo a un usuario propio con permisos únicamente sobre su base |
@@ -29,18 +31,27 @@ Qué protege el sistema, cómo lo hace y qué queda fuera de su alcance.
 - ajustar el stock;
 - anular ventas;
 - administrar usuarios;
-- cambiar la configuración.
+- cambiar la configuración;
+- restaurar una copia de seguridad.
 
 Las pruebas comprueban que un empleado no puede anular ni ajustar, que el rol se lee de la base y no de la memoria, y que un administrador desactivado pierde el permiso.
 
+
+## Primer administrador
+
+No hay usuarios de fábrica. Con la tabla `usuarios` vacía, el inicio de sesión pide crear el administrador (`BD.CrearPrimerAdministrador`):
+
+- la contraseña debe tener al menos 8 caracteres y ser distinta del nombre;
+- el `INSERT … WHERE NOT EXISTS (SELECT 1 FROM usuarios)` es atómico: si dos cajas abren el programa a la vez, solo se crea un administrador y la otra recibe un aviso;
+- los datos de ejemplo se cargan solo si se piden.
 ## Contraseñas
 
 - Formato guardado: `pbkdf2$100000$<sal base64>$<hash base64>`, con una sal de 16 bytes y un hash de 32 bytes (`Rfc2898DeriveBytes` con SHA-256).
 - La comparación usa el número de iteraciones guardado en cada hash, así que se pueden subir en el futuro sin invalidar las contraseñas existentes.
 - La comparación del hash es de tiempo constante (recorre todos los bytes), para no dar pistas por el tiempo de respuesta.
 - Un hash dañado o con base64 inválida se rechaza sin errores.
-- Mínimo 6 caracteres.
-- Los usuarios iniciales y toda contraseña que un administrador asigna a otra persona obligan a elegir una nueva al entrar (`cambiar_clave = 1`). Quien cambia su propia contraseña no tiene que volver a cambiarla.
+- Mínimo 8 caracteres.
+- Toda contraseña que un administrador asigna a otra persona obliga a elegir una nueva al entrar (`cambiar_clave = 1`). Quien cambia su propia contraseña no tiene que volver a cambiarla.
 
 ## Bloqueo por intentos fallidos
 
@@ -74,7 +85,7 @@ Si `pos_app` ya existe, no lo toca. Si algo falla, lo registra y sigue con la co
 ## Datos y errores
 
 - **SQL:** todas las consultas usan parámetros. Los únicos textos que se concatenan son nombres de tablas y columnas escritos en el propio código, y el nombre de la base, que se valida con `^[A-Za-z0-9_]{1,60}$`.
-- **Integridad:** ventas, anulaciones, ajustes y renombres de categorías van en transacciones. El stock se descuenta con una condición en el mismo `UPDATE` (`stock >= n`), así que nunca queda negativo, aunque dos cajas vendan a la vez.
+- **Integridad:** ventas, anulaciones, ajustes, renombres de categorías y restauraciones van en transacciones. Cada venta lleva un identificador único (`ventas.uid`, índice único): si se reintenta el cobro, no se guarda dos veces. El stock se descuenta con una condición en el mismo `UPDATE` (`stock >= n`), así que nunca queda negativo, aunque dos cajas vendan a la vez.
 - **Errores:** `BD.MensajeError` muestra solo mensajes pensados para el usuario. El detalle técnico va a `%AppData%\SistemaVentaPcPlanet\errores.log` (al pasar de 1 MB se guarda el anterior en `errores.log.anterior`).
 
 ## Recomendaciones para la instalación
@@ -82,8 +93,8 @@ Si `pos_app` ya existe, no lo toca. Si algo falla, lo registra y sigue con la co
 - Ponga contraseña al usuario `root` de MySQL después de la primera ejecución (el programa ya no lo necesita).
 - No abra el puerto de MySQL a internet. Para varias cajas, permítalo solo en la red local.
 - Use cuentas de Windows sin permisos de administrador para los cajeros.
-- Cambie las contraseñas de los usuarios de demostración el primer día y desactive los que no use.
-- Haga copias de seguridad de la base fuera de la computadora de la tienda (ver [Instalación](instalacion.md#copias-de-seguridad)).
+- Cree un usuario por persona y desactive los que ya no se usen; no comparta el usuario administrador.
+- Guarde las copias de seguridad fuera de la computadora de la tienda (ver [Instalación](instalacion.md#copias-de-seguridad)). Un archivo `.respaldo` contiene todos los datos, incluidos los hashes de las contraseñas: guárdelo donde solo tenga acceso el dueño.
 
 ## Reportar un problema de seguridad
 

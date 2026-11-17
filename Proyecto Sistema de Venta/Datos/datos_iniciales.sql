@@ -1,6 +1,6 @@
 -- Datos de demostración: una tienda de computadoras ficticia.
--- Solo se cargan la primera vez (cuando la tabla de usuarios está vacía).
--- Los usuarios se crean desde el programa porque la clave se guarda cifrada.
+-- Solo se cargan si en "Primer uso" se marca "Cargar productos y clientes de ejemplo".
+-- No crea usuarios: el primer administrador lo elige quien instala.
 -- Los códigos de barras usan el prefijo 20, reservado para uso interno de cada tienda.
 
 INSERT IGNORE INTO genero (codigo, nombre) VALUES

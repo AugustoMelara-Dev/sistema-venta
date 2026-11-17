@@ -20,17 +20,11 @@ Para compilarlo desde el código, vea la [documentación técnica](arquitectura.
 3. Abra `Proyecto Sistema de Venta.exe`.
 4. La primera vez, el programa:
    - crea la base de datos `sistema_venta` con todas sus tablas;
-   - carga categorías, productos y clientes de demostración, y los usuarios iniciales;
    - si entró como `root`, crea un usuario propio de MySQL (`pos_app`) con permisos solo sobre esa base y pasa a usarlo. Vea [Seguridad](seguridad.md#usuario-propio-de-mysql).
-5. Entre con un usuario inicial y elija una contraseña nueva:
-
-| Usuario | Contraseña inicial | Rol |
-| --- | --- | --- |
-| `admin` | `admin` | Administrador |
-| `cajero` | `cajero` | Empleado |
-
-6. En **Configuración**, escriba los datos del negocio y elija la impresora.
-7. Borre o cambie los productos y clientes de demostración.
+5. Aparece **Primer uso**: elija el nombre y la contraseña del administrador (mínimo 8 caracteres). No hay usuarios ni contraseñas de fábrica. Si marca **Cargar productos y clientes de ejemplo**, se cargan datos de demostración para probar; déjelo sin marcar en una tienda real.
+6. Entre con ese usuario. En **Configuración**, escriba los datos del negocio y elija la impresora.
+7. En **Usuarios**, cree un usuario para cada empleado.
+8. En **Copias de seguridad → Cambiar carpeta**, elija dónde se guardan las copias (otro disco, una memoria USB o una carpeta de OneDrive o Google Drive).
 
 ## Varias cajas con una sola base de datos
 
@@ -91,6 +85,8 @@ Se edita desde **Configuración**; no hace falta abrirlo a mano. Estas son sus c
 | `impresora.cajon` | `0` | Abrir el cajón de dinero al cobrar |
 | `escaner.puerto` | `8443` | Puerto del lector con celular |
 | `escaner.token` | se genera solo | Clave que el celular necesita para enviar códigos |
+| `respaldo.carpeta` | `%AppData%\SistemaVentaPcPlanet\respaldos` | Carpeta de las copias de seguridad |
+| `respaldo.conservar` | `30` | Cuántas copias se guardan (las más viejas se borran) |
 
 En la misma carpeta, `errores.log` guarda el detalle técnico de los errores inesperados (el usuario solo ve un mensaje claro). Al pasar de 1 MB, el contenido anterior se guarda en `errores.log.anterior` y se empieza uno nuevo. Es lo primero que conviene revisar ante un problema.
 
@@ -117,23 +113,25 @@ El programa abre un pequeño servidor web seguro (HTTPS) en el puerto 8443, solo
 
 ## Copias de seguridad
 
-Los datos están en MySQL, no en la carpeta del programa. Haga una copia con regularidad:
+Los datos están en MySQL, no en la carpeta del programa. El propio programa hace las copias, sin `mysqldump`:
 
-```bash
-mysqldump -u root --routines --single-transaction sistema_venta > respaldo.sql
-```
+- una **automática al empezar el día** (si pasaron más de 20 horas desde la última);
+- otra **al cerrar la caja**;
+- las que haga un administrador con **Hacer copia ahora**.
 
-Para restaurarla en una base vacía:
+Cada copia es un archivo `.respaldo` (los datos de todas las tablas, comprimidos) con la fecha en el nombre, por ejemplo `2026-11-17_213000_cierre-caja.respaldo`. Por omisión se guardan en `%AppData%\SistemaVentaPcPlanet\respaldos` y se conservan las últimas 30 (claves `respaldo.carpeta` y `respaldo.conservar` de `config.ini`).
 
-```bash
-mysql -u root sistema_venta < respaldo.sql
-```
+**Guarde las copias fuera de la computadora de la tienda**: elija en **Copias de seguridad → Cambiar carpeta** una memoria USB, otro disco o una carpeta sincronizada con la nube.
 
-Con XAMPP, `mysqldump` y `mysql` están en `C:\xampp\mysql\bin\`. Guarde las copias fuera de la computadora de la tienda.
+Para restaurar, un administrador usa **Copias de seguridad → Restaurar…**. Todo se hace en una sola transacción (si algo falla, los datos quedan como estaban) y antes se guarda una copia `antes-de-restaurar`. Una copia hecha con una versión anterior del programa se puede restaurar en una versión nueva.
+
+Con varias cajas, cada computadora hace sus copias automáticas en su propia carpeta; basta con que una de ellas las guarde fuera del equipo.
+
+`mysqldump` (en XAMPP, en `C:\xampp\mysql\bin\`) sigue sirviendo como copia adicional.
 
 ## Actualizar a una versión nueva
 
-1. Haga una copia de seguridad de la base.
+1. Haga una copia de seguridad (**Copias de seguridad → Hacer copia ahora**).
 2. Cierre el programa en todas las cajas.
 3. Reemplace los archivos de la carpeta del programa por los de la versión nueva.
 4. Abra el programa. Al iniciar, actualiza la base sola: crea las tablas que falten y agrega columnas nuevas, sin borrar datos.

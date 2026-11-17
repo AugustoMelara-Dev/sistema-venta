@@ -22,8 +22,18 @@ jobs:
       - name: Compilar (Release)
         run: msbuild "Proyecto Sistema de Venta.sln" -restore /p:Configuration=Release /m /v:m
 
-      # Sin MySQL en el servidor de GitHub, las pruebas de base de datos quedan "omitidas".
+      # MySQL real para las pruebas de base de datos (ventas, caja, concurrencia, copias).
+      - name: Instalar MySQL
+        uses: shogo82148/actions-setup-mysql@v1
+        with:
+          mysql-version: "8.0"
+
+      # SISTEMAVENTA_PRUEBAS_EXIGIR=1: aquí, si no hay MySQL, las pruebas fallan en lugar de omitirse.
       - name: Pruebas
+        env:
+          SISTEMAVENTA_PRUEBAS_EXIGIR: "1"
+          SISTEMAVENTA_PRUEBAS_SERVIDOR: "127.0.0.1"
+          SISTEMAVENTA_PRUEBAS_USUARIO: "root"
         run: dotnet test Pruebas/Pruebas.vbproj -c Release --no-build
 
       - name: Publicar el programa compilado

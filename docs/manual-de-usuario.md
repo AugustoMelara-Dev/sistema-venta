@@ -18,17 +18,20 @@ Para instalarlo, vea la [guía de instalación](instalacion.md).
 11. [Lector con celular](#lector-con-celular)
 12. [Historial de ventas](#historial-de-ventas)
 13. [Usuarios](#usuarios)
-14. [Configuración](#configuración)
-15. [Qué puede hacer cada rol](#qué-puede-hacer-cada-rol)
-16. [Preguntas frecuentes](#preguntas-frecuentes)
+14. [Copias de seguridad](#copias-de-seguridad)
+15. [Configuración](#configuración)
+16. [Qué puede hacer cada rol](#qué-puede-hacer-cada-rol)
+17. [Preguntas frecuentes](#preguntas-frecuentes)
 
 ---
 
 ## Entrar al sistema
 
+**La primera vez** que se abre el sistema, con la base de datos vacía, aparece **Primer uso**: escriba el nombre y la contraseña del administrador (mínimo 8 caracteres, distinta del nombre, escrita dos veces). Marque **Cargar productos y clientes de ejemplo** solo si quiere probar el sistema con datos de demostración. No hay usuarios ni contraseñas de fábrica.
+
 1. Abra **Sistema de Venta**.
 2. Escriba su usuario y su contraseña y presione **Ingresar** (o Enter).
-3. La primera vez, o cuando un administrador le cambió la contraseña, el sistema pide elegir una nueva: mínimo 6 caracteres, escrita dos veces.
+3. La primera vez, o cuando un administrador le cambió la contraseña, el sistema pide elegir una nueva: mínimo 8 caracteres, escrita dos veces.
 
 | Situación | Qué hacer |
 | --- | --- |
@@ -92,6 +95,8 @@ Escriba el código del cliente o use **Buscar** (**F3** lleva directo a ese camp
 2. Elija la forma de pago: **Efectivo** (F5), **Tarjeta** (F6) o **Transferencia** (F7).
 3. En efectivo, escriba lo **Recibido**; el sistema calcula el **Cambio**.
 4. Presione **Cobrar** (F12). Si está marcado **Imprimir ticket al cobrar**, sale el ticket.
+
+Si aparece "No se pudo confirmar la venta" (por ejemplo, se cortó la red), presione **Cobrar** otra vez sin miedo: si la venta ya se había guardado, el sistema lo avisa y no la cobra dos veces.
 
 El orden de cálculo es: subtotal → descuento → impuesto sobre lo que queda → total. Los montos se redondean como en una calculadora (0,225 → 0,23).
 
@@ -191,6 +196,8 @@ Solo administradores.
 | Exportar a Excel | Guarda las ventas del período en un archivo que abre Excel. |
 | Anular venta seleccionada | Pide confirmación y un motivo. Los productos vuelven al inventario, la venta deja de contar en los totales y en la caja, y queda registrado quién la anuló y cuándo. Si se pagó en efectivo, entregue el dinero al cliente. |
 
+**Anular una venta de un turno que ya se cerró.** El corte de ese turno no cambia (lo que se contó ese día sigue igual). Si la venta se pagó en efectivo, la caja debe estar abierta: la devolución queda como una **salida** del turno abierto, con el número de factura, para que el efectivo esperado cuadre. Las ventas con tarjeta o transferencia se pueden anular con la caja cerrada.
+
 ## Usuarios
 
 Solo administradores.
@@ -203,6 +210,21 @@ Solo administradores.
 | --- | --- |
 | Empleado | Vender y manejar la caja. |
 | Administrador | Todo, incluida la administración. |
+
+## Copias de seguridad
+
+Solo administradores. Menú **Copias de seguridad**.
+
+El sistema guarda una copia de todos los datos **al empezar el día** y otra **al cerrar la caja**, y conserva las últimas 30. Arriba se ve cuándo se hizo la última: en verde si es reciente, en rojo si pasó más de un día.
+
+| Botón | Qué hace |
+| --- | --- |
+| Hacer copia ahora | Guarda una copia en este momento. |
+| Cambiar carpeta | Elige dónde se guardan. Mejor otro disco, una memoria USB o una carpeta que se sincronice con la nube (OneDrive, Google Drive). |
+| Abrir carpeta | Abre la carpeta de las copias en el Explorador. |
+| Restaurar… | Reemplaza **todos** los datos por los de la copia elegida en la lista (o busca un archivo `.respaldo`, por ejemplo en una memoria USB). Antes guarda una copia del estado actual. Al terminar se cierra la sesión. |
+
+Antes de restaurar, compruebe que nadie esté vendiendo en otra caja: lo que se haya hecho después de la fecha de la copia se pierde.
 
 ## Configuración
 
@@ -223,12 +245,17 @@ Solo administradores.
 | Ajustar stock por conteo | | ✓ |
 | Ver el historial y anular ventas | | ✓ |
 | Administrar usuarios y configuración | | ✓ |
+| Hacer y restaurar copias de seguridad | | ✓ |
 
 El sistema vuelve a comprobar el rol en la base de datos antes de cada acción de administrador. Si un administrador pasa a empleado, pierde el permiso en ese momento, aunque tenga la sesión abierta.
 
 ## Preguntas frecuentes
 
 **¿Puedo deshacer una venta?** Sí, un administrador puede anularla en **Historial de ventas**. No se borra: queda marcada como anulada, con su motivo.
+
+**Se dañó la computadora. ¿Pierdo todo?** No, si las copias de seguridad se guardan en otro disco o en la nube. Instale el sistema en otra computadora, cree un administrador provisional en **Primer uso** y restaure la última copia en **Copias de seguridad**; después entre con los usuarios de la copia.
+
+**¿Cobré dos veces?** No. Aunque se presione **Cobrar** de nuevo después de un error, cada venta se guarda una sola vez.
 
 **El escáner escribe el código pero no agrega el producto.** El código de barras no está registrado en ningún producto. Búsquelo en **Productos** y escanéelo en el campo **Código de barras**.
 

@@ -99,6 +99,7 @@
     <Compile Include="Datos\BD.vb" />
     <Compile Include="Datos\Caja.vb" />
     <Compile Include="Datos\Inventario.vb" />
+    <Compile Include="Datos\Respaldo.vb" />
     <Compile Include="Datos\Seguridad.vb" />
     <Compile Include="Datos\Totales.vb" />
     <Compile Include="Datos\Ventas.vb" />
@@ -155,6 +156,9 @@
     <Compile Include="Tema.vb" />
     <Compile Include="Ui.vb" />
     <Compile Include="PantallaInicio.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="PantallaRespaldos.vb">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="PantallaCaja.vb">

@@ -51,6 +51,7 @@ Proyecto Sistema de Venta.sln
 │  │  ├─ Caja.vb                    Turnos, movimientos de efectivo, resumen y corte
 │  │  ├─ Inventario.vb              Entradas, ajustes y guardado de productos con rastro en el kardex
 │  │  ├─ Seguridad.vb               Hash de contraseñas y comprobación del rol en la base
+│  │  ├─ Respaldo.vb                Copias de seguridad: crear, restaurar, conservar las últimas N
 │  │  ├─ Totales.vb                 Cálculo de subtotal, descuento, impuesto y cambio
 │  │  ├─ esquema.sql                Tablas (recurso incrustado)
 │  │  └─ datos_iniciales.sql        Datos de demostración (recurso incrustado)
@@ -66,10 +67,10 @@ Proyecto Sistema de Venta.sln
 │  ├─ Login.vb                      Prepara la base y valida el usuario
 │  ├─ VentanaPrincipal.vb           Menú lateral, área de trabajo y barra de estado
 │  ├─ PuntoDeVenta.vb               Ventas
-│  ├─ PantallaInicio/Caja/Inventario.vb   Pantallas armadas por código (sin diseñador)
+│  ├─ PantallaInicio/Caja/Inventario/Respaldos.vb   Pantallas armadas por código (sin diseñador)
 │  └─ Productos, Clientes, Categorias, Usuarios, ReporteVentas, Configuracion, LectorCelular, SelectorProducto
-├─ Pruebas/                         MSTest (49 pruebas)
-└─ .github/workflows/build.yml      Compila y prueba en cada push a main
+├─ Pruebas/                         MSTest (62 pruebas)
+└─ .github/workflows/build.yml      Compila y prueba con MySQL 8.0 en cada push a main
 ```
 
 ## Arranque
@@ -79,10 +80,10 @@ Proyecto Sistema de Venta.sln
    - `CREATE DATABASE IF NOT EXISTS` en `utf8mb4`;
    - ejecuta `esquema.sql` (todas las sentencias son `IF NOT EXISTS`);
    - `Migrar` agrega columnas nuevas a bases de versiones anteriores, consultando `information_schema` (funciona igual en MySQL y MariaDB);
-   - si no hay usuarios, carga `datos_iniciales.sql` y crea `admin` y `cajero` con cambio de clave obligatorio.
+   - si no hay usuarios, `Login` pide crear el primer administrador (`Ui.PedirPrimerAdministrador` → `BD.CrearPrimerAdministrador`) y, si se pide, carga `datos_iniciales.sql`.
 2. Si la conexión es como `root` a un servidor local, `BD.UsarUsuarioPropio()` crea `pos_app` y cambia la configuración para usarlo. Un fallo aquí se registra y no impide entrar.
 3. Si no hay conexión, se muestra **Configurar conexión**, que abre `Configuracion` en modo `SoloConexion`.
-4. Con usuario y clave válidos, se abre `VentanaPrincipal`.
+4. Con usuario y clave válidos, se abre `VentanaPrincipal`, que en segundo plano llama a `Respaldo.CopiaDiariaSiToca` (copia automática si la última tiene más de 20 horas).
 
 ## Navegación
 
@@ -105,7 +106,8 @@ sequenceDiagram
     P->>P: Agrega al carrito (suma si ya estaba) y valida stock
     P->>T: Calcular(subtotal, descuento %, impuesto %)
     U->>P: F12 Cobrar
-    P->>V: Guardar(ticket, cliente)
+    P->>V: Guardar(ticket con uid, cliente)
+    V->>DB: ¿Ya hay una venta con ese uid? → la devuelve (YaExistia)
     V->>DB: BEGIN
     loop por cada línea
         V->>DB: UPDATE productos SET stock = stock - n WHERE stock >= n
@@ -118,9 +120,14 @@ sequenceDiagram
 
 El descuento de stock usa una condición (`stock >= n`) en el mismo `UPDATE`: dos cajas que venden el último producto a la vez no pueden dejar el stock en negativo.
 
+**Venta idempotente.** `PuntoDeVenta` genera un `uid` (GUID) por carrito y lo renueva solo al limpiar la venta. Si el cobro falla al confirmar (por ejemplo, se corta la red después del `COMMIT`), el cajero vuelve a cobrar con el mismo `uid`: `Ventas.Guardar` encuentra la venta existente y la devuelve con `YaExistia = True`. Si dos intentos llegan a la vez, el índice único `ux_ventas_uid` hace fallar el segundo `INSERT` (error 1062), se deshace su transacción y se devuelve la venta del primero.
+
 ### Anulación
 
-`Ventas.Anular` (solo administradores) marca la venta `Anulada` con usuario, fecha y motivo, devuelve el stock de cada línea y deja un movimiento "Anulación" en el kardex, todo en una transacción. Las ventas anuladas no cuentan en los totales ni en el efectivo esperado.
+`Ventas.Anular` (solo administradores) bloquea la venta (`SELECT … FOR UPDATE`), la marca `Anulada` con usuario, fecha, motivo y `anulada_turno_id` (el turno abierto en ese momento), devuelve el stock de cada línea y deja un movimiento "Anulación" en el kardex, todo en una transacción.
+
+- **Mismo turno:** la venta deja de contar en los totales y en el efectivo esperado de ese turno.
+- **Turno ya cerrado:** el corte de ese turno no cambia (`Caja.Resumen` solo descuenta las anuladas cuyo `anulada_turno_id` es el mismo turno). Si se pagó en efectivo, se exige una caja abierta y se registra una **Salida** "Devolución factura NNNNNN" en el turno abierto. Con tarjeta o transferencia no se mueve efectivo.
 
 ### Caja
 
@@ -134,7 +141,8 @@ stateDiagram-v2
 
 - Solo hay un turno abierto por base de datos (`turnos_caja.cerrado IS NULL`).
 - Cada venta guarda el `turno_id` del turno abierto.
-- `Caja.Resumen` calcula: efectivo esperado = fondo inicial + ventas en efectivo + entradas − salidas, sin ventas anuladas.
+- `Caja.Resumen` calcula: efectivo esperado = fondo inicial + ventas en efectivo + entradas − salidas, sin las ventas anuladas dentro del mismo turno.
+- Al cerrar, `PantallaCaja` hace en segundo plano una copia de seguridad (`Respaldo.CrearEnCarpeta("cierre-caja")`).
 - `Caja.Cerrar` guarda el esperado, el contado y la diferencia. `Caja.ComponerCorte` arma el texto que se imprime.
 
 ### Inventario

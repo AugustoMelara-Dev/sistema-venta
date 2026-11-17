@@ -7,6 +7,7 @@ Public Class VentanaPrincipal
     Private _iconos() As Integer
     Private ReadOnly btnInicio As New Button()
     Private ReadOnly btnCaja As New Button()
+    Private ReadOnly btnCopias As New Button()
 
     Private Sub VentanaPrincipal_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         Me.Text = AppConfig.NegocioNombre & " - Sistema de Venta"
@@ -16,22 +17,30 @@ Public Class VentanaPrincipal
 
         PrepararBotonMenu(btnInicio, "Inicio")
         PrepararBotonMenu(btnCaja, "Caja")
+        PrepararBotonMenu(btnCopias, "Copias de seguridad")
         AddHandler btnInicio.Click, Sub(s As Object, ev As EventArgs) Abrir(btnInicio, New PantallaInicio())
         AddHandler btnCaja.Click, Sub(s As Object, ev As EventArgs) Abrir(btnCaja, New PantallaCaja())
+        AddHandler btnCopias.Click, Sub(s As Object, ev As EventArgs)
+                                        If Seguridad.EsAdministrador Then Abrir(btnCopias, New PantallaRespaldos())
+                                    End Sub
         btnLista.Text = "Inventario"
         btnReportes.Text = "Historial de ventas"
 
         _botones = New Button() {btnInicio, btnVentas, btnCaja, btnProductos, btnLista, btnClientes, btnCategorias, btnLector,
-                                 btnReportes, btnUsuarios, btnConfig}
+                                 btnReportes, btnUsuarios, btnCopias, btnConfig}
         _iconos = New Integer() {Tema.IcoInicio, Tema.IcoVentas, Tema.IcoCaja, Tema.IcoProductos, Tema.IcoLista, Tema.IcoClientes,
-                                 Tema.IcoCategorias, Tema.IcoCelular, Tema.IcoHistorial, Tema.IcoUsuarios, Tema.IcoAjustes}
+                                 Tema.IcoCategorias, Tema.IcoCelular, Tema.IcoHistorial, Tema.IcoUsuarios, Tema.IcoGuardar, Tema.IcoAjustes}
 
         ' Los empleados no ven la sección de administración.
         Dim admin As Boolean = Seguridad.EsAdministrador
         lblAdmin.Visible = admin
         btnReportes.Visible = admin
         btnUsuarios.Visible = admin
+        btnCopias.Visible = admin
         btnConfig.Visible = admin
+
+        ' Copia de seguridad automática una vez al día, sin hacer esperar a nadie.
+        Task.Run(AddressOf Respaldo.CopiaDiariaSiToca)
         AcomodarMenu()
 
         Tema.Aplicar(Me)
@@ -67,9 +76,20 @@ Public Class VentanaPrincipal
         Dim alto As Integer = CInt(Math.Round(38 * esc))
         Dim paso As Integer = CInt(Math.Round(42 * esc))
         Dim y As Integer = lblSub.Bottom + CInt(Math.Round(20 * esc))
+
+        ' Con la ventana en su tamaño mínimo, el menú no debe tapar al usuario ni "Cerrar sesión": si no cabe, se compacta.
+        Dim minCliente As Integer = MinimumSize.Height - (Height - ClientSize.Height)
+        Dim tope As Integer = Math.Min(lblUsuario.Top, btnCerrarSesion.Top) - Math.Max(0, ClientSize.Height - minCliente) - CInt(Math.Round(10 * esc))
+        Dim visibles As Integer = If(Seguridad.EsAdministrador, _botones.Length, Array.IndexOf(_botones, btnReportes))
+        Dim extra As Integer = If(Seguridad.EsAdministrador, lblAdmin.Height + CInt(Math.Round(16 * esc)), 0)
+        If visibles > 0 AndAlso y + extra + visibles * paso > tope Then
+            paso = Math.Max(CInt(Math.Round(30 * esc)), (tope - y - extra) \ visibles)
+            alto = Math.Min(alto, paso - CInt(Math.Round(3 * esc)))
+        End If
+
         For Each b As Button In _botones
             If b Is btnReportes Then
-                If Not lblAdmin.Visible Then Exit For
+                If Not Seguridad.EsAdministrador Then Exit For
                 lblAdmin.Top = y + CInt(Math.Round(10 * esc))
                 y = lblAdmin.Bottom + CInt(Math.Round(6 * esc))
             End If
@@ -172,6 +192,11 @@ Public Class VentanaPrincipal
     End Sub
 
     Private Sub btnCerrarSesion_Click(sender As Object, e As EventArgs) Handles btnCerrarSesion.Click
+        CerrarSesion()
+    End Sub
+
+    ''' <summary>Vuelve a la pantalla de inicio de sesión.</summary>
+    Public Sub CerrarSesion()
         _cerrandoSesion = True
         Me.Close()
     End Sub
