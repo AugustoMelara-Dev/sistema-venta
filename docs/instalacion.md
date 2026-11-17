@@ -76,10 +76,10 @@ Se edita desde **Configuración**; no hace falta abrirlo a mano. Estas son sus c
 | `bd.nombre` | `sistema_venta` | Nombre de la base (solo letras, números y `_`) |
 | `bd.cifrado` | `preferido` | Cifrado TLS de la conexión: `preferido` (cifra si el servidor lo permite), `requerido` (no conecta sin cifrado) o `ninguno` |
 | `negocio.nombre` | `PcPlanet` | Nombre del negocio (menú, ticket, título) |
-| `negocio.direccion`, `negocio.telefono`, `negocio.ruc` | vacíos | Datos del encabezado del ticket |
+| `negocio.direccion`, `negocio.telefono`, `negocio.ruc` | vacíos | Datos del encabezado del ticket. Con facturación con CAI, `negocio.ruc` es el RTN del emisor (14 dígitos) |
 | `ticket.mensaje` | `¡Gracias por su compra!` | Mensaje al pie del ticket |
 | `negocio.moneda` | símbolo de Windows | Símbolo de moneda (por ejemplo `L`, `$`, `S/`) |
-| `venta.impuesto` | `0` | Impuesto en % |
+| `venta.impuesto` | `0` | Impuesto en % (sin facturación con CAI; con ella, las tasas se guardan en la base y son iguales en todas las cajas) |
 | `venta.descuento` | `15` | Descuento opcional en % |
 | `impresora.nombre` | vacía | Impresora de tickets |
 | `impresora.modo` | `ESCPOS` | `ESCPOS` (impresora de tickets) o `WINDOWS` (impresora normal de Windows) |
@@ -88,6 +88,8 @@ Se edita desde **Configuración**; no hace falta abrirlo a mano. Estas son sus c
 | `impresora.cajon` | `0` | Abrir el cajón de dinero al cobrar |
 | `escaner.puerto` | `8443` | Puerto del lector con celular |
 | `escaner.token` | se genera solo | Clave que el celular necesita para enviar códigos |
+| `fiscal.establecimiento` | `000` | Establecimiento de esta caja en el número de factura |
+| `fiscal.punto_emision` | `001` | Punto de emisión de esta caja (ver [Facturación](facturacion.md#varias-cajas)) |
 | `respaldo.carpeta` | `%AppData%\SistemaVentaPcPlanet\respaldos` | Carpeta de las copias de seguridad |
 | `respaldo.conservar` | `30` | Cuántas copias se guardan (las más viejas se borran) |
 

@@ -52,7 +52,8 @@ Proyecto Sistema de Venta.sln
 │  │  ├─ Inventario.vb              Entradas, ajustes y guardado de productos con rastro en el kardex
 │  │  ├─ Seguridad.vb               Hash de contraseñas y comprobación del rol en la base
 │  │  ├─ Respaldo.vb                Copias de seguridad: crear, restaurar, conservar las últimas N
-│  │  ├─ Totales.vb                 Cálculo de subtotal, descuento, impuesto y cambio
+│  │  ├─ Totales.vb                 Cálculo de subtotal, descuento, impuesto por tipo y cambio; montos en letras
+│  │  ├─ Fiscal.vb                  Facturación fiscal: ajustes, CAI, emisión, anulación e IProveedorFiscal
 │  │  ├─ esquema.sql                Tablas (recurso incrustado)
 │  │  └─ datos_iniciales.sql        Datos de demostración (recurso incrustado)
 │  ├─ Impresion/Ticket.vb           Armado del ticket, ESC/POS, vista previa, etiquetas y códigos
@@ -67,9 +68,9 @@ Proyecto Sistema de Venta.sln
 │  ├─ Login.vb                      Prepara la base y valida el usuario
 │  ├─ VentanaPrincipal.vb           Menú lateral, área de trabajo y barra de estado
 │  ├─ PuntoDeVenta.vb               Ventas
-│  ├─ PantallaInicio/Caja/Inventario/Respaldos.vb   Pantallas armadas por código (sin diseñador)
+│  ├─ PantallaInicio/Caja/Inventario/Respaldos/Fiscal.vb   Pantallas armadas por código (sin diseñador)
 │  └─ Productos, Clientes, Categorias, Usuarios, ReporteVentas, Configuracion, LectorCelular, SelectorProducto
-├─ Pruebas/                         MSTest (66 pruebas)
+├─ Pruebas/                         MSTest (107 pruebas)
 └─ .github/workflows/build.yml      Compila y prueba con MySQL 8.0 en cada push a main
 ```
 
@@ -114,6 +115,10 @@ sequenceDiagram
         Note right of V: 0 filas → error "Ya no hay suficiente stock" y ROLLBACK
     end
     V->>DB: INSERT ventas + detalle_venta + movimientos_inventario ("Venta")
+    opt Facturación con CAI
+        V->>DB: SELECT … FROM fiscal_autorizaciones FOR UPDATE, siguiente + 1
+        V->>DB: INSERT fiscal_documentos
+    end
     V->>DB: COMMIT
     P->>I: Imprimir (ESC/POS o Windows) y abrir cajón
 ```
@@ -122,9 +127,11 @@ El descuento de stock usa una condición (`stock >= n`) en el mismo `UPDATE`: do
 
 **Venta idempotente.** `PuntoDeVenta` genera un `uid` (GUID) por carrito y lo renueva solo al limpiar la venta. Si el cobro falla al confirmar (por ejemplo, se corta la red después del `COMMIT`), el cajero vuelve a cobrar con el mismo `uid`: `Ventas.Guardar` encuentra la venta existente y la devuelve con `YaExistia = True`. Si dos intentos llegan a la vez, el índice único `ux_ventas_uid` hace fallar el segundo `INSERT` (error 1062), se deshace su transacción y se devuelve la venta del primero.
 
+**Factura con CAI.** Si la facturación está activa, `Fiscal.EmitirEn` corre dentro de la misma transacción: comprueba que las tasas del ticket sean las de la tabla `ajustes`, bloquea la autorización vigente de la caja y toma su número. Si algo falla, el `ROLLBACK` devuelve también el número. Ver [Facturación](facturacion.md#cómo-funciona-por-dentro).
+
 ### Anulación
 
-`Ventas.Anular` (solo administradores) bloquea la venta (`SELECT … FOR UPDATE`), la marca `Anulada` con usuario, fecha, motivo y `anulada_turno_id` (el turno abierto en ese momento), devuelve el stock de cada línea y deja un movimiento "Anulación" en el kardex, todo en una transacción.
+`Ventas.Anular` (solo administradores) bloquea la venta (`SELECT … FOR UPDATE`), la marca `Anulada` con usuario, fecha, motivo y `anulada_turno_id` (el turno abierto en ese momento), devuelve el stock de cada línea, deja un movimiento "Anulación" en el kardex y marca como `Anulada` su factura con CAI si la tiene, todo en una transacción.
 
 - **Mismo turno:** la venta deja de contar en los totales y en el efectivo esperado de ese turno.
 - **Turno ya cerrado:** el corte de ese turno no cambia (`Caja.Resumen` solo descuenta las anuladas cuyo `anulada_turno_id` es el mismo turno). Si se pagó en efectivo, se exige una caja abierta y se registra una **Salida** "Devolución factura NNNNNN" en el turno abierto. Con tarjeta o transferencia no se mueve efectivo.
@@ -162,7 +169,7 @@ Todo cambio de stock pasa por un único lugar que también escribe el kardex (`m
 
 ### Totales
 
-`TotalesVenta.Calcular` aplica: subtotal → descuento → impuesto sobre lo que queda → total, redondeando cada paso con `MidpointRounding.AwayFromZero` (0,225 → 0,23). `Math.Round` sin esa opción usa redondeo bancario (0,225 → 0,22), que no coincide con una calculadora. `Cambio` nunca devuelve un número negativo.
+`TotalesVenta.Calcular` aplica: subtotal → descuento → impuesto sobre lo que queda → total. Las líneas se agrupan por tipo de impuesto (`Impuestos.General`, `Especial`, `Exento`); el descuento se reparte en proporción (el último tipo se queda con los centavos del redondeo) y el impuesto se calcula por tipo, redondeando cada paso con `MidpointRounding.AwayFromZero` (0,225 → 0,23). `Math.Round` sin esa opción usa redondeo bancario (0,225 → 0,22), que no coincide con una calculadora. `Cambio` nunca devuelve un número negativo.
 
 ## Impresión
 

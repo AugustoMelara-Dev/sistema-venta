@@ -14,7 +14,8 @@ Pensado para una tienda pequeña: se vende con lector de código de barras, se i
 | [Documentación técnica](docs/arquitectura.md) | Estructura del código, flujos y cómo extenderlo |
 | [Base de datos](docs/base-de-datos.md) | Diagrama, tablas y migraciones |
 | [Seguridad](docs/seguridad.md) | Permisos, contraseñas y modelo de amenazas |
-| [Pruebas](docs/pruebas.md) | Las 66 pruebas automáticas y cómo correrlas |
+| [Facturación con CAI](docs/facturacion.md) | Facturas del SAR (Honduras): CAI, numeración, ISV 15/18 % y exentos |
+| [Pruebas](docs/pruebas.md) | Las 107 pruebas automáticas y cómo correrlas |
 | [Cambios](CHANGELOG.md) | Qué cambió en cada versión |
 
 ## Capturas
@@ -34,10 +35,11 @@ Pensado para una tienda pequeña: se vende con lector de código de barras, se i
 | **Inicio** | Panel con lo vendido hoy (y comparación con ayer), tickets, ticket promedio, estado de la caja, gráfico de los últimos 7 días, productos por agotarse, más vendidos del mes y últimas ventas. |
 | **Ventas** | Carrito con lector USB, cámara del celular o búsqueda por nombre. Descuento, impuesto, **formas de pago (efectivo, tarjeta, transferencia)**, cálculo de cambio, ticket térmico (ESC/POS o Windows) y apertura de cajón. Valida stock al agregar y al cobrar. |
 | **Caja** | Apertura de turno con fondo inicial, **entradas y salidas de efectivo**, efectivo esperado en tiempo real, **cierre con arqueo** (sobrante/faltante) y corte de caja impreso. Historial de turnos con reimpresión. |
-| **Productos** | Alta, edición y baja; código de barras; etiquetas con código de barras. |
+| **Productos** | Alta, edición y baja; código de barras; etiquetas con código de barras; tipo de impuesto (ISV 15 %, 18 % o exento). |
 | **Inventario** | Existencias con filtros (con stock, bajo mínimo, agotados), valor del inventario, **entrada de mercadería**, **ajuste por conteo físico** y **movimientos** (kardex) por producto. |
 | **Clientes / Categorías** | Mantenimiento de clientes y categorías. |
 | **Historial de ventas** | Ventas por rango de fechas con detalle, totales por forma de pago, reimpresión, exportación a Excel (CSV) y **anulación de ventas** (devuelve el stock y queda registrada). |
+| **Facturación** | **Facturas con CAI del SAR (Honduras)**: número de 16 dígitos sin saltos ni repetidos aunque cobren varias cajas, desglose de ISV 15 % y 18 % e importe exento, total en letras, avisos de CAI por vencer o por agotarse y libro de ventas en CSV. Preparado para agregar otros países. |
 | **Usuarios** | Administradores y empleados; claves cifradas con PBKDF2 y cambio de clave obligatorio en el primer ingreso. Los empleados no ven la administración. |
 | **Configuración** | Datos del negocio, moneda, impuesto, descuento, impresora de tickets, papel de 58/80 mm, conexión MySQL y lector con celular. |
 
@@ -120,17 +122,18 @@ El programa queda en `Proyecto Sistema de Venta/bin/Release/`. El flujo de GitHu
 
 ### Pruebas automáticas
 
-El proyecto `Pruebas/` (MSTest) tiene 66 pruebas:
+El proyecto `Pruebas/` (MSTest) tiene 107 pruebas:
 
 | Qué se prueba | Ejemplos |
 | --- | --- |
-| **Totales de la venta** | descuento antes del impuesto, redondeo comercial (0.225 → 0.23), cambio nunca negativo, porcentajes inválidos |
+| **Totales de la venta** | descuento antes del impuesto, redondeo comercial (0.225 → 0.23), cambio nunca negativo, porcentajes inválidos, ISV 15/18 % y exento con descuento repartido, total en letras |
 | **Contraseñas** | la clave correcta entra, la sal hace cada hash distinto, un hash dañado se rechaza sin error |
 | **Ticket** | ningún renglón pasa del ancho del papel (58 y 80 mm), número de factura, total y cambio |
 | **Caja** | efectivo esperado = fondo + ventas en efectivo + entradas − salidas |
 | **MySQL** | la venta descuenta stock y anota el kardex, sin stock no se guarda nada, anular devuelve el stock, un empleado no puede anular ni ajustar, el rol se lee de la base |
 | **Concurrencia** | varias cajas venden el último artículo a la vez y solo una lo logra; muchas ventas a la vez dejan el stock igual al kardex; cerrar la caja mientras se vende deja un corte que cuadra; varias computadoras abren la caja a la vez y solo se abre un turno |
 | **Ventas y caja** | cobrar dos veces la misma venta no la duplica; anular tras el cierre no cambia el corte y devuelve el efectivo en el turno abierto |
+| **Facturación** | números seguidos sin huecos con 12 cajas a la vez, una venta fallida no gasta número, CAI vencido o agotado rechaza la venta, anular marca la factura, restaurar una copia vieja no repite números, la factura cabe en 58 mm |
 | **Copias** | copiar y restaurar deja los datos iguales; un archivo ajeno se rechaza; se conservan solo las últimas N |
 
 ```bash
@@ -153,8 +156,9 @@ Proyecto Sistema de Venta/
 ├─ Datos/            Acceso a MySQL (BD), esquema SQL, ventas, caja, inventario, seguridad y configuración
 ├─ Impresion/        Armado e impresión de tickets (ESC/POS y Windows), códigos de barras
 ├─ Escaner/          Servidor local para usar la cámara del celular como lector
-├─ Datos/Totales.vb  Cálculo de subtotal, descuento, impuesto y cambio (separado de la pantalla para probarlo)
-├─ Pantalla*.vb      Pantallas armadas por código (Inicio, Caja, Inventario)
+├─ Datos/Totales.vb  Cálculo de subtotal, descuento, impuesto por tipo, cambio y montos en letras
+├─ Datos/Fiscal.vb   Facturación fiscal: CAI, numeración, emisión y la interfaz para otros países
+├─ Pantalla*.vb      Pantallas armadas por código (Inicio, Caja, Inventario, Copias, Facturación)
 ├─ Ui.vb, Tema.vb    Estilo visual común (colores, botones, tarjetas, tablas, iconos, diálogos)
 ├─ Login.vb          Inicio de sesión (prepara la base y pide cambiar la clave si hace falta)
 ├─ VentanaPrincipal.vb  Menú lateral y contenedor de pantallas

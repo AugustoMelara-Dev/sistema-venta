@@ -7,6 +7,9 @@ Public Class Productos
     ''' <summary>True si el formulario muestra un producto que ya existe (Guardar actualiza).</summary>
     Private _editando As Boolean = False
 
+    ''' <summary>Tipo de impuesto del producto; se crea aquí para no tocar el diseñador.</summary>
+    Private ReadOnly cmbImpuesto As New ComboBox() With {.DropDownStyle = ComboBoxStyle.DropDownList}
+
     Private Sub Productos_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         Util.PrepararGrilla(DataGridView1)
         Tema.SinSeleccionInicial(DataGridView1, Function() Not _editando)
@@ -21,6 +24,7 @@ Public Class Productos
         Dim admin As Boolean = Seguridad.EsAdministrador
         buttonGuardar.Visible = admin
         buttonEliminar.Visible = admin
+        PrepararImpuesto()
         LlenarCombo()
         CargarDatos()
         LectorCodigos.Registrar(Me, AddressOf CodigoDesdeCelular)
@@ -57,6 +61,35 @@ Public Class Productos
         Catch ex As Exception
             Util.Advertir(BD.MensajeError(ex), "Productos")
         End Try
+    End Sub
+
+    ''' <summary>Pone el tipo de impuesto a la derecha del precio.</summary>
+    Private Sub PrepararImpuesto()
+        Dim g As Decimal = AppConfig.ImpuestoPorc, e As Decimal = AppConfig.ImpuestoPorc
+        Dim nombre As String = "Impuesto"
+        Try
+            Fiscal.Recargar()
+            Fiscal.Tasas(g, e)
+            If Fiscal.Activo Then nombre = "ISV"
+        Catch ex As Exception
+            BD.Registrar(ex)
+        End Try
+        cmbImpuesto.DisplayMember = "Value"
+        cmbImpuesto.ValueMember = "Key"
+        cmbImpuesto.DataSource = New List(Of KeyValuePair(Of String, String)) From {
+            New KeyValuePair(Of String, String)(Impuestos.General, nombre & " " & g.ToString("0.##") & " %"),
+            New KeyValuePair(Of String, String)(Impuestos.Especial, nombre & " " & e.ToString("0.##") & " % (especial)"),
+            New KeyValuePair(Of String, String)(Impuestos.Exento, "Exento")}
+        txtprecio.Width = txtstock.Width
+        label4.Width = lblMinimo.Width
+        cmbImpuesto.Font = txtprecio.Font
+        cmbImpuesto.SetBounds(txtstockminimo.Left, txtprecio.Top, txtstockminimo.Width, txtprecio.Height)
+        Dim etiqueta As New Label() With {.Text = "Impuesto", .AutoSize = False, .Font = label4.Font, .ForeColor = label4.ForeColor}
+        etiqueta.SetBounds(lblMinimo.Left, label4.Top, lblMinimo.Width, label4.Height)
+        cmbImpuesto.TabIndex = txtprecio.TabIndex + 1
+        txtprecio.Parent.Controls.Add(etiqueta)
+        txtprecio.Parent.Controls.Add(cmbImpuesto)
+        cmbImpuesto.SelectedValue = Impuestos.General
     End Sub
 
     Private Sub LlenarCombo()
@@ -99,6 +132,7 @@ Public Class Productos
         txtprecio.Text = Convert.ToDecimal(f("precio")).ToString("0.00")
         txtstock.Text = Convert.ToString(f("stock"))
         txtstockminimo.Text = Convert.ToString(f("stock_minimo"))
+        cmbImpuesto.SelectedValue = Impuestos.Normalizar(Convert.ToString(f("impuesto")))
         _editando = True
         txtcodigo.ReadOnly = True
     End Sub
@@ -157,7 +191,8 @@ Public Class Productos
         If Not Validar(precio, stock, minimo) Then Return
         Try
             If Not Inventario.GuardarProducto(Not _editando, txtcodigo.Text.Trim(), BarrasONulo(), txtdescripcion.Text.Trim(),
-                                              txtnombre.Text.Trim(), cmbgenero.Text, precio, stock, minimo) Then
+                                              txtnombre.Text.Trim(), cmbgenero.Text, precio, stock, minimo,
+                                              Convert.ToString(cmbImpuesto.SelectedValue)) Then
                 Util.Advertir("Ese producto ya no existe. Presione Nuevo para crearlo otra vez.", "Productos")
                 Return
             End If
@@ -211,6 +246,7 @@ Public Class Productos
         txtprecio.Text = ""
         txtstock.Text = ""
         txtstockminimo.Text = "5"
+        cmbImpuesto.SelectedValue = Impuestos.General
         txtcodigo.Focus()
     End Sub
 

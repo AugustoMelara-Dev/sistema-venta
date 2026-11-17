@@ -14,6 +14,10 @@ Public Class PuntoDeVenta
     Private _descuento As Decimal
     Private _impuesto As Decimal
     Private _total As Decimal
+    Private _totales As TotalesVenta
+    ' Tasas con que se vende: con facturación fiscal salen de la base (iguales en todas las cajas).
+    Private _tasaGeneral As Decimal
+    Private _tasaEspecial As Decimal
     Private _ultimoTicket As DatosTicket = Nothing
     ''' <summary>
     ''' Identificador del cobro en curso. Solo cambia cuando la venta se guarda o se empieza
@@ -35,8 +39,17 @@ Public Class PuntoDeVenta
         ConfigurarCarrito()
         txtcajero.Text = Seguridad.UsuarioActual
         CheckBox1.Text = "Descuento del " & AppConfig.DescuentoPorc.ToString("0.##") & "%"
-        If AppConfig.ImpuestoPorc > 0 Then
-            LabelImpuesto.Text = "Impuesto (" & AppConfig.ImpuestoPorc.ToString("0.##") & "%)"
+        Try
+            Fiscal.Recargar()
+        Catch ex As Exception
+            BD.Registrar(ex)
+        End Try
+        Fiscal.Tasas(_tasaGeneral, _tasaEspecial)
+        If Fiscal.Activo Then
+            LabelImpuesto.Text = "ISV"
+            Label3.Text = "RTN"
+        ElseIf _tasaGeneral > 0 Then
+            LabelImpuesto.Text = "Impuesto (" & _tasaGeneral.ToString("0.##") & "%)"
         Else
             LabelImpuesto.Text = "Impuesto"
         End If
@@ -96,10 +109,12 @@ Public Class PuntoDeVenta
         _carrito.Columns.Add("Precio", GetType(Decimal))
         _carrito.Columns.Add("Importe", GetType(Decimal), "Cantidad * Precio")
         _carrito.Columns.Add("Stock", GetType(Integer))
+        _carrito.Columns.Add("Impuesto", GetType(String))
 
         DataGridView1.AutoGenerateColumns = True
         DataGridView1.DataSource = _carrito
         DataGridView1.Columns("Stock").Visible = False
+        DataGridView1.Columns("Impuesto").Visible = False
         DataGridView1.Columns("Codigo").HeaderText = "Código"
         DataGridView1.Columns("Codigo").FillWeight = 18
         DataGridView1.Columns("Producto").FillWeight = 46
@@ -240,6 +255,11 @@ Public Class PuntoDeVenta
 
     Private Sub MostrarNumeroFactura()
         Try
+            If Fiscal.Activo Then
+                Dim siguiente As String = Fiscal.SiguienteNumeroFiscal()
+                lblFactura.Text = If(siguiente = "", "Sin CAI vigente", "Factura " & siguiente)
+                Return
+            End If
             lblFactura.Text = "Factura N° " & Ventas.SiguienteNumero().ToString("000000")
         Catch ex As Exception
             lblFactura.Text = "Sin conexión"
@@ -265,7 +285,7 @@ Public Class PuntoDeVenta
         Dim encontrados As DataTable
         Try
             encontrados = BD.Consultar(
-                "SELECT codigo, descripcion, precio, stock FROM productos WHERE codigo = @c OR codigo_barras = @c LIMIT 1", "@c", texto)
+                "SELECT codigo, descripcion, precio, stock, impuesto FROM productos WHERE codigo = @c OR codigo_barras = @c LIMIT 1", "@c", texto)
         Catch ex As Exception
             Return New ResultadoLectura(False, BD.MensajeError(ex))
         End Try
@@ -276,6 +296,7 @@ Public Class PuntoDeVenta
         Dim descripcion As String = Convert.ToString(p("descripcion"))
         Dim precio As Decimal = Convert.ToDecimal(p("precio"))
         Dim stock As Integer = Convert.ToInt32(p("stock"))
+        Dim impuesto As String = Impuestos.Normalizar(Convert.ToString(p("impuesto")))
 
         Dim fila As DataRow = Nothing
         For Each f As DataRow In _carrito.Rows
@@ -289,11 +310,12 @@ Public Class PuntoDeVenta
         End If
 
         If fila Is Nothing Then
-            _carrito.Rows.Add(codigo, descripcion, cantidad, precio, Nothing, stock)
+            _carrito.Rows.Add(codigo, descripcion, cantidad, precio, Nothing, stock, impuesto)
         Else
             fila("Cantidad") = enCarrito + cantidad
             fila("Precio") = precio
             fila("Stock") = stock
+            fila("Impuesto") = impuesto
         End If
         Recalcular()
         Return New ResultadoLectura(True, descripcion & "  x" & (enCarrito + cantidad).ToString() & "  " & ImpresorTicket.Dinero(precio))
@@ -437,6 +459,7 @@ Public Class PuntoDeVenta
             l.Descripcion = Convert.ToString(f("Producto"))
             l.Cantidad = Convert.ToInt32(f("Cantidad"))
             l.Precio = Convert.ToDecimal(f("Precio"))
+            l.Impuesto = Impuestos.Normalizar(Convert.ToString(f("Impuesto")))
             lineas.Add(l)
         Next
         Return lineas
@@ -444,7 +467,8 @@ Public Class PuntoDeVenta
 
     Private Sub Recalcular()
         Dim t As TotalesVenta = TotalesVenta.Calcular(LineasDelCarrito(),
-                                                      If(CheckBox1.Checked, AppConfig.DescuentoPorc, 0D), AppConfig.ImpuestoPorc)
+                                                      If(CheckBox1.Checked, AppConfig.DescuentoPorc, 0D), _tasaGeneral, _tasaEspecial)
+        _totales = t
         _subtotal = t.Subtotal
         _descuento = t.Descuento
         _impuesto = t.Impuesto
@@ -542,11 +566,7 @@ Public Class PuntoDeVenta
         t.ClienteNombre = TxtNombreDC.Text.Trim()
         t.ClienteRuc = TxtRucDC.Text.Trim()
         t.Lineas.AddRange(LineasDelCarrito())
-        t.Subtotal = _subtotal
-        t.Descuento = _descuento
-        t.Impuesto = _impuesto
-        t.ImpuestoPorc = AppConfig.ImpuestoPorc
-        t.Total = _total
+        t.PonerTotales(_totales, _tasaGeneral, _tasaEspecial)
         Dim recibido As Decimal
         If Not LeerRecibido(recibido) Then recibido = _total
         t.Recibido = recibido
@@ -603,10 +623,10 @@ Public Class PuntoDeVenta
                 BD.Registrar(ex)
             End Try
             If guardada IsNot Nothing Then ticket = guardada
-            aviso = "La venta N° " & ticket.Numero.ToString("000000") & " ya estaba guardada; no se cobró dos veces. Total " &
+            aviso = "La venta " & NumeroVisible(ticket) & " ya estaba guardada; no se cobró dos veces. Total " &
                     ImpresorTicket.Dinero(ticket.Total) & "."
         Else
-            aviso = "Venta N° " & ticket.Numero.ToString("000000") & " guardada (" & ticket.MetodoPago.ToLowerInvariant() & "). Total " &
+            aviso = If(ticket.Fiscal IsNot Nothing, "Factura ", "Venta N° ") & NumeroVisible(ticket) & " guardada (" & ticket.MetodoPago.ToLowerInvariant() & "). Total " &
                     ImpresorTicket.Dinero(ticket.Total) & If(EsEfectivo(), ".  Cambio: " & ImpresorTicket.Dinero(ticket.Cambio), ".")
         End If
         _ultimoTicket = ticket
@@ -624,6 +644,12 @@ Public Class PuntoDeVenta
         Avisar(aviso, bien)
     End Sub
 
+    ''' <summary>Número que ve el cliente: el de la factura con CAI, o el de la venta.</summary>
+    Private Shared Function NumeroVisible(t As DatosTicket) As String
+        If t.Fiscal IsNot Nothing Then Return t.Fiscal.Numero
+        Return t.Numero.ToString("000000")
+    End Function
+
     Private Sub btnCobrar_Click(sender As Object, e As EventArgs) Handles btnCobrar.Click
         Cobrar()
     End Sub
@@ -639,7 +665,7 @@ Public Class PuntoDeVenta
                 Return
             End If
             ImpresorTicket.Imprimir(ImpresorTicket.Componer(_ultimoTicket))
-            Avisar("Se reimprimió el ticket N° " & _ultimoTicket.Numero.ToString("000000"), True)
+            Avisar("Se reimprimió el ticket " & NumeroVisible(_ultimoTicket), True)
         Catch ex As Exception
             Avisar("No se pudo imprimir: " & BD.MensajeError(ex), False)
         End Try

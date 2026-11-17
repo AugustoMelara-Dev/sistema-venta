@@ -19,9 +19,10 @@ Para instalarlo, vea la [guía de instalación](instalacion.md).
 12. [Historial de ventas](#historial-de-ventas)
 13. [Usuarios](#usuarios)
 14. [Copias de seguridad](#copias-de-seguridad)
-15. [Configuración](#configuración)
-16. [Qué puede hacer cada rol](#qué-puede-hacer-cada-rol)
-17. [Preguntas frecuentes](#preguntas-frecuentes)
+15. [Facturación](#facturación)
+16. [Configuración](#configuración)
+17. [Qué puede hacer cada rol](#qué-puede-hacer-cada-rol)
+18. [Preguntas frecuentes](#preguntas-frecuentes)
 
 ---
 
@@ -89,6 +90,8 @@ Para quitar un producto, selecciónelo y presione **Supr** (o **Quitar producto*
 
 Escriba el código del cliente o use **Buscar** (**F3** lleva directo a ese campo). Si no elige ninguno, la venta queda a nombre de "Consumidor final".
 
+Con [facturación con CAI](#facturación), el campo se llama **RTN**: si el cliente pide factura a su nombre, escriba su RTN de 14 dígitos. Junto al total se ve el número de la próxima factura (o "Sin CAI vigente": entonces no se puede cobrar hasta que un administrador registre un CAI).
+
 ### Cobrar
 
 1. Marque **Descuento** (F4) si corresponde. El porcentaje se define en Configuración.
@@ -98,7 +101,7 @@ Escriba el código del cliente o use **Buscar** (**F3** lleva directo a ese camp
 
 Si aparece "No se pudo confirmar la venta" (por ejemplo, se cortó la red), presione **Cobrar** otra vez sin miedo: si la venta ya se había guardado, el sistema lo avisa y no la cobra dos veces.
 
-El orden de cálculo es: subtotal → descuento → impuesto sobre lo que queda → total. Los montos se redondean como en una calculadora (0,225 → 0,23).
+El orden de cálculo es: subtotal → descuento → impuesto sobre lo que queda → total. Cada producto paga su propio tipo de impuesto (general, especial o exento); el descuento se reparte entre ellos. Los montos se redondean como en una calculadora (0,225 → 0,23).
 
 **Reimprimir último** vuelve a imprimir el último ticket y **Vista previa** lo muestra en pantalla.
 
@@ -146,6 +149,7 @@ Formulario a la izquierda, lista a la derecha.
 | Nombre o modelo | Nombre corto. |
 | Categoría | Ver [Categorías](#categorías). |
 | Precio, Stock, Stock mínimo | Cuando el stock llega al mínimo, el producto aparece como "Bajo mínimo" en Inicio e Inventario. |
+| Impuesto | **ISV 15 %** (general, la mayoría), **ISV 18 %** (especial: bebidas alcohólicas, tabaco…) o **Exento**. En el ticket, los exentos llevan una `E` y los especiales un `*`. |
 
 Si un administrador cambia el stock aquí, la diferencia queda registrada como "Ajuste" en los movimientos del producto.
 
@@ -226,11 +230,27 @@ El sistema guarda una copia de todos los datos **al empezar el día** y otra **a
 
 Antes de restaurar, compruebe que nadie esté vendiendo en otra caja: lo que se haya hecho después de la fecha de la copia se pierde.
 
+## Facturación
+
+Solo administradores. Menú **Facturación**.
+
+Sirve para emitir **facturas con CAI del SAR** (Honduras). Marque **Facturar con CAI del SAR**, revise las tasas de ISV (15 % y 18 %) y el establecimiento y punto de emisión de esta caja, y pulse **Guardar**. Antes, ponga el RTN del negocio en Configuración.
+
+| Botón | Qué hace |
+| --- | --- |
+| Agregar CAI… | Registra la resolución del SAR: CAI, establecimiento, punto de emisión, número inicial y final y fecha límite. |
+| Desactivar | Deja de usar el CAI elegido (por ejemplo, si se registró con un error). Las facturas ya emitidas no cambian. |
+| Exportar… | Guarda el libro de ventas de las fechas elegidas en un archivo para Excel. |
+
+Arriba se ven los avisos: CAI por vencer, pocos números o ningún CAI vigente. También aparecen en **Inicio**.
+
+Todos los detalles, y lo que todavía no hace (notas de crédito, ventas a exonerados), están en la [guía de facturación](facturacion.md). **Revise el formato de la factura con su contador antes de usarla.**
+
 ## Configuración
 
 Solo administradores.
 
-- **Negocio:** nombre, dirección, teléfono y RUC (salen en el ticket), mensaje del ticket, moneda, impuesto % y descuento %. El impuesto y el descuento nuevos se aplican al volver a abrir Ventas.
+- **Negocio:** nombre, dirección, teléfono y RUC (salen en el ticket; con facturación con CAI, el RUC es el RTN del negocio), mensaje del ticket, moneda, impuesto % y descuento %. El impuesto y el descuento nuevos se aplican al volver a abrir Ventas.
 - **Impresora de tickets:** elija la impresora, el tipo (**Impresora de tickets** para térmicas de 58 u 80 mm, o **Impresora normal de Windows** para cualquier otra o para guardar en PDF) y el ancho del papel. Opciones: cortar el papel al terminar y abrir el cajón de dinero al cobrar. **Imprimir prueba**, **Ver en pantalla** y **Abrir cajón** sirven para probar.
 - **Conexión con el servidor:** solo se cambia al instalar o si el servidor cambia de lugar. Vea la [guía de instalación](instalacion.md#conexión-con-el-servidor-de-datos).
 
@@ -246,6 +266,7 @@ Solo administradores.
 | Ver el historial y anular ventas | | ✓ |
 | Administrar usuarios y configuración | | ✓ |
 | Hacer y restaurar copias de seguridad | | ✓ |
+| Activar la facturación y registrar CAI | | ✓ |
 
 El sistema vuelve a comprobar el rol en la base de datos antes de cada acción de administrador. Si un administrador pasa a empleado, pierde el permiso en ese momento, aunque tenga la sesión abierta.
 

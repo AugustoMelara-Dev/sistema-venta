@@ -124,6 +124,7 @@ En la interfaz se llama **Categoría**. Los productos guardan el **nombre** de l
 | `costo` | DECIMAL(12,2) | Agregada por migración; reservada para márgenes |
 | `stock` | INT | Nunca queda negativo (las sentencias lo impiden) |
 | `stock_minimo` | INT | Por omisión 5 |
+| `impuesto` | VARCHAR(10) | `general`, `especial` o `exento` (migración) |
 
 ### `clientes`
 
@@ -151,6 +152,8 @@ En la interfaz se llama **Categoría**. Los productos guardan el **nombre** de l
 | `turno_id` | INT, nulo | Turno de caja en que se cobró (migración) |
 | `anulada_por`, `anulada_fecha`, `anulada_motivo` | | Quién, cuándo y por qué se anuló (migración) |
 | `anulada_turno_id` | INT, nulo | Turno que estaba abierto al anular (0 si no había). Si es distinto de `turno_id`, la anulación no cambia el corte del turno original (migración) |
+| `impuesto_especial_porc` | DECIMAL(5,2) | Tasa especial aplicada (migración) |
+| `base_general`, `base_especial`, `base_exenta`, `isv_general`, `isv_especial` | DECIMAL(12,2), nulos | Desglose del impuesto por tipo, ya con el descuento. Nulos en ventas de versiones anteriores (migración) |
 | `uid` | VARCHAR(36), nulo | Identificador único que genera la caja para cada venta. Índice único `ux_ventas_uid`: un reintento del mismo cobro no crea otra venta (migración) |
 
 ### `detalle_venta`
@@ -163,6 +166,7 @@ En la interfaz se llama **Categoría**. Los productos guardan el **nombre** de l
 | `descripcion` | VARCHAR(255) | Copia al momento de la venta |
 | `cantidad` | INT | |
 | `precio`, `importe` | DECIMAL(12,2) | `importe = cantidad × precio` |
+| `impuesto` | VARCHAR(10) | Tipo de impuesto del producto al venderlo (migración) |
 
 ### `turnos_caja`
 
@@ -202,6 +206,44 @@ Cada cambio de stock, con el saldo que dejó.
 | `referencia` | VARCHAR(150) | Por ejemplo "Factura 000053" o el motivo del ajuste |
 | `usuario` | VARCHAR(80) | |
 
+### `ajustes`
+
+Ajustes comunes a todas las cajas, como clave y valor: `fiscal.pais` (`HN` o vacío), `impuesto.general` e `impuesto.especial`. Se cambian en **Facturación**.
+
+### `fiscal_autorizaciones`
+
+Autorizaciones de numeración (en Honduras, el CAI con su rango). Ver [Facturación](facturacion.md).
+
+| Columna | Tipo | Notas |
+| --- | --- | --- |
+| `id` | INT, autoincremental | |
+| `tipo_documento` | CHAR(2) | `01` = factura |
+| `cai` | VARCHAR(40) | |
+| `establecimiento`, `punto_emision` | CHAR(3) | |
+| `rango_desde`, `rango_hasta` | INT | Correlativos autorizados |
+| `siguiente` | INT | Próximo correlativo. Se bloquea con `FOR UPDATE` al cobrar; nunca retrocede, ni al restaurar una copia |
+| `fecha_limite` | DATE | Fecha límite de emisión |
+| `activa` | TINYINT(1) | 0 = desactivada a mano |
+| `creada`, `usuario` | | Quién la registró |
+
+Índice único sobre `cai`, `tipo_documento`, `establecimiento`, `punto_emision` y `rango_desde`.
+
+### `fiscal_documentos`
+
+Cada factura emitida, con una copia de lo que se imprimió. No se modifica: solo `estado` puede pasar de `Emitida` a `Anulada`.
+
+| Columna | Tipo | Notas |
+| --- | --- | --- |
+| `venta_id` | INT | FK a `ventas.id` |
+| `autorizacion_id`, `correlativo` | INT | FK a `fiscal_autorizaciones.id`. Índice único (`autorizacion_id`, `correlativo`): un número no se usa dos veces |
+| `numero` | VARCHAR(19) | `000-001-01-00000001` |
+| `cai`, `fecha_limite`, `rango_desde`, `rango_hasta` | | Copia de la autorización |
+| `fecha` | DATETIME | |
+| `emisor_nombre`, `emisor_rtn`, `cliente_nombre`, `cliente_rtn` | VARCHAR | |
+| `base_general`, `base_especial`, `base_exenta`, `tasa_general`, `tasa_especial`, `isv_general`, `isv_especial`, `descuento`, `total` | DECIMAL | Desglose impreso |
+| `estado` | VARCHAR(12) | `Emitida` o `Anulada` |
+| `anulada_por`, `anulada_fecha`, `anulada_motivo` | | |
+
 ## Datos iniciales
 
 El esquema solo crea el cliente `CL001` "Consumidor final". No hay usuarios de fábrica: con la tabla `usuarios` vacía, el inicio de sesión pide crear el primer administrador. Si en ese momento se marca **Cargar productos y clientes de ejemplo**, se ejecuta `datos_iniciales.sql` (categorías, productos y clientes de demostración, con `INSERT IGNORE`).
@@ -216,15 +258,16 @@ Al iniciar, `BD.AsegurarEsquema`:
 
 | Tabla | Columnas agregadas por migración |
 | --- | --- |
-| `ventas` | `metodo_pago`, `estado`, `turno_id`, `anulada_por`, `anulada_fecha`, `anulada_motivo`, `uid` (con índice único `ux_ventas_uid`), `anulada_turno_id` |
-| `productos` | `costo` |
+| `ventas` | `metodo_pago`, `estado`, `turno_id`, `anulada_por`, `anulada_fecha`, `anulada_motivo`, `uid` (con índice único `ux_ventas_uid`), `anulada_turno_id`, `impuesto_especial_porc`, `base_general`, `base_especial`, `base_exenta`, `isv_general`, `isv_especial` |
+| `detalle_venta` | `impuesto` |
+| `productos` | `costo`, `impuesto` |
 | `usuarios` | `cambiar_clave`, `intentos_fallidos`, `bloqueado_hasta` |
 
 Los índices nuevos se agregan consultando `information_schema.STATISTICS`. Las migraciones solo agregan; nunca borran ni renombran columnas.
 
 ## Copias de seguridad
 
-`Respaldo.Crear` lee todas las tablas en una sola transacción (`START TRANSACTION WITH CONSISTENT SNAPSHOT`) y las guarda como un `DataSet` en XML con su esquema, comprimido con gzip, en un archivo `.respaldo`. `Respaldo.Restaurar` borra y vuelve a cargar todas las tablas en una transacción con `FOREIGN_KEY_CHECKS = 0`; solo carga las columnas que existen hoy en la base, así que una copia de una versión anterior se puede restaurar en una nueva. Vea [Instalación](instalacion.md#copias-de-seguridad).
+`Respaldo.Crear` lee todas las tablas en una sola transacción (`START TRANSACTION WITH CONSISTENT SNAPSHOT`) y las guarda como un `DataSet` en XML con su esquema, comprimido con gzip, en un archivo `.respaldo`. `Respaldo.Restaurar` borra y vuelve a cargar todas las tablas en una transacción con `FOREIGN_KEY_CHECKS = 0`; solo carga las columnas que existen hoy en la base, así que una copia de una versión anterior se puede restaurar en una nueva. La numeración fiscal (`fiscal_autorizaciones.siguiente`) se conserva en el valor más alto entre la copia y la base actual, para no repetir números de factura ya entregados. Vea [Instalación](instalacion.md#copias-de-seguridad).
 
 ## Consultas útiles
 

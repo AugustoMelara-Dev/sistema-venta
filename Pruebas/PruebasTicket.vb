@@ -87,6 +87,68 @@ Public Class PruebasTicket
         Assert.IsFalse(texto.Contains("Recibido:"))
     End Sub
 
+    Private Shared Function Factura() As DatosTicket
+        Dim t As New DatosTicket() With {
+            .Numero = 7, .Fecha = New DateTime(2026, 11, 16, 10, 30, 0), .Cajero = "cajero",
+            .ClienteNombre = "Cliente de Ejemplo", .MetodoPago = "Efectivo", .Recibido = 300D}
+        t.Lineas.Add(New LineaVenta() With {.Codigo = "A", .Descripcion = "Cable HDMI", .Cantidad = 1, .Precio = 100D, .Impuesto = Impuestos.General})
+        t.Lineas.Add(New LineaVenta() With {.Codigo = "B", .Descripcion = "Cerveza", .Cantidad = 1, .Precio = 100D, .Impuesto = Impuestos.Especial})
+        t.Lineas.Add(New LineaVenta() With {.Codigo = "C", .Descripcion = "Libro de texto", .Cantidad = 1, .Precio = 50D, .Impuesto = Impuestos.Exento})
+        t.PonerTotales(TotalesVenta.Calcular(t.Lineas, 10D, 15D, 18D), 15D, 18D)
+        t.Cambio = TotalesVenta.Cambio(t.Recibido, t.Total)
+        t.Fiscal = New DocumentoFiscal() With {
+            .TipoDocumento = "01", .Numero = "000-001-01-00000007", .Correlativo = 7,
+            .Cai = "A1B2C3-D4E5F6-012345-6789AB-CDEF01-23", .FechaLimite = New Date(2027, 5, 31),
+            .RangoDesde = "000-001-01-00000001", .RangoHasta = "000-001-01-00000500",
+            .EmisorNombre = "Tienda de Prueba", .EmisorRtn = "08011999123456",
+            .ClienteNombre = "Cliente de Ejemplo", .ClienteRtn = "08011985000123", .Estado = "Emitida"}
+        Return t
+    End Function
+
+    <DataTestMethod>
+    <DataRow(58)>
+    <DataRow(80)>
+    Public Sub UnaFactura_CabeEnElPapelYLlevaLoQuePideElSar(papel As Integer)
+        AppConfig.PapelMm = papel
+        Dim renglones As List(Of RenglonTicket) = ImpresorTicket.Componer(Factura())
+        For Each r As RenglonTicket In renglones
+            Dim ancho As Integer = If(r.Doble, AppConfig.Columnas \ 2, AppConfig.Columnas)
+            Assert.IsTrue(r.Texto.Length <= ancho, "Renglón de " & r.Texto.Length & " caracteres (máximo " & ancho & "): """ & r.Texto & """")
+        Next
+        ' El CAI y el número se envuelven en papel angosto: se revisa el texto sin saltos.
+        ' (el CAI se parte después de un guion: "- " vuelve a quedar como "-").
+        Dim texto As String = Text.RegularExpressions.Regex.Replace(String.Join(" ", renglones.Select(Function(r) r.Texto)), "\s+", " ").Replace("- ", "-")
+        StringAssert.Contains(texto, "RTN: 08011999123456")
+        StringAssert.Contains(texto, "000-001-01-00000007")
+        StringAssert.Contains(texto, "A1B2C3-D4E5F6-012345-6789AB-CDEF01-23")
+        StringAssert.Contains(texto, "08011985000123")
+        StringAssert.Contains(texto, "000-001-01-00000500")
+        StringAssert.Contains(texto, "31/05/2027")
+        StringAssert.Contains(texto, "L 13.50")      ' ISV 15 %
+        StringAssert.Contains(texto, "L 16.20")      ' ISV 18 %
+        StringAssert.Contains(texto, "L 45.00")      ' exento
+        StringAssert.Contains(texto, "DOSCIENTOS CINCUENTA Y CUATRO LEMPIRAS CON 70/100")
+        Assert.IsFalse(texto.Contains("Factura N°: 000007"), "La factura fiscal no usa el número interno.")
+    End Sub
+
+    <TestMethod>
+    Public Sub UnaFacturaAnulada_LoDiceEnElTicket()
+        Dim t As DatosTicket = Factura()
+        t.Estado = "Anulada"
+        StringAssert.Contains(Textos(ImpresorTicket.Componer(t)), "FACTURA ANULADA")
+    End Sub
+
+    <TestMethod>
+    Public Sub UnTicketSinCai_MarcaLosProductosExentos()
+        Dim t As DatosTicket = Factura()
+        t.Fiscal = Nothing
+        Dim texto As String = Textos(ImpresorTicket.Componer(t))
+        StringAssert.Contains(texto, "Factura N°: 000007")
+        StringAssert.Contains(texto, "Exento:")
+        StringAssert.Contains(texto, "E = exento")
+        Assert.IsFalse(texto.Contains("CAI"))
+    End Sub
+
     <TestMethod>
     Public Sub UnaVentaAnulada_LoDiceEnElTicket()
         Dim t As DatosTicket = Venta()

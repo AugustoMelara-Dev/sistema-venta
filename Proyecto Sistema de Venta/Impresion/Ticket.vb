@@ -7,6 +7,8 @@ Public Class LineaVenta
     Public Descripcion As String = ""
     Public Cantidad As Integer
     Public Precio As Decimal
+    ''' <summary>Tipo de impuesto del producto: general, especial o exento (ver Impuestos).</summary>
+    Public Impuesto As String = Impuestos.General
 
     Public ReadOnly Property Importe As Decimal
         Get
@@ -26,7 +28,15 @@ Public Class DatosTicket
     Public Subtotal As Decimal
     Public Descuento As Decimal
     Public Impuesto As Decimal
+    ''' <summary>Tasa general aplicada (en Honduras, el ISV del 15 %).</summary>
     Public ImpuestoPorc As Decimal
+    ''' <summary>Tasa especial aplicada (en Honduras, el ISV del 18 %).</summary>
+    Public ImpuestoEspecialPorc As Decimal
+    Public BaseGeneral As Decimal
+    Public BaseEspecial As Decimal
+    Public BaseExenta As Decimal
+    Public ImpuestoGeneral As Decimal
+    Public ImpuestoEspecial As Decimal
     Public Total As Decimal
     Public Recibido As Decimal
     Public Cambio As Decimal
@@ -41,6 +51,23 @@ Public Class DatosTicket
     Public Uid As String = ""
     ''' <summary>True si la venta ya se había guardado con este mismo identificador.</summary>
     Public YaExistia As Boolean
+    ''' <summary>Factura emitida con CAI, o Nothing si no se factura con el SAR.</summary>
+    Public Fiscal As DocumentoFiscal
+
+    ''' <summary>Copia los montos calculados (incluido el desglose por tipo de impuesto).</summary>
+    Public Sub PonerTotales(tot As TotalesVenta, tasaGeneral As Decimal, tasaEspecial As Decimal)
+        Subtotal = tot.Subtotal
+        Descuento = tot.Descuento
+        Impuesto = tot.Impuesto
+        Total = tot.Total
+        ImpuestoPorc = tasaGeneral
+        ImpuestoEspecialPorc = tasaEspecial
+        BaseGeneral = tot.BaseGeneral
+        BaseEspecial = tot.BaseEspecial
+        BaseExenta = tot.BaseExenta
+        ImpuestoGeneral = tot.ImpuestoGeneral
+        ImpuestoEspecial = tot.ImpuestoEspecial
+    End Sub
 End Class
 
 ''' <summary>Un renglón ya formateado del ticket (texto de ancho fijo o un código de barras).</summary>
@@ -131,7 +158,33 @@ Public NotInheritable Class ImpresorTicket
         AgregarCentrado(r, AppConfig.NegocioNombre, c, True, True)
         AgregarCentrado(r, AppConfig.NegocioDireccion, c)
         If AppConfig.NegocioTelefono <> "" Then AgregarCentrado(r, "Tel: " & AppConfig.NegocioTelefono, c)
-        If AppConfig.NegocioRuc <> "" Then AgregarCentrado(r, "RUC: " & AppConfig.NegocioRuc, c)
+        If AppConfig.NegocioRuc <> "" Then AgregarCentrado(r, If(Fiscal.PaisEnMemoria = Fiscal.Honduras, "RTN: ", "RUC: ") & AppConfig.NegocioRuc, c)
+    End Sub
+
+    Private Shared Sub AgregarEnvuelto(r As List(Of RenglonTicket), texto As String, c As Integer)
+        For Each linea As String In Envolver(texto, c)
+            r.Add(New RenglonTicket(linea))
+        Next
+    End Sub
+
+    ''' <summary>
+    ''' El CAI (37 caracteres) no cabe en papel de 58 mm: se parte después de un guion,
+    ''' nunca a media letra, para que se pueda copiar sin errores.
+    ''' </summary>
+    Private Shared Sub AgregarCai(r As List(Of RenglonTicket), cai As String, c As Integer)
+        If ("CAI: " & cai).Length <= c Then
+            r.Add(New RenglonTicket("CAI: " & cai))
+            Return
+        End If
+        r.Add(New RenglonTicket("CAI:"))
+        Dim resto As String = cai
+        Do While resto.Length > c
+            Dim corte As Integer = resto.LastIndexOf("-"c, c - 1)
+            If corte < 0 Then corte = c - 1
+            r.Add(New RenglonTicket(resto.Substring(0, corte + 1)))
+            resto = resto.Substring(corte + 1)
+        Loop
+        If resto <> "" Then r.Add(New RenglonTicket(resto))
     End Sub
 
     ''' <summary>Convierte los datos de una venta en los renglones del ticket.</summary>
@@ -139,51 +192,80 @@ Public NotInheritable Class ImpresorTicket
         Dim c As Integer = AppConfig.Columnas
         Dim raya As String = New String("-"c, c)
         Dim r As New List(Of RenglonTicket)()
+        Dim f As DocumentoFiscal = t.Fiscal
+        Dim fecha As String = t.Fecha.ToString("dd/MM/yyyy HH:mm")
 
-        AgregarEncabezado(r, c)
+        If f Is Nothing Then
+            AgregarEncabezado(r, c)
+        Else
+            ' La factura muestra los datos del emisor tal como se guardaron al emitirla.
+            AgregarCentrado(r, f.EmisorNombre, c, True, True)
+            AgregarCentrado(r, AppConfig.NegocioDireccion, c)
+            If AppConfig.NegocioTelefono <> "" Then AgregarCentrado(r, "Tel: " & AppConfig.NegocioTelefono, c)
+            AgregarCentrado(r, "RTN: " & f.EmisorRtn, c)
+        End If
         r.Add(New RenglonTicket(raya))
         If String.Equals(t.Estado, "Anulada", StringComparison.OrdinalIgnoreCase) Then
-            AgregarCentrado(r, "*** VENTA ANULADA ***", c, True)
+            AgregarCentrado(r, If(f Is Nothing, "*** VENTA ANULADA ***", "*** FACTURA ANULADA ***"), c, True)
         End If
-        Dim factura As String = "Factura N°: " & t.Numero.ToString("000000")
-        Dim fecha As String = t.Fecha.ToString("dd/MM/yyyy HH:mm")
-        If factura.Length + 1 + fecha.Length <= c Then
-            r.Add(New RenglonTicket(DosColumnas(factura, fecha, c)))
-        Else
-            ' En papel de 58 mm no caben juntos: el número nunca se corta.
-            r.Add(New RenglonTicket(factura))
+
+        If f IsNot Nothing Then
+            AgregarCentrado(r, "FACTURA", c, True)
+            AgregarEnvuelto(r, "N° " & f.Numero, c)
+            AgregarCai(r, f.Cai, c)
             r.Add(New RenglonTicket("Fecha: " & fecha))
+        Else
+            Dim factura As String = "Factura N°: " & t.Numero.ToString("000000")
+            If factura.Length + 1 + fecha.Length <= c Then
+                r.Add(New RenglonTicket(DosColumnas(factura, fecha, c)))
+            Else
+                ' En papel de 58 mm no caben juntos: el número nunca se corta.
+                r.Add(New RenglonTicket(factura))
+                r.Add(New RenglonTicket("Fecha: " & fecha))
+            End If
         End If
-        If t.Cajero <> "" Then
-            For Each linea As String In Envolver("Cajero: " & t.Cajero, c)
-                r.Add(New RenglonTicket(linea))
-            Next
-        End If
-        If t.ClienteNombre <> "" Then
-            For Each linea As String In Envolver("Cliente: " & t.ClienteNombre, c)
-                r.Add(New RenglonTicket(linea))
-            Next
-        End If
-        If t.ClienteRuc <> "" Then
-            For Each linea As String In Envolver("RUC: " & t.ClienteRuc, c)
-                r.Add(New RenglonTicket(linea))
-            Next
+        If t.Cajero <> "" Then AgregarEnvuelto(r, "Cajero: " & t.Cajero, c)
+        If f IsNot Nothing Then
+            AgregarEnvuelto(r, "Cliente: " & f.ClienteNombre, c)
+            If f.ClienteRtn <> "" Then AgregarEnvuelto(r, "RTN cliente: " & f.ClienteRtn, c)
+        Else
+            If t.ClienteNombre <> "" Then AgregarEnvuelto(r, "Cliente: " & t.ClienteNombre, c)
+            If t.ClienteRuc <> "" Then AgregarEnvuelto(r, "RUC: " & t.ClienteRuc, c)
         End If
         r.Add(New RenglonTicket(raya))
 
         Dim articulos As Integer = 0
         For Each l As LineaVenta In t.Lineas
-            For Each linea As String In Envolver(l.Descripcion, c)
-                r.Add(New RenglonTicket(linea))
-            Next
-            r.Add(New RenglonTicket(DosColumnas("  " & l.Cantidad.ToString() & " x " & l.Precio.ToString("N2"), l.Importe.ToString("N2"), c)))
+            AgregarEnvuelto(r, l.Descripcion, c)
+            Dim marca As String = ""
+            Select Case Impuestos.Normalizar(l.Impuesto)
+                Case Impuestos.Exento : marca = " E"
+                Case Impuestos.Especial : marca = " *"
+            End Select
+            r.Add(New RenglonTicket(DosColumnas("  " & l.Cantidad.ToString() & " x " & l.Precio.ToString("N2") & marca, l.Importe.ToString("N2"), c)))
             articulos += l.Cantidad
         Next
         r.Add(New RenglonTicket(raya))
 
         r.Add(New RenglonTicket(DosColumnas("Subtotal:", Dinero(t.Subtotal), c)))
         If t.Descuento > 0 Then r.Add(New RenglonTicket(DosColumnas("Descuento:", "-" & Dinero(t.Descuento), c)))
-        If t.Impuesto > 0 Then r.Add(New RenglonTicket(DosColumnas("Impuesto (" & t.ImpuestoPorc.ToString("0.##") & "%):", Dinero(t.Impuesto), c)))
+        Dim tasaG As String = t.ImpuestoPorc.ToString("0.##") & "%"
+        Dim tasaE As String = t.ImpuestoEspecialPorc.ToString("0.##") & "%"
+        If f IsNot Nothing Then
+            ' Desglose que pide la factura, aunque algún importe sea cero.
+            r.Add(New RenglonTicket(DosColumnas("Importe exento:", Dinero(t.BaseExenta), c)))
+            r.Add(New RenglonTicket(DosColumnas("Importe exonerado:", Dinero(0D), c)))
+            r.Add(New RenglonTicket(DosColumnas("Gravado " & tasaG & ":", Dinero(t.BaseGeneral), c)))
+            r.Add(New RenglonTicket(DosColumnas("Gravado " & tasaE & ":", Dinero(t.BaseEspecial), c)))
+            r.Add(New RenglonTicket(DosColumnas("ISV " & tasaG & ":", Dinero(t.ImpuestoGeneral), c)))
+            r.Add(New RenglonTicket(DosColumnas("ISV " & tasaE & ":", Dinero(t.ImpuestoEspecial), c)))
+        ElseIf t.BaseEspecial > 0D OrElse t.BaseExenta > 0D Then
+            If t.BaseExenta > 0D Then r.Add(New RenglonTicket(DosColumnas("Exento:", Dinero(t.BaseExenta), c)))
+            If t.ImpuestoGeneral > 0D Then r.Add(New RenglonTicket(DosColumnas("Impuesto (" & tasaG & "):", Dinero(t.ImpuestoGeneral), c)))
+            If t.ImpuestoEspecial > 0D Then r.Add(New RenglonTicket(DosColumnas("Impuesto (" & tasaE & "):", Dinero(t.ImpuestoEspecial), c)))
+        ElseIf t.Impuesto > 0 Then
+            r.Add(New RenglonTicket(DosColumnas("Impuesto (" & tasaG & "):", Dinero(t.Impuesto), c)))
+        End If
 
         Dim total As String = Dinero(t.Total)
         If ("TOTAL " & total).Length <= c \ 2 Then
@@ -191,6 +273,7 @@ Public NotInheritable Class ImpresorTicket
         Else
             r.Add(New RenglonTicket(DosColumnas("TOTAL", total, c), True, False))
         End If
+        If f IsNot Nothing Then AgregarEnvuelto(r, "Son: " & Letras.Monto(t.Total), c)
         r.Add(New RenglonTicket(DosColumnas("Forma de pago:", t.MetodoPago, c)))
         If String.Equals(t.MetodoPago, "Efectivo", StringComparison.OrdinalIgnoreCase) Then
             r.Add(New RenglonTicket(DosColumnas("Recibido:", Dinero(t.Recibido), c)))
@@ -198,6 +281,22 @@ Public NotInheritable Class ImpresorTicket
         End If
         r.Add(New RenglonTicket(raya))
         AgregarCentrado(r, "Artículos: " & articulos.ToString(), c)
+        If t.Lineas.Any(Function(l) Impuestos.Normalizar(l.Impuesto) <> Impuestos.General) Then
+            AgregarCentrado(r, "E = exento   * = impuesto " & tasaE, c)
+        End If
+
+        If f IsNot Nothing Then
+            r.Add(New RenglonTicket(raya))
+            r.Add(New RenglonTicket("Rango autorizado:"))
+            AgregarEnvuelto(r, "Del " & f.RangoDesde, c)
+            AgregarEnvuelto(r, "al  " & f.RangoHasta, c)
+            AgregarEnvuelto(r, "Fecha límite de emisión: " & f.FechaLimite.ToString("dd/MM/yyyy"), c)
+            AgregarEnvuelto(r, "N° orden de compra exenta:", c)
+            AgregarEnvuelto(r, "N° constancia de registro de exonerado:", c)
+            AgregarEnvuelto(r, "N° registro SAG:", c)
+            AgregarCentrado(r, "Original: cliente  Copia: emisor", c)
+            AgregarCentrado(r, "La factura es beneficio de todos. ¡Exíjala!", c)
+        End If
         r.Add(New RenglonTicket(""))
         AgregarCentrado(r, AppConfig.TicketMensaje, c, True)
         Return r

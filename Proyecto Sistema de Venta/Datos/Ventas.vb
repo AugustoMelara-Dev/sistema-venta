@@ -61,6 +61,7 @@ Public Module Ventas
         t.Numero = numero
         t.YaExistia = True
         t.Estado = Convert.ToString(BD.Escalar("SELECT estado FROM ventas WHERE id = @id", "@id", numero))
+        t.Fiscal = Fiscal.Cargar(numero)
         Return numero
     End Function
 
@@ -83,8 +84,10 @@ Public Module Ventas
 
                     Dim numero As Integer
                     Using cmd As New MySqlCommand(
-                        "INSERT INTO ventas (fecha, cliente_codigo, cliente_nombre, cliente_ruc, cajero, subtotal, descuento, impuesto, impuesto_porc, total, recibido, cambio, metodo_pago, estado, turno_id, uid) " &
-                        "VALUES (@fecha, @ccod, @cnom, @cruc, @cajero, @sub, @desc, @imp, @porc, @total, @rec, @cambio, @metodo, 'Completada', @turno, @uid)", cn, tx)
+                        "INSERT INTO ventas (fecha, cliente_codigo, cliente_nombre, cliente_ruc, cajero, subtotal, descuento, impuesto, impuesto_porc, total, recibido, cambio, metodo_pago, estado, turno_id, uid, " &
+                        "  impuesto_especial_porc, base_general, base_especial, base_exenta, isv_general, isv_especial) " &
+                        "VALUES (@fecha, @ccod, @cnom, @cruc, @cajero, @sub, @desc, @imp, @porc, @total, @rec, @cambio, @metodo, 'Completada', @turno, @uid, " &
+                        "  @porce, @bg, @be, @bx, @ig, @ie)", cn, tx)
                         cmd.Parameters.AddWithValue("@fecha", t.Fecha)
                         cmd.Parameters.AddWithValue("@ccod", If(String.IsNullOrWhiteSpace(clienteCodigo), CObj(DBNull.Value), CObj(clienteCodigo.Trim())))
                         cmd.Parameters.AddWithValue("@cnom", t.ClienteNombre)
@@ -100,20 +103,31 @@ Public Module Ventas
                         cmd.Parameters.AddWithValue("@metodo", t.MetodoPago)
                         cmd.Parameters.AddWithValue("@turno", If(turno > 0, CObj(turno), CObj(DBNull.Value)))
                         cmd.Parameters.AddWithValue("@uid", If(t.Uid = "", CObj(DBNull.Value), CObj(t.Uid)))
+                        cmd.Parameters.AddWithValue("@porce", t.ImpuestoEspecialPorc)
+                        cmd.Parameters.AddWithValue("@bg", t.BaseGeneral)
+                        cmd.Parameters.AddWithValue("@be", t.BaseEspecial)
+                        cmd.Parameters.AddWithValue("@bx", t.BaseExenta)
+                        cmd.Parameters.AddWithValue("@ig", t.ImpuestoGeneral)
+                        cmd.Parameters.AddWithValue("@ie", t.ImpuestoEspecial)
                         cmd.ExecuteNonQuery()
                         numero = CInt(cmd.LastInsertedId)
                     End Using
 
                     For Each l As LineaVenta In t.Lineas
                         BD.EjecutarEn(cn, tx,
-                            "INSERT INTO detalle_venta (venta_id, producto_codigo, descripcion, cantidad, precio, importe) VALUES (@v, @c, @d, @n, @p, @i)",
-                            "@v", numero, "@c", l.Codigo, "@d", l.Descripcion, "@n", l.Cantidad, "@p", l.Precio, "@i", l.Importe)
+                            "INSERT INTO detalle_venta (venta_id, producto_codigo, descripcion, cantidad, precio, importe, impuesto) VALUES (@v, @c, @d, @n, @p, @i, @imp)",
+                            "@v", numero, "@c", l.Codigo, "@d", l.Descripcion, "@n", l.Cantidad, "@p", l.Precio, "@i", l.Importe, "@imp", Impuestos.Normalizar(l.Impuesto))
                         RegistrarMovimiento(cn, tx, l.Codigo, "Venta", -l.Cantidad, "Factura " & numero.ToString("000000"))
                     Next
+
+                    ' Con facturación fiscal, la factura (número con CAI) se emite en esta misma
+                    ' transacción: si la venta no se guarda, el número tampoco se gasta.
+                    Dim documento As DocumentoFiscal = Fiscal.EmitirEn(cn, tx, numero, t)
 
                     tx.Commit()
                     t.Numero = numero
                     t.Estado = "Completada"
+                    t.Fiscal = documento
                     Return numero
                 Catch
                     tx.Rollback()
@@ -162,6 +176,8 @@ Public Module Ventas
                         "UPDATE ventas SET estado = 'Anulada', anulada_por = @u, anulada_fecha = NOW(), anulada_motivo = @m, anulada_turno_id = @t " &
                         "WHERE id = @id",
                         "@u", Seguridad.UsuarioActual, "@m", If(motivo, ""), "@t", turnoAbierto, "@id", numero)
+
+                    Fiscal.AnularEn(cn, tx, numero, motivo)
 
                     If devolverDeOtroTurno Then
                         BD.EjecutarEn(cn, tx,
@@ -215,6 +231,19 @@ Public Module Ventas
         t.Cambio = Convert.ToDecimal(f("cambio"))
         t.MetodoPago = Convert.ToString(f("metodo_pago"))
         t.Estado = Convert.ToString(f("estado"))
+        t.ImpuestoEspecialPorc = Convert.ToDecimal(f("impuesto_especial_porc"))
+        If f.IsNull("base_general") Then
+            ' Venta de antes del desglose por tipo de impuesto: todo era gravado con una sola tasa.
+            t.BaseGeneral = t.Subtotal - t.Descuento
+            t.ImpuestoGeneral = t.Impuesto
+        Else
+            t.BaseGeneral = Convert.ToDecimal(f("base_general"))
+            t.BaseEspecial = Convert.ToDecimal(f("base_especial"))
+            t.BaseExenta = Convert.ToDecimal(f("base_exenta"))
+            t.ImpuestoGeneral = Convert.ToDecimal(f("isv_general"))
+            t.ImpuestoEspecial = Convert.ToDecimal(f("isv_especial"))
+        End If
+        t.Fiscal = Fiscal.Cargar(numero)
 
         For Each d As DataRow In BD.Consultar("SELECT * FROM detalle_venta WHERE venta_id = @id ORDER BY id", "@id", numero).Rows
             Dim l As New LineaVenta()
@@ -222,6 +251,7 @@ Public Module Ventas
             l.Descripcion = Convert.ToString(d("descripcion"))
             l.Cantidad = Convert.ToInt32(d("cantidad"))
             l.Precio = Convert.ToDecimal(d("precio"))
+            l.Impuesto = Impuestos.Normalizar(Convert.ToString(d("impuesto")))
             t.Lineas.Add(l)
         Next
         Return t

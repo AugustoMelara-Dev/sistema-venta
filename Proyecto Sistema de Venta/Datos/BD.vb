@@ -254,6 +254,15 @@ Public Module BD
         ' Turno en que se anuló la venta (0 = con la caja cerrada). Así anular una venta de un
         ' turno ya cerrado no cambia el corte de ese turno.
         AsegurarColumna(cn, nombreBd, "ventas", "anulada_turno_id", "INT NULL")
+        ' Impuesto por producto (general, especial o exento) y desglose por tasa en cada venta.
+        AsegurarColumna(cn, nombreBd, "productos", "impuesto", "VARCHAR(10) NOT NULL DEFAULT 'general'")
+        AsegurarColumna(cn, nombreBd, "detalle_venta", "impuesto", "VARCHAR(10) NOT NULL DEFAULT 'general'")
+        AsegurarColumna(cn, nombreBd, "ventas", "impuesto_especial_porc", "DECIMAL(5,2) NOT NULL DEFAULT 0")
+        AsegurarColumna(cn, nombreBd, "ventas", "base_general", "DECIMAL(12,2) NULL")
+        AsegurarColumna(cn, nombreBd, "ventas", "base_especial", "DECIMAL(12,2) NULL")
+        AsegurarColumna(cn, nombreBd, "ventas", "base_exenta", "DECIMAL(12,2) NULL")
+        AsegurarColumna(cn, nombreBd, "ventas", "isv_general", "DECIMAL(12,2) NULL")
+        AsegurarColumna(cn, nombreBd, "ventas", "isv_especial", "DECIMAL(12,2) NULL")
     End Sub
 
     Private Sub AsegurarIndice(cn As MySqlConnection, nombreBd As String, tabla As String, indice As String, definicion As String)
