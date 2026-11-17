@@ -103,9 +103,14 @@ Public Class ReporteVentas
         If Not Util.Confirmar("¿Anular la venta N° " & numero.ToString("000000") & " por " & ImpresorTicket.Dinero(total) & "?" & vbCrLf & vbCrLf &
                               "Los productos vuelven al inventario y la venta deja de contar en los totales y en la caja. " &
                               "Si se pagó en efectivo, entregue el dinero al cliente.", "Anular venta", "Anular venta", True) Then Return
-        Dim motivo As String = InputBox("Motivo de la anulación (opcional):", "Anular venta")
+        ' Cancelar este cuadro (o dejarlo vacío) no anula la venta.
+        Dim motivo As String = InputBox("Motivo de la anulación (obligatorio):", "Anular venta").Trim()
+        If motivo = "" Then
+            Util.Informar("La venta no se anuló: hace falta escribir el motivo.", "Anular venta")
+            Return
+        End If
         Try
-            Ventas.Anular(numero, motivo.Trim())
+            Ventas.Anular(numero, motivo)
             Buscar()
             Util.Informar("La venta N° " & numero.ToString("000000") & " fue anulada y el stock fue devuelto.", "Anular venta")
         Catch ex As Exception

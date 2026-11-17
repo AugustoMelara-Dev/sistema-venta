@@ -52,7 +52,7 @@ Public Class SelectorProducto
             Dim f As String = "%" & _filtro.Text.Trim() & "%"
             _grilla.DataSource = BD.Consultar(
                 "SELECT codigo AS 'Código', descripcion AS 'Descripción', precio AS 'Precio', stock AS 'Stock' " &
-                "FROM productos WHERE descripcion LIKE @f OR nombre LIKE @f OR codigo LIKE @f OR codigo_barras LIKE @f " &
+                "FROM productos WHERE activo = 1 AND (descripcion LIKE @f OR nombre LIKE @f OR codigo LIKE @f OR codigo_barras LIKE @f) " &
                 "ORDER BY descripcion LIMIT 200", "@f", f)
         Catch ex As Exception
             MessageBox.Show(Me, BD.MensajeError(ex), "Buscar producto", MessageBoxButtons.OK, MessageBoxIcon.Warning)

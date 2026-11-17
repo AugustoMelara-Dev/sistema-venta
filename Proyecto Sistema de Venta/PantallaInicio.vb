@@ -174,6 +174,9 @@ Public Class PantallaInicio
 
     ' ------------------------------------------------------------------ Datos
 
+    ''' <summary>Minutos de diferencia con el reloj del servidor desde los que se avisa.</summary>
+    Private Const MinutosDesfaseAviso As Integer = 2
+
     Private Sub Cargar()
         Dim cultura As CultureInfo = CultureInfo.CurrentCulture
         _subtitulo.Text = "Resumen de " & DateTime.Today.ToString("dddd d 'de' MMMM 'de' yyyy", cultura)
@@ -182,12 +185,21 @@ Public Class PantallaInicio
             ' Si se factura con CAI, los avisos (CAI por vencer, pocos números) se ven aquí primero.
             Fiscal.Recargar()
             Dim prov As IProveedorFiscal = Fiscal.Proveedor()
+            Dim avisos As New List(Of String)()
+            ' Las ventas llevan la hora del servidor; si esta computadora tiene otra, se avisa.
+            Dim desfase As TimeSpan = BD.DesfaseReloj()
+            If Math.Abs(desfase.TotalMinutes) >= MinutosDesfaseAviso Then
+                avisos.Add("La hora de esta computadora difiere " & CInt(Math.Abs(desfase.TotalMinutes)).ToString() &
+                           " minutos de la del servidor. Corrija la fecha y hora de Windows.")
+            End If
             If prov IsNot Nothing Then
-                Dim avisos As List(Of String) = prov.Avisos()
-                If avisos.Count > 0 Then
-                    _subtitulo.Text = "Facturación: " & String.Join("  ", avisos)
-                    _subtitulo.ForeColor = Tema.Peligro
-                End If
+                For Each a As String In prov.Avisos()
+                    avisos.Add("Facturación: " & a)
+                Next
+            End If
+            If avisos.Count > 0 Then
+                _subtitulo.Text = String.Join("  ", avisos)
+                _subtitulo.ForeColor = Tema.Peligro
             End If
             Dim hoy As DataTable = BD.Consultar(
                 "SELECT COUNT(*) AS n, IFNULL(SUM(total), 0) AS total, IFNULL(SUM(descuento), 0) AS descuento " &
@@ -256,7 +268,7 @@ Public Class PantallaInicio
             _gBajo.DataSource = BD.Consultar(
                 "SELECT codigo AS 'Código', descripcion AS 'Producto', stock AS 'Stock', stock_minimo AS 'Mínimo', " &
                 "CASE WHEN stock <= 0 THEN 'Agotado' WHEN stock <= stock_minimo THEN 'Bajo' ELSE 'Disponible' END AS 'Estado' FROM productos " &
-                "WHERE stock <= stock_minimo ORDER BY stock, descripcion LIMIT 50")
+                "WHERE activo = 1 AND stock <= stock_minimo ORDER BY stock, descripcion LIMIT 50")
             Ui.ColumnasNumero(_gBajo, "Stock", "Mínimo")
             If _gBajo.Columns.Contains("Producto") Then _gBajo.Columns("Producto").FillWeight = 220
             ' Aquí basta el nombre: el código interno solo quita espacio.

@@ -1,4 +1,5 @@
 ﻿Imports System.Security.Cryptography
+Imports MySql.Data.MySqlClient
 
 ''' <summary>Claves cifradas (PBKDF2) y datos del usuario que inició sesión.</summary>
 Public Module Seguridad
@@ -33,6 +34,61 @@ Public Module Seguridad
            Not String.Equals(Convert.ToString(t.Rows(0)("tipo")), "Administrador", StringComparison.OrdinalIgnoreCase) Then
             Throw New UnauthorizedAccessException("Solo un administrador puede " & accion & ".")
         End If
+    End Sub
+
+    ''' <summary>Activa o desactiva un usuario. Nunca deja el sistema sin un administrador activo.</summary>
+    Public Sub CambiarEstadoUsuario(codigo As String, activo As Boolean)
+        ExigirAdministrador("administrar usuarios")
+        Using cn As MySqlConnection = BD.Abrir()
+            Using tx As MySqlTransaction = cn.BeginTransaction()
+                Try
+                    If Not activo Then ExigirOtroAdministrador(cn, tx, codigo)
+                    ' Al activar también se quita un bloqueo por intentos fallidos.
+                    BD.EjecutarEn(cn, tx, "UPDATE usuarios SET activo = @a, intentos_fallidos = 0, bloqueado_hasta = NULL WHERE codigo = @c",
+                                  "@a", If(activo, 1, 0), "@c", codigo)
+                    tx.Commit()
+                Catch
+                    tx.Rollback()
+                    Throw
+                End Try
+            End Using
+        End Using
+    End Sub
+
+    ''' <summary>Cambia nombre, clave y rol de un usuario. Nunca deja el sistema sin un administrador activo.</summary>
+    Public Sub ActualizarUsuario(codigo As String, nombre As String, clave As String, tipo As String, cambiarClave As Boolean)
+        ExigirAdministrador("administrar usuarios")
+        Using cn As MySqlConnection = BD.Abrir()
+            Using tx As MySqlTransaction = cn.BeginTransaction()
+                Try
+                    If Not String.Equals(tipo, "Administrador", StringComparison.OrdinalIgnoreCase) Then ExigirOtroAdministrador(cn, tx, codigo)
+                    BD.EjecutarEn(cn, tx, "UPDATE usuarios SET nombre = @n, clave_hash = @h, tipo = @t, cambiar_clave = @x WHERE codigo = @c",
+                                  "@n", nombre, "@h", CrearHash(clave), "@t", tipo, "@x", If(cambiarClave, 1, 0), "@c", codigo)
+                    tx.Commit()
+                Catch
+                    tx.Rollback()
+                    Throw
+                End Try
+            End Using
+        End Using
+    End Sub
+
+    ''' <summary>
+    ''' Falla si, sin el usuario indicado, no queda ningún administrador activo. Bloquea las filas
+    ''' de los administradores: dos cambios a la vez no pueden dejar el sistema sin ninguno.
+    ''' </summary>
+    Private Sub ExigirOtroAdministrador(cn As MySqlConnection, tx As MySqlTransaction, codigo As String)
+        Using cmd As New MySqlCommand("SELECT codigo FROM usuarios WHERE tipo = 'Administrador' AND activo = 1 FOR UPDATE", cn, tx)
+            Dim otros As Integer = 0
+            Using r As MySqlDataReader = cmd.ExecuteReader()
+                While r.Read()
+                    If Not String.Equals(r.GetString(0), codigo, StringComparison.OrdinalIgnoreCase) Then otros += 1
+                End While
+            End Using
+            If otros = 0 Then
+                Throw New InvalidOperationException("Debe quedar al menos un administrador activo. Nombre otro administrador antes de hacer este cambio.")
+            End If
+        End Using
     End Sub
 
     ''' <summary>Devuelve la clave cifrada en el formato pbkdf2$iteraciones$sal$hash.</summary>

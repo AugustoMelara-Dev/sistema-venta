@@ -149,7 +149,8 @@ CREATE TABLE IF NOT EXISTS fiscal_autorizaciones (
   creada DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   usuario VARCHAR(80) NOT NULL DEFAULT '',
   PRIMARY KEY (id),
-  UNIQUE KEY uq_fiscal_aut (cai, tipo_documento, establecimiento, punto_emision, rango_desde)
+  UNIQUE KEY uq_fiscal_aut (cai, tipo_documento, establecimiento, punto_emision, rango_desde),
+  KEY ix_fiscal_aut_punto (tipo_documento, establecimiento, punto_emision, activa)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Documentos fiscales emitidos. Lo emitido no se modifica: solo puede pasar a "Anulada".

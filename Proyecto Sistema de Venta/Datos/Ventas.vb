@@ -41,15 +41,26 @@ Public Module Ventas
             Dim previa As Integer = NumeroPorUid(t.Uid)
             If previa > 0 Then Return MarcarExistente(t, previa)
         End If
-        Try
-            Return GuardarNueva(t, clienteCodigo)
-        Catch ex As MySqlException When ex.Number = 1062 AndAlso t.Uid <> ""
-            ' Otra caja (o un reintento) guardó este mismo cobro mientras tanto.
-            Dim previa As Integer = NumeroPorUid(t.Uid)
-            If previa > 0 Then Return MarcarExistente(t, previa)
-            Throw
-        End Try
+        Dim intento As Integer = 0
+        Do
+            intento += 1
+            Try
+                Return GuardarNueva(t, clienteCodigo)
+            Catch ex As MySqlException When ex.Number = 1062 AndAlso t.Uid <> ""
+                ' Otra caja (o un reintento) guardó este mismo cobro mientras tanto.
+                Dim previa As Integer = NumeroPorUid(t.Uid)
+                If previa > 0 Then Return MarcarExistente(t, previa)
+                Throw
+            Catch ex As MySqlException When BD.EsBloqueo(ex) AndAlso intento < IntentosPorBloqueo
+                ' Dos cajas se trabaron (deadlock o espera agotada): MySQL deshizo esta venta
+                ' completa, así que se puede volver a intentar sin duplicar nada.
+                Threading.Thread.Sleep(50 * intento)
+            End Try
+        Loop
     End Function
+
+    ''' <summary>Veces que se intenta guardar una venta si choca con otra caja.</summary>
+    Private Const IntentosPorBloqueo As Integer = 3
 
     Private Function NumeroPorUid(uid As String) As Integer
         Dim r As Object = BD.Escalar("SELECT id FROM ventas WHERE uid = @u", "@u", uid)
@@ -61,6 +72,7 @@ Public Module Ventas
         t.Numero = numero
         t.YaExistia = True
         t.Estado = Convert.ToString(BD.Escalar("SELECT estado FROM ventas WHERE id = @id", "@id", numero))
+        t.Fecha = Convert.ToDateTime(BD.Escalar("SELECT fecha FROM ventas WHERE id = @id", "@id", numero))
         t.Fiscal = Fiscal.Cargar(numero)
         Return numero
     End Function
@@ -73,12 +85,22 @@ Public Module Ventas
                     ' el final: un cierre de caja espera a esta venta, y si la caja ya se cerró,
                     ' la venta no se anota en el turno cerrado.
                     Dim turno As Integer = Caja.TurnoAbiertoEn(cn, tx, False)
-                    For Each l As LineaVenta In t.Lineas
+                    If turno = 0 Then
+                        ' Otra computadora cerró la caja justo antes de cobrar: la venta no se
+                        ' guarda, porque no entraría en ningún corte.
+                        Throw New InvalidOperationException("La caja se cerró. Ábrala y vuelva a cobrar.")
+                    End If
+                    ' Fecha y hora del servidor (no de esta computadora): la venta, la factura y el
+                    ' ticket llevan la misma, aunque el reloj de Windows esté mal.
+                    t.Fecha = HoraDelServidor(cn, tx)
+                    ' Siempre en el mismo orden (por código): dos cajas que venden los mismos
+                    ' productos no se traban esperando una a la otra.
+                    For Each l As LineaVenta In t.Lineas.OrderBy(Function(x) x.Codigo, StringComparer.Ordinal)
                         Dim filas As Integer = BD.EjecutarEn(cn, tx,
-                            "UPDATE productos SET stock = stock - @n WHERE codigo = @c AND stock >= @n",
+                            "UPDATE productos SET stock = stock - @n WHERE codigo = @c AND stock >= @n AND activo = 1",
                             "@n", l.Cantidad, "@c", l.Codigo)
                         If filas = 0 Then
-                            Throw New InvalidOperationException("Ya no hay suficiente stock de """ & l.Descripcion & """.")
+                            Throw New InvalidOperationException("No se puede vender """ & l.Descripcion & """: ya no hay suficiente stock o se dio de baja.")
                         End If
                     Next
 
@@ -145,6 +167,8 @@ Public Module Ventas
     ''' </summary>
     Public Sub Anular(numero As Integer, motivo As String)
         Seguridad.ExigirAdministrador("anular ventas")
+        If String.IsNullOrWhiteSpace(motivo) Then Throw New ArgumentException("Escriba el motivo de la anulación.")
+        motivo = motivo.Trim()
         Using cn As MySqlConnection = BD.Abrir()
             Using tx As MySqlTransaction = cn.BeginTransaction()
                 Try
@@ -195,8 +219,10 @@ Public Module Ventas
                         End Using
                     End Using
 
+                    lineas.Sort(Function(a, b) String.CompareOrdinal(a.Key, b.Key))   ' mismo orden que al vender
                     For Each l In lineas
-                        ' Si el producto ya fue eliminado del catálogo no hay stock que devolver.
+                        ' Un producto dado de baja también recibe su stock: la mercadería volvió.
+                        ' (Solo si se borró de verdad, de una versión anterior, no hay a dónde devolverlo.)
                         If BD.EjecutarEn(cn, tx, "UPDATE productos SET stock = stock + @n WHERE codigo = @c", "@n", l.Value, "@c", l.Key) > 0 Then
                             RegistrarMovimiento(cn, tx, l.Key, "Anulación", l.Value, "Ticket " & numero.ToString("000000"))
                         End If
@@ -209,6 +235,13 @@ Public Module Ventas
             End Using
         End Using
     End Sub
+
+    ''' <summary>Hora actual del servidor de datos.</summary>
+    Friend Function HoraDelServidor(cn As MySqlConnection, tx As MySqlTransaction) As DateTime
+        Using cmd As New MySqlCommand("SELECT NOW()", cn, tx)
+            Return Convert.ToDateTime(cmd.ExecuteScalar())
+        End Using
+    End Function
 
     ''' <summary>Lee una venta guardada para reimprimir su ticket. Devuelve Nothing si no existe.</summary>
     Public Function Cargar(numero As Integer) As DatosTicket

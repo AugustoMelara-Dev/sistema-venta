@@ -222,6 +222,33 @@ Public Module Respaldo
                 cmd.Parameters.AddWithValue("@c", f("correlativo"))
                 cmd.ExecuteNonQuery()
             End Using
+            If String.Equals(Convert.ToString(f("estado")), "Anulada", StringComparison.OrdinalIgnoreCase) Then ConservarAnulacion(cn, tx, f)
+        Next
+    End Sub
+
+    ''' <summary>
+    ''' Una factura anulada después de la copia sigue anulada: su número ya no vale. Si la copia
+    ''' tiene esa venta como completada, se anula también y el stock vuelve, con su movimiento
+    ''' en el kardex (la mercadería ya se había devuelto).
+    ''' </summary>
+    Private Sub ConservarAnulacion(cn As MySqlConnection, tx As MySqlTransaction, f As DataRow)
+        BD.EjecutarEn(cn, tx,
+            "UPDATE fiscal_documentos SET estado = 'Anulada', anulada_por = @u, anulada_fecha = @f, anulada_motivo = @m " &
+            "WHERE autorizacion_id = @a AND correlativo = @c AND estado <> 'Anulada'",
+            "@u", f("anulada_por"), "@f", f("anulada_fecha"), "@m", f("anulada_motivo"), "@a", f("autorizacion_id"), "@c", f("correlativo"))
+        Dim venta As Integer = Convert.ToInt32(f("venta_id"))
+        If BD.EjecutarEn(cn, tx,
+            "UPDATE ventas SET estado = 'Anulada', anulada_por = @u, anulada_fecha = @f, anulada_motivo = @m, anulada_turno_id = 0 " &
+            "WHERE id = @v AND estado <> 'Anulada'",
+            "@u", f("anulada_por"), "@f", f("anulada_fecha"), "@m", f("anulada_motivo"), "@v", venta) = 0 Then Return
+        Dim lineas As DataTable = BD.ConsultarEn(cn, tx,
+            "SELECT producto_codigo, cantidad FROM detalle_venta WHERE venta_id = @v ORDER BY producto_codigo", "@v", venta)
+        For Each l As DataRow In lineas.Rows
+            Dim codigo As String = Convert.ToString(l("producto_codigo"))
+            Dim cantidad As Integer = Convert.ToInt32(l("cantidad"))
+            If BD.EjecutarEn(cn, tx, "UPDATE productos SET stock = stock + @n WHERE codigo = @c", "@n", cantidad, "@c", codigo) > 0 Then
+                Ventas.RegistrarMovimiento(cn, tx, codigo, "Anulación", cantidad, "Ticket " & venta.ToString("000000") & " (anulada después de la copia)")
+            End If
         Next
     End Sub
 

@@ -117,6 +117,9 @@ Public Module BD
                     Return "Ya existe un registro con ese código o ese código de barras."
                 Case 1451
                     Return "No se puede eliminar porque ya se usó en ventas u otros registros."
+                Case 1213, 1205
+                    Registrar(ex)
+                    Return "Otra caja estaba guardando lo mismo en ese momento. Intente de nuevo."
                 Case 1042, 1045, 0
                     Registrar(ex)
                     Return SinConexion
@@ -130,6 +133,17 @@ Public Module BD
         End If
         Registrar(ex)
         Return If(siNoSeSabe, "Ocurrió un problema inesperado. Intente de nuevo; si se repite, avise al administrador.")
+    End Function
+
+    ''' <summary>Deadlock (1213) o espera de bloqueo agotada (1205): MySQL deshizo la transacción y se puede repetir.</summary>
+    Public Function EsBloqueo(ex As MySqlException) As Boolean
+        Return ex.Number = 1213 OrElse ex.Number = 1205
+    End Function
+
+    ''' <summary>Diferencia entre el reloj de esta computadora y el del servidor (positiva si esta va adelantada).</summary>
+    Public Function DesfaseReloj() As TimeSpan
+        Dim servidor As DateTime = Convert.ToDateTime(Escalar("SELECT NOW()"))
+        Return DateTime.Now - servidor
     End Function
 
     ''' <summary>Anota el detalle técnico de un error en errores.log (sin interrumpir nunca al usuario).</summary>
@@ -266,6 +280,11 @@ Public Module BD
         ' Una factura emitida no se puede borrar aunque se restaure una copia anterior a su venta,
         ' así que fiscal_documentos ya no exige que la venta exista (venta_id queda como referencia).
         QuitarLlaveForanea(cn, nombreBd, "fiscal_documentos", "fk_fiscal_venta")
+        ' Un producto con historial no se borra: se da de baja (deja de venderse y de listarse).
+        AsegurarColumna(cn, nombreBd, "productos", "activo", "TINYINT(1) NOT NULL DEFAULT 1")
+        ' Para que cada caja bloquee solo la autorización de su punto de emisión al facturar.
+        AsegurarIndice(cn, nombreBd, "fiscal_autorizaciones", "ix_fiscal_aut_punto",
+                       "KEY `ix_fiscal_aut_punto` (`tipo_documento`, `establecimiento`, `punto_emision`, `activa`)")
     End Sub
 
     Private Sub QuitarLlaveForanea(cn As MySqlConnection, nombreBd As String, tabla As String, llave As String)
