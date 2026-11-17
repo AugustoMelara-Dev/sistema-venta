@@ -260,7 +260,7 @@ Public Class PuntoDeVenta
                 lblFactura.Text = If(siguiente = "", "Sin CAI vigente", "Factura " & siguiente)
                 Return
             End If
-            lblFactura.Text = "Factura N° " & Ventas.SiguienteNumero().ToString("000000")
+            lblFactura.Text = "Ticket N° " & Ventas.SiguienteNumero().ToString("000000")
         Catch ex As Exception
             lblFactura.Text = "Sin conexión"
             Avisar(BD.MensajeError(ex), False)
@@ -623,10 +623,10 @@ Public Class PuntoDeVenta
                 BD.Registrar(ex)
             End Try
             If guardada IsNot Nothing Then ticket = guardada
-            aviso = "La venta " & NumeroVisible(ticket) & " ya estaba guardada; no se cobró dos veces. Total " &
+            aviso = "El ticket " & NumeroVisible(ticket) & " ya estaba guardado; no se cobró dos veces. Total " &
                     ImpresorTicket.Dinero(ticket.Total) & "."
         Else
-            aviso = If(ticket.Fiscal IsNot Nothing, "Factura ", "Venta N° ") & NumeroVisible(ticket) & " guardada (" & ticket.MetodoPago.ToLowerInvariant() & "). Total " &
+            aviso = If(ticket.Fiscal IsNot Nothing, "Factura ", "Ticket N° ") & NumeroVisible(ticket) & " guardada (" & ticket.MetodoPago.ToLowerInvariant() & "). Total " &
                     ImpresorTicket.Dinero(ticket.Total) & If(EsEfectivo(), ".  Cambio: " & ImpresorTicket.Dinero(ticket.Cambio), ".")
         End If
         _ultimoTicket = ticket

@@ -158,7 +158,7 @@ Public NotInheritable Class ImpresorTicket
         AgregarCentrado(r, AppConfig.NegocioNombre, c, True, True)
         AgregarCentrado(r, AppConfig.NegocioDireccion, c)
         If AppConfig.NegocioTelefono <> "" Then AgregarCentrado(r, "Tel: " & AppConfig.NegocioTelefono, c)
-        If AppConfig.NegocioRuc <> "" Then AgregarCentrado(r, If(Fiscal.PaisEnMemoria = Fiscal.Honduras, "RTN: ", "RUC: ") & AppConfig.NegocioRuc, c)
+        If AppConfig.NegocioRuc <> "" Then AgregarCentrado(r, "RTN: " & AppConfig.NegocioRuc, c)
     End Sub
 
     Private Shared Sub AgregarEnvuelto(r As List(Of RenglonTicket), texto As String, c As Integer)
@@ -215,7 +215,8 @@ Public NotInheritable Class ImpresorTicket
             AgregarCai(r, f.Cai, c)
             r.Add(New RenglonTicket("Fecha: " & fecha))
         Else
-            Dim factura As String = "Factura N°: " & t.Numero.ToString("000000")
+            ' Sin CAI no es una factura: es un comprobante interno con su propio número.
+            Dim factura As String = "Ticket N°: " & t.Numero.ToString("000000")
             If factura.Length + 1 + fecha.Length <= c Then
                 r.Add(New RenglonTicket(DosColumnas(factura, fecha, c)))
             Else
@@ -230,7 +231,7 @@ Public NotInheritable Class ImpresorTicket
             If f.ClienteRtn <> "" Then AgregarEnvuelto(r, "RTN cliente: " & f.ClienteRtn, c)
         Else
             If t.ClienteNombre <> "" Then AgregarEnvuelto(r, "Cliente: " & t.ClienteNombre, c)
-            If t.ClienteRuc <> "" Then AgregarEnvuelto(r, "RUC: " & t.ClienteRuc, c)
+            If t.ClienteRuc <> "" Then AgregarEnvuelto(r, "RTN: " & t.ClienteRuc, c)
         End If
         r.Add(New RenglonTicket(raya))
 

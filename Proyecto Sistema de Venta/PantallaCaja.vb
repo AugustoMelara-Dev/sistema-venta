@@ -181,7 +181,7 @@ Public Class PantallaCaja
                 _esperado.ForeColor = Tema.Texto
 
                 _gMovs.DataSource = BD.Consultar(
-                    "SELECT fecha AS 'Hora', 'Venta' AS 'Tipo', CONCAT('Factura ', LPAD(id, 6, '0'), IF(estado = 'Anulada', ' (anulada)', '')) AS 'Concepto', " &
+                    "SELECT fecha AS 'Hora', 'Venta' AS 'Tipo', CONCAT('Ticket ', LPAD(id, 6, '0'), IF(estado = 'Anulada', ' (anulada)', '')) AS 'Concepto', " &
                     "metodo_pago AS 'Pago', total AS 'Monto', cajero AS 'Usuario' FROM ventas WHERE turno_id = @t " &
                     "UNION ALL SELECT fecha, tipo, concepto, 'Efectivo', IF(tipo = 'Salida', -monto, monto), usuario FROM movimientos_caja WHERE turno_id = @t " &
                     "ORDER BY 1 DESC", "@t", _turno)

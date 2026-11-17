@@ -139,7 +139,7 @@ En la interfaz se llama **Categoría**. Los productos guardan el **nombre** de l
 
 | Columna | Tipo | Notas |
 | --- | --- | --- |
-| `id` | INT, autoincremental | Es el **número de factura** (se muestra como 000054) |
+| `id` | INT, autoincremental | Es el **número de ticket** (se muestra como 000054). La factura con CAI tiene su propio número en `fiscal_documentos` |
 | `fecha` | DATETIME | Índice `ix_ventas_fecha` |
 | `cliente_codigo` | VARCHAR(20), nulo | |
 | `cliente_nombre`, `cliente_ruc` | VARCHAR | Copia al momento de la venta |
@@ -203,7 +203,7 @@ Cada cambio de stock, con el saldo que dejó.
 | `tipo` | VARCHAR(20) | `Venta`, `Entrada`, `Ajuste` o `Anulación` |
 | `cantidad` | INT | Negativa si sale stock |
 | `stock_resultante` | INT | Stock después del movimiento |
-| `referencia` | VARCHAR(150) | Por ejemplo "Factura 000053" o el motivo del ajuste |
+| `referencia` | VARCHAR(150) | Por ejemplo "Ticket 000053" o el motivo del ajuste |
 | `usuario` | VARCHAR(80) | |
 
 ### `ajustes`
@@ -234,7 +234,7 @@ Cada factura emitida, con una copia de lo que se imprimió. No se modifica: solo
 
 | Columna | Tipo | Notas |
 | --- | --- | --- |
-| `venta_id` | INT | FK a `ventas.id` |
+| `venta_id` | INT | Venta que la originó. No es FK: la factura se conserva aunque se restaure una copia anterior a la venta |
 | `autorizacion_id`, `correlativo` | INT | FK a `fiscal_autorizaciones.id`. Índice único (`autorizacion_id`, `correlativo`): un número no se usa dos veces |
 | `numero` | VARCHAR(19) | `000-001-01-00000001` |
 | `cai`, `fecha_limite`, `rango_desde`, `rango_hasta` | | Copia de la autorización |
@@ -267,7 +267,7 @@ Los índices nuevos se agregan consultando `information_schema.STATISTICS`. Las 
 
 ## Copias de seguridad
 
-`Respaldo.Crear` lee todas las tablas en una sola transacción (`START TRANSACTION WITH CONSISTENT SNAPSHOT`) y las guarda como un `DataSet` en XML con su esquema, comprimido con gzip, en un archivo `.respaldo`. `Respaldo.Restaurar` borra y vuelve a cargar todas las tablas en una transacción con `FOREIGN_KEY_CHECKS = 0`; solo carga las columnas que existen hoy en la base, así que una copia de una versión anterior se puede restaurar en una nueva. La numeración fiscal (`fiscal_autorizaciones.siguiente`) se conserva en el valor más alto entre la copia y la base actual, para no repetir números de factura ya entregados. Vea [Instalación](instalacion.md#copias-de-seguridad).
+`Respaldo.Crear` lee todas las tablas en una sola transacción (`START TRANSACTION WITH CONSISTENT SNAPSHOT`) y las guarda como un `DataSet` en XML con su esquema, comprimido con gzip, en un archivo `.respaldo`. `Respaldo.Restaurar` borra y vuelve a cargar todas las tablas en una transacción con `FOREIGN_KEY_CHECKS = 0`; solo carga las columnas que existen hoy en la base, así que una copia de una versión anterior se puede restaurar en una nueva. La numeración fiscal (`fiscal_autorizaciones.siguiente`) se conserva en el valor más alto entre la copia y la base actual, para no repetir números de factura ya entregados, y las facturas (`fiscal_documentos`) que la copia no tenía se vuelven a insertar; después, el `AUTO_INCREMENT` de `ventas` queda por encima de la última venta facturada. Vea [Instalación](instalacion.md#copias-de-seguridad).
 
 ## Consultas útiles
 

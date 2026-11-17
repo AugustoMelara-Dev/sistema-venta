@@ -1,6 +1,6 @@
 # Pruebas
 
-El proyecto [`Pruebas/`](../Pruebas) usa MSTest y tiene **107 pruebas** en cuatro archivos. Corren en cada `push` a `main` en GitHub Actions, contra un MySQL 8.0 real.
+El proyecto [`Pruebas/`](../Pruebas) usa MSTest y tiene **109 pruebas** en cuatro archivos. Corren en cada `push` a `main` en GitHub Actions, contra un MySQL 8.0 real.
 
 ## Cómo correrlas
 

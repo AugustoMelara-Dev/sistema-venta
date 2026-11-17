@@ -226,7 +226,7 @@ Public Module Fiscal
         Dim t As DataTable = BD.Consultar(
             "SELECT siguiente FROM fiscal_autorizaciones WHERE activa = 1 AND tipo_documento = '01' " &
             "AND establecimiento = @e AND punto_emision = @p AND fecha_limite >= CURDATE() AND siguiente <= rango_hasta " &
-            "ORDER BY fecha_limite, id LIMIT 1",
+            "ORDER BY rango_desde, id LIMIT 1",
             "@e", AppConfig.FiscalEstablecimiento, "@p", AppConfig.FiscalPuntoEmision)
         If t.Rows.Count = 0 Then Return ""
         Return NumeroCompleto(AppConfig.FiscalEstablecimiento, AppConfig.FiscalPuntoEmision, "01", Convert.ToInt32(t.Rows(0)(0)))
@@ -264,16 +264,18 @@ Public Module Fiscal
         If fechaLimite.Date < DateTime.Today Then Throw New ArgumentException("La fecha límite de emisión ya pasó.")
 
         Using cn As MySqlConnection = BD.Abrir()
-            ' Un rango no puede encimarse con otro del mismo punto de emisión: se repetirían números.
+            ' Los rangos del mismo punto de emisión van en orden: el nuevo empieza después del último
+            ' (así no se repiten números y las facturas salen siempre en orden creciente).
+            ' De una autorización desactivada solo cuentan los números que llegó a usar.
             Using cmd As New MySqlCommand(
-                "SELECT COUNT(*) FROM fiscal_autorizaciones WHERE tipo_documento = '01' AND establecimiento = @e AND punto_emision = @p " &
-                "AND rango_desde <= @h AND rango_hasta >= @d", cn)
+                "SELECT MAX(CASE WHEN activa = 1 THEN rango_hasta ELSE siguiente - 1 END) FROM fiscal_autorizaciones " &
+                "WHERE tipo_documento = '01' AND establecimiento = @e AND punto_emision = @p", cn)
                 cmd.Parameters.AddWithValue("@e", establecimiento)
                 cmd.Parameters.AddWithValue("@p", punto)
-                cmd.Parameters.AddWithValue("@d", desde)
-                cmd.Parameters.AddWithValue("@h", hasta)
-                If Convert.ToInt64(cmd.ExecuteScalar()) > 0 Then
-                    Throw New ArgumentException("Ese rango se cruza con otro ya registrado para el mismo establecimiento y punto de emisión.")
+                Dim ultimo As Object = cmd.ExecuteScalar()
+                If ultimo IsNot Nothing AndAlso Not IsDBNull(ultimo) AndAlso desde <= Convert.ToInt64(ultimo) Then
+                    Throw New ArgumentException("El rango nuevo debe empezar después del último número ya autorizado para este establecimiento y punto de emisión (" &
+                                                Convert.ToInt64(ultimo).ToString() & ").")
                 End If
             End Using
             Using cmd As New MySqlCommand(
@@ -381,7 +383,7 @@ Public Class FiscalHonduras
             "SELECT id, cai, rango_desde, rango_hasta, siguiente, fecha_limite FROM fiscal_autorizaciones " &
             "WHERE activa = 1 AND tipo_documento = '01' AND establecimiento = @e AND punto_emision = @p " &
             "  AND fecha_limite >= CURDATE() AND siguiente <= rango_hasta " &
-            "ORDER BY fecha_limite, id LIMIT 1 FOR UPDATE", cn, tx)
+            "ORDER BY rango_desde, id LIMIT 1 FOR UPDATE", cn, tx)
             cmd.Parameters.AddWithValue("@e", est)
             cmd.Parameters.AddWithValue("@p", punto)
             Using r As MySqlDataReader = cmd.ExecuteReader()
@@ -430,7 +432,7 @@ Public Class FiscalHonduras
         Dim lista As New List(Of String)()
         If Not IdentificacionValida(AppConfig.NegocioRuc) Then lista.Add("Falta el RTN del negocio en Configuración.")
         Dim t As DataTable = BD.Consultar(
-            "SELECT MIN(fecha_limite) AS vence, SUM(rango_hasta - siguiente + 1) AS quedan FROM fiscal_autorizaciones " &
+            "SELECT MAX(fecha_limite) AS vence, SUM(rango_hasta - siguiente + 1) AS quedan FROM fiscal_autorizaciones " &
             "WHERE activa = 1 AND tipo_documento = '01' AND establecimiento = @e AND punto_emision = @p " &
             "  AND fecha_limite >= CURDATE() AND siguiente <= rango_hasta",
             "@e", AppConfig.FiscalEstablecimiento, "@p", AppConfig.FiscalPuntoEmision)
@@ -439,6 +441,7 @@ Public Class FiscalHonduras
             lista.Add("No hay un CAI vigente para esta caja: no se puede facturar.")
             Return lista
         End If
+        ' Se avisa por el CAI que vence último: si ya se registró el siguiente, no hay nada que pedir.
         Dim vence As Date = Convert.ToDateTime(f("vence"))
         Dim quedan As Long = Convert.ToInt64(f("quedan"))
         If (vence - DateTime.Today).TotalDays <= DiasAviso Then

@@ -262,7 +262,7 @@ Partial Class ReporteVentas
         Me.btnExportar.Name = "btnExportar"
         Me.btnExportar.Size = New System.Drawing.Size(296, 38)
         Me.btnExportar.TabIndex = 17
-        Me.btnExportar.Text = "Exportar a Excel"
+        Me.btnExportar.Text = "Exportar (CSV)"
         '
         'ReporteVentas
         '

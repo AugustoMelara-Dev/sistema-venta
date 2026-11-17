@@ -330,7 +330,7 @@ Partial Class Configuracion
         Me.lblRuc.Name = "lblRuc"
         Me.lblRuc.Size = New System.Drawing.Size(150, 18)
         Me.lblRuc.TabIndex = 23
-        Me.lblRuc.Text = "RUC del negocio"
+        Me.lblRuc.Text = "RTN del negocio"
         '
         'txtRuc
         '

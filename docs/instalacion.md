@@ -76,9 +76,10 @@ Se edita desde **Configuración**; no hace falta abrirlo a mano. Estas son sus c
 | `bd.nombre` | `sistema_venta` | Nombre de la base (solo letras, números y `_`) |
 | `bd.cifrado` | `preferido` | Cifrado TLS de la conexión: `preferido` (cifra si el servidor lo permite), `requerido` (no conecta sin cifrado) o `ninguno` |
 | `negocio.nombre` | `PcPlanet` | Nombre del negocio (menú, ticket, título) |
-| `negocio.direccion`, `negocio.telefono`, `negocio.ruc` | vacíos | Datos del encabezado del ticket. Con facturación con CAI, `negocio.ruc` es el RTN del emisor (14 dígitos) |
+| `negocio.direccion`, `negocio.telefono`, `negocio.ruc` | vacíos | Datos del encabezado del ticket. `negocio.ruc` guarda el RTN del negocio (14 dígitos, obligatorio para facturar con CAI) |
 | `ticket.mensaje` | `¡Gracias por su compra!` | Mensaje al pie del ticket |
 | `negocio.moneda` | símbolo de Windows | Símbolo de moneda (por ejemplo `L`, `$`, `S/`) |
+| `negocio.formato` | `es-HN` | Formato de números, fechas y moneda (una cultura de .NET, por ejemplo `es-HN` o `es-GT`). Si no existe, se usa el de Windows |
 | `venta.impuesto` | `0` | Impuesto en % (sin facturación con CAI; con ella, las tasas se guardan en la base y son iguales en todas las cajas) |
 | `venta.descuento` | `15` | Descuento opcional en % |
 | `impresora.nombre` | vacía | Impresora de tickets |
@@ -148,7 +149,7 @@ La configuración (`config.ini`) no se toca al actualizar.
 | Síntoma | Causa probable | Qué hacer |
 | --- | --- | --- |
 | Aparece **Configurar conexión** al abrir | MySQL está apagado o los datos de conexión no son correctos | Encienda MySQL en XAMPP. Si sigue, revise los datos con **Probar conexión**. |
-| "No se pudo conectar con el servidor de datos" en plena venta | Se cortó la red o se apagó MySQL | Revise el servidor. La venta en curso no se guardó: vuelva a cobrarla cuando haya conexión. |
+| "No se pudo conectar con el servidor de datos" en plena venta | Se cortó la red o se apagó MySQL | Revise el servidor. Cuando vuelva la conexión presione **Cobrar** otra vez: si la venta alcanzó a guardarse, el sistema lo reconoce y no la cobra dos veces. |
 | "Ya existe un registro con ese código o ese código de barras" | Código o código de barras repetido | Use otro, o busque el producto que ya lo tiene. |
 | "No se puede eliminar porque ya se usó en ventas u otros registros" | El registro tiene historial | Déjelo como está; en usuarios, use **Desactivar usuario**. |
 | No imprime | Impresora apagada, sin papel o mal elegida | Revise la impresora y use **Imprimir prueba**. Si la térmica no responde, pruebe con **Impresora normal de Windows**. |

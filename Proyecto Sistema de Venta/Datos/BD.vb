@@ -263,6 +263,23 @@ Public Module BD
         AsegurarColumna(cn, nombreBd, "ventas", "base_exenta", "DECIMAL(12,2) NULL")
         AsegurarColumna(cn, nombreBd, "ventas", "isv_general", "DECIMAL(12,2) NULL")
         AsegurarColumna(cn, nombreBd, "ventas", "isv_especial", "DECIMAL(12,2) NULL")
+        ' Una factura emitida no se puede borrar aunque se restaure una copia anterior a su venta,
+        ' así que fiscal_documentos ya no exige que la venta exista (venta_id queda como referencia).
+        QuitarLlaveForanea(cn, nombreBd, "fiscal_documentos", "fk_fiscal_venta")
+    End Sub
+
+    Private Sub QuitarLlaveForanea(cn As MySqlConnection, nombreBd As String, tabla As String, llave As String)
+        Using cmd As New MySqlCommand(
+            "SELECT COUNT(*) FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = @b AND TABLE_NAME = @t " &
+            "AND CONSTRAINT_NAME = @k AND CONSTRAINT_TYPE = 'FOREIGN KEY'", cn)
+            cmd.Parameters.AddWithValue("@b", nombreBd)
+            cmd.Parameters.AddWithValue("@t", tabla)
+            cmd.Parameters.AddWithValue("@k", llave)
+            If Convert.ToInt64(cmd.ExecuteScalar()) = 0 Then Return
+        End Using
+        Using cmd As New MySqlCommand("ALTER TABLE `" & tabla & "` DROP FOREIGN KEY `" & llave & "`", cn)
+            cmd.ExecuteNonQuery()
+        End Using
     End Sub
 
     Private Sub AsegurarIndice(cn As MySqlConnection, nombreBd As String, tabla As String, indice As String, definicion As String)

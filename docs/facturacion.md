@@ -127,7 +127,9 @@ En **Facturación**, elija las fechas y pulse **Exportar…**. Se guarda un arch
 
 **La factura no cambia.** `fiscal_documentos` guarda una copia de todo lo que se imprimió (emisor, cliente, CAI, rango, bases, tasas, ISV y total). Cambiar después el nombre del negocio, el CAI o un precio no altera una factura ya emitida. Lo único que cambia es el estado, a **Anulada**.
 
-**Restaurar una copia no retrocede la numeración.** Si se restaura una copia de seguridad vieja, se pierden las ventas posteriores, pero sus números ya se entregaron a los clientes. Por eso, al restaurar, cada autorización conserva el `siguiente` más alto entre el de la copia y el actual.
+**Restaurar una copia no retrocede la numeración.** Si se restaura una copia de seguridad vieja, se pierden las ventas posteriores, pero sus números ya se entregaron a los clientes. Por eso, al restaurar, cada autorización conserva el `siguiente` más alto entre el de la copia y el actual, y las facturas emitidas después de la copia se conservan en `fiscal_documentos` (siguen en el libro de ventas aunque su venta ya no esté).
+
+**Los rangos van en orden.** Un CAI nuevo debe empezar después del último número autorizado para el mismo establecimiento y punto de emisión, y se usa primero el rango más bajo. El aviso de vencimiento mira el CAI que vence último: si el siguiente ya está registrado, no avisa.
 
 Las tablas están descritas en [Base de datos](base-de-datos.md#fiscal_autorizaciones).
 

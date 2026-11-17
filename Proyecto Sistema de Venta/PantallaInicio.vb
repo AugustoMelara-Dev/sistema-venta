@@ -175,7 +175,7 @@ Public Class PantallaInicio
     ' ------------------------------------------------------------------ Datos
 
     Private Sub Cargar()
-        Dim cultura As CultureInfo = CultureInfo.GetCultureInfo("es-ES")
+        Dim cultura As CultureInfo = CultureInfo.CurrentCulture
         _subtitulo.Text = "Resumen de " & DateTime.Today.ToString("dddd d 'de' MMMM 'de' yyyy", cultura)
         _subtitulo.ForeColor = Tema.Tenue
         Try
@@ -195,14 +195,16 @@ Public Class PantallaInicio
                 "@d", DateTime.Today, "@h", DateTime.Today.AddDays(1))
             Dim n As Integer = Convert.ToInt32(hoy.Rows(0)("n"))
             Dim total As Decimal = Convert.ToDecimal(hoy.Rows(0)("total"))
+            ' Ayer hasta esta misma hora: comparar el día entero de ayer con medio día de hoy
+            ' siempre daría "bajó" por la mañana.
             Dim ayer As Decimal = Convert.ToDecimal(BD.Escalar(
                 "SELECT IFNULL(SUM(total), 0) FROM ventas WHERE estado <> 'Anulada' AND fecha >= @d AND fecha < @h",
-                "@d", DateTime.Today.AddDays(-1), "@h", DateTime.Today))
+                "@d", DateTime.Today.AddDays(-1), "@h", DateTime.Now.AddDays(-1)))
 
             _kpiVentas.Text = ImpresorTicket.Dinero(total)
             If ayer > 0 Then
                 Dim cambio As Decimal = (total - ayer) / ayer * 100D
-                _kpiVentasSub.Text = If(cambio >= 0, "▲ ", "▼ ") & Math.Abs(cambio).ToString("0") & "% frente a ayer (" & ImpresorTicket.Dinero(ayer) & ")"
+                _kpiVentasSub.Text = If(cambio >= 0, "▲ ", "▼ ") & Math.Abs(cambio).ToString("0") & "% frente a ayer a esta hora (" & ImpresorTicket.Dinero(ayer) & ")"
                 _kpiVentasSub.ForeColor = If(cambio >= 0, Tema.Exito, Tema.Peligro)
             Else
                 _kpiVentasSub.Text = "Ayer: sin ventas"
@@ -293,7 +295,7 @@ Public Class PantallaInicio
         If _dias.Count = 0 Then Return
 
         Dim escala As Single = _grafico.DeviceDpi / 96.0F
-        Dim cultura As CultureInfo = CultureInfo.GetCultureInfo("es-ES")
+        Dim cultura As CultureInfo = CultureInfo.CurrentCulture
         Dim maximo As Decimal = 0D
         For Each d In _dias
             maximo = Math.Max(maximo, d.Value)

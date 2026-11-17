@@ -99,7 +99,7 @@ Partial Class PuntoDeVenta
         Me.lblFactura.Name = "lblFactura"
         Me.lblFactura.Size = New System.Drawing.Size(300, 24)
         Me.lblFactura.TabIndex = 1
-        Me.lblFactura.Text = "Factura N° 000001"
+        Me.lblFactura.Text = "Ticket N° 000001"
         '
         'GroupBox3
         '
@@ -337,7 +337,7 @@ Partial Class PuntoDeVenta
         Me.Label3.Name = "Label3"
         Me.Label3.Size = New System.Drawing.Size(100, 18)
         Me.Label3.TabIndex = 20
-        Me.Label3.Text = "RUC"
+        Me.Label3.Text = "RTN"
         '
         'TxtRucDC
         '

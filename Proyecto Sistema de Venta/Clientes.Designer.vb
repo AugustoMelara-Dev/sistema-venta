@@ -171,7 +171,7 @@ Partial Class Clientes
         Me.label4.Name = "label4"
         Me.label4.Size = New System.Drawing.Size(140, 18)
         Me.label4.TabIndex = 9
-        Me.label4.Text = "RUC"
+        Me.label4.Text = "RTN"
         '
         'txtruc
         '
