@@ -162,7 +162,7 @@ Public Class PantallaInventario
                 "SELECT codigo AS 'Código', descripcion AS 'Descripción', genero AS 'Categoría', precio AS 'Precio', " &
                 "stock AS 'Stock', stock_minimo AS 'Mínimo', " &
                 "CASE WHEN stock <= 0 THEN 'Agotado' WHEN stock <= stock_minimo THEN 'Bajo mínimo' ELSE 'Disponible' END AS 'Estado', precio * stock AS 'Valor' FROM productos " &
-                "WHERE " & condicion & " AND (codigo LIKE @f OR descripcion LIKE @f OR nombre LIKE @f OR IFNULL(codigo_barras, '') LIKE @f) " &
+                "WHERE activo = 1 AND " & condicion & " AND (codigo LIKE @f OR descripcion LIKE @f OR nombre LIKE @f OR IFNULL(codigo_barras, '') LIKE @f) " &
                 "ORDER BY descripcion", "@f", f)
             _gProductos.DataSource = t
             Ui.ColumnasDinero(_gProductos, "Precio", "Valor")
@@ -180,7 +180,7 @@ Public Class PantallaInventario
                 valor += Convert.ToDecimal(r("Valor"))
             Next
             Dim totales As DataTable = BD.Consultar(
-                "SELECT SUM(stock <= 0) AS agotados, SUM(stock > 0 AND stock <= stock_minimo) AS bajos FROM productos")
+                "SELECT SUM(stock <= 0) AS agotados, SUM(stock > 0 AND stock <= stock_minimo) AS bajos FROM productos WHERE activo = 1")
             _resumen.ForeColor = Tema.Tenue
             _resumen.Text = t.Rows.Count.ToString() & " productos  ·  " & unidades.ToString("N0") & " unidades  ·  Valor a precio de venta: " &
                             ImpresorTicket.Dinero(valor) & "      |      Agotados: " & Convert.ToString(totales.Rows(0)("agotados")) &
@@ -301,7 +301,8 @@ Public Class PantallaInventario
             Return
         End If
         Try
-            Inventario.Mover(codigo, "Ajuste", diferencia, If(motivo = "", "Ajuste por conteo", motivo))
+            ' La diferencia se calcula de nuevo al guardar: si el stock cambió mientras se contaba, se avisa.
+            Inventario.AjustarA(codigo, CInt(contado.Value), actual, If(motivo = "", "Ajuste por conteo", motivo))
             CargarProductos(codigo)
             _resumen.Text = "Ajuste registrado en " & descripcion & ": " & If(diferencia > 0, "+", "") & diferencia.ToString() & " (stock ahora " & CInt(contado.Value).ToString() & ")."
             _resumen.ForeColor = Tema.Exito

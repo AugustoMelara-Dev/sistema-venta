@@ -420,8 +420,8 @@ Public Class FiscalHonduras
             "INSERT INTO fiscal_documentos (venta_id, tipo_documento, autorizacion_id, correlativo, numero, cai, fecha_limite, rango_desde, rango_hasta, " &
             "  fecha, emisor_nombre, emisor_rtn, cliente_nombre, cliente_rtn, base_general, base_especial, base_exenta, tasa_general, tasa_especial, " &
             "  isv_general, isv_especial, descuento, total) " &
-            "VALUES (@v, '01', @a, @c, @n, @cai, @fl, @rd, @rh, NOW(), @en, @er, @cn, @cr, @bg, @be, @bx, @tg, @te, @ig, @ie, @desc, @tot)",
-            "@v", ventaId, "@a", autId, "@c", correlativo, "@n", d.Numero, "@cai", cai, "@fl", fechaLimite, "@rd", d.RangoDesde, "@rh", d.RangoHasta,
+            "VALUES (@v, '01', @a, @c, @n, @cai, @fl, @rd, @rh, @fecha, @en, @er, @cn, @cr, @bg, @be, @bx, @tg, @te, @ig, @ie, @desc, @tot)",
+            "@v", ventaId, "@fecha", t.Fecha, "@a", autId, "@c", correlativo, "@n", d.Numero, "@cai", cai, "@fl", fechaLimite, "@rd", d.RangoDesde, "@rh", d.RangoHasta,
             "@en", d.EmisorNombre, "@er", d.EmisorRtn, "@cn", d.ClienteNombre, "@cr", d.ClienteRtn,
             "@bg", t.BaseGeneral, "@be", t.BaseEspecial, "@bx", t.BaseExenta, "@tg", t.ImpuestoPorc, "@te", t.ImpuestoEspecialPorc,
             "@ig", t.ImpuestoGeneral, "@ie", t.ImpuestoEspecial, "@desc", t.Descuento, "@tot", t.Total)

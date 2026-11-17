@@ -84,8 +84,7 @@ Public Class Usuarios
             Dim existe As Boolean = Convert.ToInt64(BD.Escalar("SELECT COUNT(*) FROM usuarios WHERE codigo = @c", "@c", codigo)) > 0
             If existe Then
                 If Not Util.Confirmar("¿Guardar los cambios de “" & nombre & "” (nombre, contraseña y rol)?", "Usuarios", "Guardar cambios") Then Return
-                BD.Ejecutar("UPDATE usuarios SET nombre = @n, clave_hash = @h, tipo = @t, cambiar_clave = @x WHERE codigo = @c",
-                            "@n", nombre, "@h", Seguridad.CrearHash(clave), "@t", tipo, "@x", debeCambiar, "@c", codigo)
+                Seguridad.ActualizarUsuario(codigo, nombre, clave, tipo, debeCambiar = 1)
                 Util.Informar("Usuario actualizado.", "Usuarios")
             Else
                 BD.Ejecutar("INSERT INTO usuarios (codigo, nombre, clave_hash, tipo, cambiar_clave) VALUES (@c, @n, @h, @t, @x)",
@@ -110,10 +109,7 @@ Public Class Usuarios
             Return
         End If
         Try
-            Seguridad.ExigirAdministrador("administrar usuarios")
-            ' Al activar también se quita un bloqueo por intentos fallidos.
-            BD.Ejecutar("UPDATE usuarios SET activo = @a, intentos_fallidos = 0, bloqueado_hasta = NULL WHERE codigo = @c",
-                        "@a", If(activar, 1, 0), "@c", Convert.ToString(fila.Cells("Código").Value))
+            Seguridad.CambiarEstadoUsuario(Convert.ToString(fila.Cells("Código").Value), activar)
             CargarLista()
         Catch ex As Exception
             Util.Advertir(BD.MensajeError(ex), "Usuarios")

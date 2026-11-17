@@ -34,7 +34,7 @@ Public Class Categorias
         Try
             DataGridView1.DataSource = BD.Consultar(
                 "SELECT g.codigo AS Codigo, g.nombre AS Categoría, COUNT(p.codigo) AS Productos " &
-                "FROM genero g LEFT JOIN productos p ON p.genero = g.nombre GROUP BY g.codigo, g.nombre ORDER BY g.nombre")
+                "FROM genero g LEFT JOIN productos p ON p.genero = g.nombre AND p.activo = 1 GROUP BY g.codigo, g.nombre ORDER BY g.nombre")
             DataGridView1.Columns("Codigo").Visible = False
             DataGridView1.Columns("Categoría").FillWeight = 300
             Ui.ColumnasNumero(DataGridView1, "Productos")

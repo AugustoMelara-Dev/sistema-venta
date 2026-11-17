@@ -59,11 +59,13 @@ Todo se puede usar con el teclado: Tab avanza entre campos y botones, Enter conf
 
 Resumen del día, de solo lectura:
 
-- **Vendido hoy**, con la comparación contra ayer.
+- **Vendido hoy**, con la comparación contra ayer a esta misma hora.
 - **Tickets de hoy** y artículos vendidos.
 - **Ticket promedio** y descuentos del día.
 - **Caja:** efectivo esperado y desde cuándo está abierta.
 - **Ventas de los últimos 7 días** (gráfico).
+
+Arriba, en rojo, aparecen los avisos: CAI por vencer o por agotarse y, si el reloj de esta computadora difiere 2 minutos o más del servidor, que corrija la fecha y hora de Windows (las ventas llevan la hora del servidor).
 - **Productos por agotarse:** los que están en cero o bajo su mínimo.
 - **Más vendidos del mes** y **Últimas ventas**.
 
@@ -138,7 +140,7 @@ Formulario a la izquierda, lista a la derecha.
 - **Ver o editar:** haga clic en un producto de la lista. Sus datos pasan al formulario.
 - **Nuevo:** deja el formulario en blanco para crear un producto.
 - **Guardar:** crea el producto o guarda los cambios del que está abierto.
-- **Eliminar:** pide confirmación. Las ventas anteriores se conservan.
+- **Eliminar:** pide confirmación. Si el producto ya tiene ventas o movimientos, se **da de baja**: deja de venderse y de aparecer en las listas, pero su historial se conserva y una devolución le regresa el stock. Si nunca se usó, se borra.
 - **Imprimir etiqueta con código de barras:** imprime una etiqueta para pegar en el producto.
 
 | Campo | Para qué sirve |
@@ -151,7 +153,7 @@ Formulario a la izquierda, lista a la derecha.
 | Precio, Stock, Stock mínimo | Cuando el stock llega al mínimo, el producto aparece como "Bajo mínimo" en Inicio e Inventario. |
 | Impuesto | **ISV 15 %** (general, la mayoría), **ISV 18 %** (especial: bebidas alcohólicas, tabaco…) o **Exento**. En el ticket, los exentos llevan una `E` y los especiales un `*`. |
 
-Si un administrador cambia el stock aquí, la diferencia queda registrada como "Ajuste" en los movimientos del producto.
+El stock se escribe solo al crear el producto (queda como "Entrada"). Después no se edita aquí: use **Inventario → Registrar entrada** o **Ajustar por conteo**, que dejan el movimiento con su motivo.
 
 ## Inventario
 
@@ -159,7 +161,7 @@ Si un administrador cambia el stock aquí, la diferencia queda registrada como "
 - Arriba se ven el total de productos, las unidades, el valor del inventario a precio de venta y cuántos están agotados o bajo mínimo.
 - Al elegir un producto, a la derecha aparecen sus **Movimientos**: cada venta, entrada, ajuste o anulación, con el saldo resultante y quién lo hizo.
 - **Entrada de mercadería:** suma unidades que llegaron (cualquier usuario).
-- **Ajustar por conteo:** corrige el stock según un conteo físico (solo administradores).
+- **Ajustar por conteo:** corrige el stock según un conteo físico (solo administradores). Si mientras contaba se vendió o entró mercadería de ese producto, el sistema avisa y hay que volver a contar.
 
 Las filas en rojo están agotadas y las amarillas, bajo el mínimo. El estado también aparece escrito en la columna **Estado**.
 
@@ -198,7 +200,7 @@ Solo administradores.
 | Reimprimir ticket | Imprime de nuevo el ticket de la venta elegida. |
 | Ver ticket en pantalla | Muestra el ticket sin imprimir. |
 | Exportar a Excel | Guarda las ventas del período en un archivo que abre Excel. |
-| Anular venta seleccionada | Pide confirmación y un motivo. Los productos vuelven al inventario, la venta deja de contar en los totales y en la caja, y queda registrado quién la anuló y cuándo. Si se pagó en efectivo, entregue el dinero al cliente. |
+| Anular venta seleccionada | Pide confirmación y un motivo (obligatorio: sin motivo no se anula). Los productos vuelven al inventario, la venta deja de contar en los totales y en la caja, y queda registrado quién la anuló y cuándo. Si se pagó en efectivo, entregue el dinero al cliente. |
 
 **Anular una venta de un turno que ya se cerró.** El corte de ese turno no cambia (lo que se contó ese día sigue igual). Si la venta se pagó en efectivo, la caja debe estar abierta: la devolución queda como una **salida** del turno abierto, con el número de ticket, para que el efectivo esperado cuadre. Las ventas con tarjeta o transferencia se pueden anular con la caja cerrada.
 
@@ -208,7 +210,7 @@ Solo administradores.
 
 - **Crear:** escriba el nombre de usuario, una contraseña y el rol, y presione **Guardar**. La persona deberá cambiar la contraseña al entrar.
 - **Cambiar una contraseña:** elija el usuario en la lista, escriba la nueva y presione **Guardar**.
-- **Desactivar usuario:** impide que entre sin borrar su historial. Activarlo de nuevo también quita un bloqueo por intentos fallidos.
+- **Desactivar usuario:** impide que entre sin borrar su historial. Activarlo de nuevo también quita un bloqueo por intentos fallidos. Siempre debe quedar al menos un administrador activo: el último no se puede desactivar ni pasar a empleado.
 
 | Rol | Uso |
 | --- | --- |

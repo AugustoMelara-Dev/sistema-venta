@@ -4,6 +4,24 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 
 ## [Sin publicar]
 
+### Cambiado
+
+- Las ventas llevan la **fecha y hora del servidor**, no la de la computadora de la caja. Inicio avisa si el reloj de Windows difiere 2 minutos o más del servidor.
+- En **Productos**, el stock de un producto que ya existe no se edita: se cambia en **Inventario** con una entrada o un ajuste, que quedan en los movimientos.
+- **Eliminar** un producto con ventas o movimientos lo da de baja: deja de venderse y de listarse, pero su historial se conserva y las devoluciones le regresan el stock. Su código de barras queda libre. Sin historial se borra.
+- Anular una venta exige un motivo. Cancelar el cuadro del motivo ya no anula.
+
+### Corregido
+
+- Si otra computadora cerraba la caja justo antes de cobrar, la venta se guardaba sin turno y no aparecía en ningún corte. Ahora se rechaza y se pide abrir la caja.
+- Editar un producto mientras se vendía devolvía al stock las unidades vendidas (con un "Ajuste" falso en el kardex).
+- El ajuste por conteo usaba el stock leído antes de contar. Si cambió mientras se contaba, ahora se avisa y no se ajusta.
+- Un empleado podía bajar el stock registrando una entrada negativa.
+- Se podía desactivar al último administrador, o cambiarlo a empleado, y dejar el sistema sin ninguno.
+- Restaurar una copia vieja volvía a dejar como emitida una factura anulada después de la copia. Ahora sigue anulada, su venta también, y el stock devuelto se conserva.
+- Dos cajas que vendían los mismos productos en distinto orden podían trabarse y mostrar "problema inesperado". Ahora el stock se descuenta siempre en el mismo orden y, si aun así chocan, la venta se reintenta sola.
+- Al facturar, cada caja bloqueaba las autorizaciones de todos los puntos de emisión (faltaba un índice).
+
 ## [1.2.0] — 2026-11-17
 
 ### Agregado

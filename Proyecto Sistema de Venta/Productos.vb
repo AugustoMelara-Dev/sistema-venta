@@ -43,7 +43,7 @@ Public Class Productos
             DataGridView1.DataSource = BD.Consultar(
                 "SELECT codigo AS 'Código', codigo_barras AS 'Código de barras', descripcion AS 'Descripción', nombre AS 'Nombre', " &
                 "genero AS 'Género', precio AS 'Precio', stock AS 'Stock', stock_minimo AS 'Mínimo', " &
-                "CASE WHEN stock <= 0 THEN 'Agotado' WHEN stock <= stock_minimo THEN 'Bajo mínimo' ELSE 'Disponible' END AS 'Estado' FROM productos ORDER BY codigo")
+                "CASE WHEN stock <= 0 THEN 'Agotado' WHEN stock <= stock_minimo THEN 'Bajo mínimo' ELSE 'Disponible' END AS 'Estado' FROM productos WHERE activo = 1 ORDER BY codigo")
             DataGridView1.Columns("Precio").DefaultCellStyle.Format = "N2"
             DataGridView1.Columns("Género").HeaderText = "Categoría"
             DataGridView1.Columns("Código de barras").HeaderText = "Cód. barras"
@@ -118,7 +118,7 @@ Public Class Productos
     End Sub
 
     Private Sub MostrarProducto(codigoOBarras As String)
-        Dim t As DataTable = BD.Consultar("SELECT * FROM productos WHERE codigo = @c OR codigo_barras = @c LIMIT 1", "@c", codigoOBarras)
+        Dim t As DataTable = BD.Consultar("SELECT * FROM productos WHERE (codigo = @c OR codigo_barras = @c) AND activo = 1 LIMIT 1", "@c", codigoOBarras)
         If t.Rows.Count = 0 Then
             Util.Informar("No hay ningún producto con ese código.", "Productos")
             Return
@@ -135,6 +135,8 @@ Public Class Productos
         cmbImpuesto.SelectedValue = Impuestos.Normalizar(Convert.ToString(f("impuesto")))
         _editando = True
         txtcodigo.ReadOnly = True
+        ' El stock de un producto existente se cambia en Inventario (entrada o ajuste), con su motivo.
+        txtstock.ReadOnly = True
     End Sub
 
     Private Sub DataGridView1_CellClick(sender As Object, e As DataGridViewCellEventArgs) Handles DataGridView1.CellClick
@@ -210,12 +212,14 @@ Public Class Productos
             Return
         End If
         Dim codigo As String = txtcodigo.Text.Trim()
-        If Not Util.Confirmar("¿Eliminar “" & txtdescripcion.Text.Trim() & "”?" & vbCrLf & "Las ventas anteriores se conservan.", "Productos", "Eliminar producto", True) Then Return
+        If Not Util.Confirmar("¿Eliminar “" & txtdescripcion.Text.Trim() & "”?" & vbCrLf &
+                              "Si ya tiene ventas o movimientos, se da de baja: deja de venderse, pero su historial se conserva.",
+                              "Productos", "Eliminar producto", True) Then Return
         Try
-            Seguridad.ExigirAdministrador("eliminar productos")
-            BD.Ejecutar("DELETE FROM productos WHERE codigo = @c", "@c", codigo)
+            Dim borrado As Boolean = Inventario.EliminarProducto(codigo)
             CargarDatos()
             Limpiar()
+            If Not borrado Then Util.Informar("El producto tenía historial: se dio de baja y ya no aparece para vender.", "Productos")
         Catch ex As Exception
             Util.Advertir("No se pudo eliminar el producto." & vbCrLf & BD.MensajeError(ex), "Productos")
         End Try
@@ -238,6 +242,7 @@ Public Class Productos
     Private Sub Limpiar()
         _editando = False
         txtcodigo.ReadOnly = False
+        txtstock.ReadOnly = False
         DataGridView1.ClearSelection()
         txtcodigo.Text = ""
         txtcodigobarras.Text = ""

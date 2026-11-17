@@ -125,6 +125,7 @@ En la interfaz se llama **Categoría**. Los productos guardan el **nombre** de l
 | `stock` | INT | Nunca queda negativo (las sentencias lo impiden) |
 | `stock_minimo` | INT | Por omisión 5 |
 | `impuesto` | VARCHAR(10) | `general`, `especial` o `exento` (migración) |
+| `activo` | TINYINT(1) | 0 = dado de baja: no se vende ni se lista, pero conserva su historial (migración) |
 
 ### `clientes`
 
@@ -140,7 +141,7 @@ En la interfaz se llama **Categoría**. Los productos guardan el **nombre** de l
 | Columna | Tipo | Notas |
 | --- | --- | --- |
 | `id` | INT, autoincremental | Es el **número de ticket** (se muestra como 000054). La factura con CAI tiene su propio número en `fiscal_documentos` |
-| `fecha` | DATETIME | Índice `ix_ventas_fecha` |
+| `fecha` | DATETIME | Hora del servidor (`NOW()`), la misma que la de su factura. Índice `ix_ventas_fecha` |
 | `cliente_codigo` | VARCHAR(20), nulo | |
 | `cliente_nombre`, `cliente_ruc` | VARCHAR | Copia al momento de la venta |
 | `cajero` | VARCHAR(80) | Usuario que cobró |
@@ -260,7 +261,7 @@ Al iniciar, `BD.AsegurarEsquema`:
 | --- | --- |
 | `ventas` | `metodo_pago`, `estado`, `turno_id`, `anulada_por`, `anulada_fecha`, `anulada_motivo`, `uid` (con índice único `ux_ventas_uid`), `anulada_turno_id`, `impuesto_especial_porc`, `base_general`, `base_especial`, `base_exenta`, `isv_general`, `isv_especial` |
 | `detalle_venta` | `impuesto` |
-| `productos` | `costo`, `impuesto` |
+| `productos` | `costo`, `impuesto`, `activo` |
 | `usuarios` | `cambiar_clave`, `intentos_fallidos`, `bloqueado_hasta` |
 
 Los índices nuevos se agregan consultando `information_schema.STATISTICS`. Las migraciones solo agregan; nunca borran ni renombran columnas.

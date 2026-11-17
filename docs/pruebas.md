@@ -1,6 +1,6 @@
 # Pruebas
 
-El proyecto [`Pruebas/`](../Pruebas) usa MSTest y tiene **109 pruebas** en cuatro archivos. Corren en cada `push` a `main` en GitHub Actions, contra un MySQL 8.0 real.
+El proyecto [`Pruebas/`](../Pruebas) usa MSTest y tiene **119 pruebas** en cuatro archivos. Corren en cada `push` a `main` en GitHub Actions, contra un MySQL 8.0 real.
 
 ## Cómo correrlas
 
@@ -95,7 +95,11 @@ Las pruebas de base de datos usan un MySQL real:
 | `UnAdministradorDesactivado_PierdeElPermiso` | un administrador desactivado ya no puede hacer acciones de administrador |
 | `UnEmpleado_PuedeRecibirMercaderiaPeroNoAjustar` | un empleado puede registrar entradas pero no ajustes |
 | `UnAjuste_NoPuedeDejarStockNegativo` | un ajuste que dejaría el stock negativo se rechaza |
-| `EditarElStockDeUnProducto_QuedaEnElKardex` | editar el stock deja un movimiento "Ajuste" |
+| `EditarUnProducto_NoCambiaElStock` | editar un producto mientras se vende no cambia el stock ni deja ajustes |
+| `UnProductoNuevo_SuStockInicialQuedaComoEntrada` | el stock inicial de un producto nuevo queda como "Entrada" |
+| `AjustarPorConteo_SiElStockCambioMientrasSeContaba_NoAjusta` | si se vendió mientras se contaba, el ajuste se rechaza; con el stock al día, queda el "Ajuste" exacto |
+| `UnaEntradaNegativa_SeRechaza` | una entrada con cantidad negativa no baja el stock |
+| `EliminarUnProductoConVentas_LoDaDeBajaYLasDevolucionesFuncionan` | con historial se da de baja (no se vende, libera el código de barras, la devolución regresa el stock); sin historial se borra |
 | `EditarUnProductoQueNoExiste_DevuelveFalse` | actualizar un producto inexistente no crea uno nuevo |
 | `Caja_ElEsperadoSumaSoloElEfectivoDelTurno` | el resumen de caja suma solo el efectivo del turno abierto |
 | `VariasCajasVendenElUltimo_SoloUnaLoLogra` | varias ventas simultáneas del último artículo: solo una se guarda y el stock no queda negativo |
@@ -110,8 +114,13 @@ Las pruebas de base de datos usan un MySQL real:
 | `UnEmpleado_NoPuedeRestaurar` | un empleado no puede restaurar copias |
 | `LasCopiasViejasSeBorran` | solo se conservan las últimas N copias |
 | `VariasCajasAbrenALaVez_SoloSeAbreUnTurno` | seis computadoras abren la caja a la vez y queda un solo turno abierto |
-| `CerrarMientrasSeVende_ElCorteCuadraConLasVentasDelTurno` | se cierra la caja mientras otras 12 cobran: el efectivo esperado guardado es igual a la suma de las ventas del turno y ninguna venta se pierde |
+| `CerrarMientrasSeVende_ElCorteCuadraConLasVentasDelTurno` | se cierra la caja mientras otras 12 cobran: las que llegan después se rechazan, ninguna venta queda fuera del turno y el efectivo esperado es la suma exacta |
+| `VenderConLaCajaCerrada_SeRechazaSinGuardarNada` | sin turno abierto no se guarda la venta ni se toca el stock |
+| `LaVentaLlevaLaHoraDelServidor_AunqueLaPcTengaOtra` | con el reloj de la PC atrasado, la venta y el ticket llevan la hora del servidor |
+| `DosCajasVendenLosMismosProductosEnOrdenInverso_NingunaFalla` | 12 ventas a la vez con A+B y B+A terminan todas bien, sin bloqueos |
 | `UnMovimientoConLaCajaCerrada_SeRechaza` | no se registran entradas ni salidas sin un turno abierto |
+| `AnularSinMotivo_NoAnula` | sin motivo, la venta no se anula |
+| `NuncaQuedaElSistemaSinAdministrador` | no se puede desactivar ni pasar a empleado al último administrador activo; con otro, sí |
 | `LaConexionSeCifraSiElServidorLoPermite` | la conexión pide TLS por omisión |
 | `ConCai_LasFacturasSeNumeranSeguidas` | dos ventas reciben `…-00000001` y `…-00000002` con el CAI, el RTN y el ISV guardados |
 | `ConCai_UnaVentaQueFalla_NoGastaNumero` | una venta rechazada por falta de stock no consume número |
@@ -122,7 +131,8 @@ Las pruebas de base de datos usan un MySQL real:
 | `ConCai_LasTasasCambiadasEnOtraCaja_RechazanLaVenta` | si otra caja cambió el ISV, la venta calculada con la tasa vieja se rechaza |
 | `UnRangoQueSeCruza_NoSeRegistra`, `UnEmpleado_NoPuedeRegistrarCaiNiActivarLaFacturacion` | rangos encimados y CAI inválidos se rechazan; un empleado no administra la facturación |
 | `ElImpuestoDelProducto_SeGuardaYPasaAlDetalle` | el tipo de impuesto del producto se guarda y queda en el detalle de la venta |
-| `RestaurarUnaCopiaVieja_NoRetrocedeLaNumeracion` | tras restaurar una copia anterior, la próxima factura no repite números ya entregados |
+| `RestaurarUnaCopiaVieja_NoRetrocedeLaNumeracion` | tras restaurar una copia anterior, la próxima factura no repite números ya entregados y las facturas emitidas después siguen en el libro |
+| `RestaurarUnaCopiaVieja_UnaFacturaAnuladaSigueAnulada` | una factura anulada después de la copia sigue anulada, su venta también, y el stock devuelto cuadra con el kardex |
 
 ## Qué no cubren las pruebas automáticas
 

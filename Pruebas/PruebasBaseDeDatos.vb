@@ -76,6 +76,8 @@ Public Class PruebasBaseDeDatos
         End If
         Seguridad.UsuarioActual = "admin"
         Seguridad.TipoActual = "Administrador"
+        ' Sin caja abierta no se puede vender: cada prueba empieza con una.
+        If Caja.TurnoAbiertoId() = 0 Then Caja.Abrir(0D)
     End Sub
 
     ' ------------------------------------------------------------------ ayudas
@@ -207,7 +209,7 @@ Public Class PruebasBaseDeDatos
         Seguridad.UsuarioActual = "cajero"
         Seguridad.TipoActual = "Empleado"
 
-        Assert.ThrowsException(Of UnauthorizedAccessException)(Sub() Ventas.Anular(numero, ""))
+        Assert.ThrowsException(Of UnauthorizedAccessException)(Sub() Ventas.Anular(numero, "Sin permiso"))
         Assert.AreEqual("Completada", Ventas.Cargar(numero).Estado)
         Assert.AreEqual(8, Stock(codigo))
     End Sub
@@ -245,12 +247,63 @@ Public Class PruebasBaseDeDatos
     End Sub
 
     <TestMethod>
-    Public Sub EditarElStockDeUnProducto_QuedaEnElKardex()
+    Public Sub EditarUnProducto_NoCambiaElStock()
         Dim codigo As String = NuevoProducto(8)
-        Assert.IsTrue(Inventario.GuardarProducto(False, codigo, DBNull.Value, "Producto editado", "Editado", "Accesorios", 120D, 11, 2))
+        ' Mientras el administrador editaba (con 8 en pantalla), se vendieron 3.
+        Ventas.Guardar(Venta(codigo, 3, 100D), "")
+        Assert.IsTrue(Inventario.GuardarProducto(False, codigo, DBNull.Value, "Producto editado", "Editado", "Accesorios", 120D, 8, 2))
 
-        Assert.AreEqual(11, Stock(codigo))
-        Assert.AreEqual(1L, Contar("SELECT COUNT(*) FROM movimientos_inventario WHERE producto_codigo = @c AND tipo = 'Ajuste' AND cantidad = 3 AND stock_resultante = 11", "@c", codigo))
+        Assert.AreEqual(5, Stock(codigo), "La venta hecha durante la edición no se deshace.")
+        Assert.AreEqual(120D, Convert.ToDecimal(BD.Escalar("SELECT precio FROM productos WHERE codigo = @c", "@c", codigo)))
+        Assert.AreEqual(0L, Contar("SELECT COUNT(*) FROM movimientos_inventario WHERE producto_codigo = @c AND tipo = 'Ajuste'", "@c", codigo))
+    End Sub
+
+    <TestMethod>
+    Public Sub UnProductoNuevo_SuStockInicialQuedaComoEntrada()
+        Dim codigo As String = "PRN" & Guid.NewGuid().ToString("N").Substring(0, 8)
+        Assert.IsTrue(Inventario.GuardarProducto(True, codigo, DBNull.Value, "Nuevo", "Nuevo", "Accesorios", 10D, 7, 1))
+        Assert.AreEqual(1L, Contar("SELECT COUNT(*) FROM movimientos_inventario WHERE producto_codigo = @c AND tipo = 'Entrada' AND cantidad = 7", "@c", codigo))
+    End Sub
+
+    <TestMethod>
+    Public Sub AjustarPorConteo_SiElStockCambioMientrasSeContaba_NoAjusta()
+        Dim codigo As String = NuevoProducto(8)
+        Ventas.Guardar(Venta(codigo, 1, 100D), "")          ' se vendió uno mientras se contaba (se leyó 8)
+        Assert.ThrowsException(Of InvalidOperationException)(Function() Inventario.AjustarA(codigo, 6, 8, "Conteo"))
+        Assert.AreEqual(7, Stock(codigo))
+
+        Assert.AreEqual(-1, Inventario.AjustarA(codigo, 6, 7, "Conteo"))
+        Assert.AreEqual(6, Stock(codigo))
+        Assert.AreEqual(1L, Contar("SELECT COUNT(*) FROM movimientos_inventario WHERE producto_codigo = @c AND tipo = 'Ajuste' AND cantidad = -1 AND stock_resultante = 6", "@c", codigo))
+    End Sub
+
+    <TestMethod>
+    Public Sub UnaEntradaNegativa_SeRechaza()
+        Dim codigo As String = NuevoProducto(5)
+        Seguridad.UsuarioActual = "cajero"
+        Seguridad.TipoActual = "Empleado"
+        Assert.ThrowsException(Of ArgumentException)(Function() Inventario.Mover(codigo, "Entrada", -3, "Prueba"))
+        Assert.AreEqual(5, Stock(codigo))
+    End Sub
+
+    <TestMethod>
+    Public Sub EliminarUnProductoConVentas_LoDaDeBajaYLasDevolucionesFuncionan()
+        Dim codigo As String = NuevoProducto(5)
+        BD.Ejecutar("UPDATE productos SET codigo_barras = @b WHERE codigo = @c", "@b", "BAR" & codigo, "@c", codigo)
+        Dim numero As Integer = Ventas.Guardar(Venta(codigo, 2, 100D), "")
+
+        Assert.IsFalse(Inventario.EliminarProducto(codigo), "Con historial no se borra.")
+        Assert.AreEqual(0L, Contar("SELECT activo FROM productos WHERE codigo = @c", "@c", codigo))
+        Assert.AreEqual(0L, Contar("SELECT COUNT(*) FROM productos WHERE codigo_barras = @b", "@b", "BAR" & codigo), "El código de barras queda libre.")
+        Assert.ThrowsException(Of InvalidOperationException)(Function() Ventas.Guardar(Venta(codigo, 1, 100D), ""), "Ya no se vende.")
+
+        Ventas.Anular(numero, "Devolución")
+        Assert.AreEqual(5, Stock(codigo), "La devolución regresa el stock aunque esté de baja.")
+
+        Dim sinHistorial As String = "PRS" & Guid.NewGuid().ToString("N").Substring(0, 8)
+        BD.Ejecutar("INSERT INTO productos (codigo, descripcion, precio, stock) VALUES (@c, 'Sin uso', 1, 0)", "@c", sinHistorial)
+        Assert.IsTrue(Inventario.EliminarProducto(sinHistorial))
+        Assert.AreEqual(0L, Contar("SELECT COUNT(*) FROM productos WHERE codigo = @c", "@c", sinHistorial))
     End Sub
 
     <TestMethod>
@@ -356,15 +409,55 @@ Public Class PruebasBaseDeDatos
                                                          Ventas.Guardar(Venta(codigo, 1, 10D), "")
                                                      End If
                                                  End Sub)
-        Assert.AreEqual(13, lograron)
+        Assert.IsNotNull(cierre)
 
-        ' El corte guardado es exactamente la suma de las ventas que quedaron en ese turno;
-        ' las que llegaron después del cierre quedaron fuera de él, sin perderse ninguna.
+        ' Las ventas que llegaron después del cierre se rechazaron (la caja estaba cerrada):
+        ' todas las que se guardaron están en el turno, y el corte es exactamente su suma.
+        Dim vendidas As Long = Contar("SELECT COUNT(DISTINCT venta_id) FROM detalle_venta WHERE producto_codigo = @c", "@c", codigo)
+        Assert.AreEqual(CLng(lograron - 1), vendidas)
+        Assert.AreEqual(0L, Contar("SELECT COUNT(*) FROM ventas v JOIN detalle_venta d ON d.venta_id = v.id " &
+                                   "WHERE d.producto_codigo = @c AND (v.turno_id IS NULL OR v.turno_id <> @t)", "@c", codigo, "@t", turno),
+                        "Ninguna venta queda fuera del turno.")
+        Assert.AreEqual(CLng(100 - vendidas), CLng(Stock(codigo)))
         Dim enElTurno As Decimal = Convert.ToDecimal(BD.Escalar("SELECT IFNULL(SUM(total), 0) FROM ventas WHERE turno_id = @t", "@t", turno))
         Assert.AreEqual(enElTurno, cierre.VentasEfectivo)
         Assert.AreEqual(enElTurno, Convert.ToDecimal(BD.Escalar("SELECT efectivo_esperado FROM turnos_caja WHERE id = @t", "@t", turno)))
-        Assert.AreEqual(12L, Contar("SELECT COUNT(DISTINCT venta_id) FROM detalle_venta WHERE producto_codigo = @c", "@c", codigo))
         Assert.AreEqual(0, Caja.TurnoAbiertoId())
+    End Sub
+
+    <TestMethod>
+    Public Sub VenderConLaCajaCerrada_SeRechazaSinGuardarNada()
+        If Caja.TurnoAbiertoId() > 0 Then Caja.Cerrar(0D, "Cierre previo de la prueba")
+        Dim codigo As String = NuevoProducto(5)
+        Dim antes As Long = Contar("SELECT COUNT(*) FROM ventas")
+        Assert.ThrowsException(Of InvalidOperationException)(Function() Ventas.Guardar(Venta(codigo, 1, 100D), ""))
+        Assert.AreEqual(antes, Contar("SELECT COUNT(*) FROM ventas"))
+        Assert.AreEqual(5, Stock(codigo))
+    End Sub
+
+    <TestMethod>
+    Public Sub LaVentaLlevaLaHoraDelServidor_AunqueLaPcTengaOtra()
+        Dim t As DatosTicket = Venta(NuevoProducto(5), 1, 100D)
+        t.Fecha = New DateTime(2001, 1, 1)                  ' reloj de la PC muy atrasado
+        Dim numero As Integer = Ventas.Guardar(t, "")
+        Dim guardada As DateTime = Convert.ToDateTime(BD.Escalar("SELECT fecha FROM ventas WHERE id = @id", "@id", numero))
+        Dim servidor As DateTime = Convert.ToDateTime(BD.Escalar("SELECT NOW()"))
+        Assert.IsTrue(Math.Abs((servidor - guardada).TotalMinutes) < 1, "Fecha guardada: " & guardada.ToString("s"))
+        Assert.AreEqual(guardada, t.Fecha, "El ticket se imprime con la misma fecha.")
+    End Sub
+
+    <TestMethod>
+    Public Sub DosCajasVendenLosMismosProductosEnOrdenInverso_NingunaFalla()
+        Dim a As String = NuevoProducto(100)
+        Dim b As String = NuevoProducto(100)
+        Dim lograron As Integer = EnParalelo(12, Sub(n)
+                                                     Dim t As DatosTicket = Venta(If(n Mod 2 = 0, a, b), 1, 10D)
+                                                     t.Lineas.Add(New LineaVenta() With {.Codigo = If(n Mod 2 = 0, b, a), .Descripcion = "Otro", .Cantidad = 1, .Precio = 10D})
+                                                     Ventas.Guardar(t, "")
+                                                 End Sub)
+        Assert.AreEqual(12, lograron)
+        Assert.AreEqual(88, Stock(a))
+        Assert.AreEqual(88, Stock(b))
     End Sub
 
     <TestMethod>
@@ -420,6 +513,34 @@ Public Class PruebasBaseDeDatos
     Private Shared Sub CajaNueva(fondo As Decimal)
         If Caja.TurnoAbiertoId() > 0 Then Caja.Cerrar(0D, "Cierre previo de la prueba")
         Caja.Abrir(fondo)
+    End Sub
+
+    <TestMethod>
+    Public Sub AnularSinMotivo_NoAnula()
+        Dim numero As Integer = Ventas.Guardar(Venta(NuevoProducto(5), 1, 100D), "")
+        Assert.ThrowsException(Of ArgumentException)(Sub() Ventas.Anular(numero, "  "))
+        Assert.AreEqual("Completada", Ventas.Cargar(numero).Estado)
+    End Sub
+
+    <TestMethod>
+    Public Sub NuncaQuedaElSistemaSinAdministrador()
+        Dim admin As String = Convert.ToString(BD.Escalar("SELECT codigo FROM usuarios WHERE nombre = 'admin'"))
+        BD.Ejecutar("UPDATE usuarios SET activo = 0 WHERE tipo = 'Administrador' AND nombre <> 'admin'")
+        Assert.ThrowsException(Of InvalidOperationException)(Sub() Seguridad.CambiarEstadoUsuario(admin, False))
+        Assert.ThrowsException(Of InvalidOperationException)(Sub() Seguridad.ActualizarUsuario(admin, "admin", ClaveAdmin, "Empleado", False))
+        Assert.AreEqual(1L, Contar("SELECT activo FROM usuarios WHERE codigo = @c", "@c", admin))
+        Assert.AreEqual("Administrador", Convert.ToString(BD.Escalar("SELECT tipo FROM usuarios WHERE codigo = @c", "@c", admin)))
+
+        ' Con otro administrador activo, sí se puede.
+        Dim otro As String = "UR9" & (_siguiente + 100).ToString()
+        BD.Ejecutar("INSERT INTO usuarios (codigo, nombre, clave_hash, tipo) VALUES (@c, @n, @h, 'Administrador')",
+                    "@c", otro, "@n", "admin2_" & otro, "@h", Seguridad.CrearHash("otra-clave-larga"))
+        Try
+            Seguridad.CambiarEstadoUsuario(otro, False)
+            Assert.AreEqual(0L, Contar("SELECT activo FROM usuarios WHERE codigo = @c", "@c", otro))
+        Finally
+            BD.Ejecutar("DELETE FROM usuarios WHERE codigo = @c", "@c", otro)
+        End Try
     End Sub
 
     <TestMethod>
@@ -742,6 +863,27 @@ Public Class PruebasBaseDeDatos
                 "WHERE a.punto_emision = @p ORDER BY d.correlativo", "@p", AppConfig.FiscalPuntoEmision)
             CollectionAssert.AreEqual(New Integer() {1, 2, 3, 4}, correlativos.Rows.Cast(Of DataRow)().Select(Function(r) Convert.ToInt32(r(0))).ToArray())
             Assert.AreEqual(1L, Contar("SELECT COUNT(*) FROM fiscal_documentos WHERE venta_id = @v", "@v", n), "La venta nueva no toma el número de otra ya facturada.")
+        Finally
+            ApagarFiscal()
+        End Try
+    End Sub
+
+    <TestMethod>
+    Public Sub RestaurarUnaCopiaVieja_UnaFacturaAnuladaSigueAnulada()
+        PrenderFiscal(1, 100)
+        Try
+            Dim codigo As String = NuevoProducto(10)
+            Dim numero As Integer = Ventas.Guardar(VentaFiscal(codigo, 2, 100D), "")
+            Dim archivo As String = Respaldo.CrearEnCarpeta("prueba-anulada")
+            Ventas.Anular(numero, "Devolución")              ' después de la copia
+
+            Respaldo.Restaurar(archivo)
+
+            Assert.AreEqual("Anulada", Ventas.Cargar(numero).Fiscal.Estado, "El número anulado no vuelve a valer.")
+            Assert.AreEqual("Anulada", Ventas.Cargar(numero).Estado)
+            Assert.AreEqual(10, Stock(codigo), "La mercadería devuelta vuelve al stock.")
+            Assert.AreEqual(CLng(Stock(codigo)), Contar(
+                "SELECT stock_resultante FROM movimientos_inventario WHERE producto_codigo = @c ORDER BY id DESC LIMIT 1", "@c", codigo))
         Finally
             ApagarFiscal()
         End Try

@@ -285,7 +285,7 @@ Public Class PuntoDeVenta
         Dim encontrados As DataTable
         Try
             encontrados = BD.Consultar(
-                "SELECT codigo, descripcion, precio, stock, impuesto FROM productos WHERE codigo = @c OR codigo_barras = @c LIMIT 1", "@c", texto)
+                "SELECT codigo, descripcion, precio, stock, impuesto FROM productos WHERE (codigo = @c OR codigo_barras = @c) AND activo = 1 LIMIT 1", "@c", texto)
         Catch ex As Exception
             Return New ResultadoLectura(False, BD.MensajeError(ex))
         End Try
