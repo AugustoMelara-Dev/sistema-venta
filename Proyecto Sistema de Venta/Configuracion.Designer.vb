@@ -117,7 +117,7 @@ Partial Class Configuracion
         Me.lblTituloBd.Name = "lblTituloBd"
         Me.lblTituloBd.Size = New System.Drawing.Size(400, 22)
         Me.lblTituloBd.TabIndex = 2
-        Me.lblTituloBd.Text = "Base de datos MySQL"
+        Me.lblTituloBd.Text = "Servidor de datos"
         '
         'lblServidor
         '
@@ -162,7 +162,7 @@ Partial Class Configuracion
         Me.lblUsuarioBd.Name = "lblUsuarioBd"
         Me.lblUsuarioBd.Size = New System.Drawing.Size(150, 18)
         Me.lblUsuarioBd.TabIndex = 7
-        Me.lblUsuarioBd.Text = "Usuario de MySQL"
+        Me.lblUsuarioBd.Text = "Usuario"
         '
         'txtUsuarioBd
         '
@@ -180,7 +180,7 @@ Partial Class Configuracion
         Me.lblClaveBd.Name = "lblClaveBd"
         Me.lblClaveBd.Size = New System.Drawing.Size(150, 18)
         Me.lblClaveBd.TabIndex = 9
-        Me.lblClaveBd.Text = "Clave de MySQL"
+        Me.lblClaveBd.Text = "Contraseña"
         '
         'txtClaveBd
         '
@@ -222,7 +222,7 @@ Partial Class Configuracion
         Me.btnProbar.Name = "btnProbar"
         Me.btnProbar.Size = New System.Drawing.Size(328, 34)
         Me.btnProbar.TabIndex = 13
-        Me.btnProbar.Text = "Probar conexión y crear la base"
+        Me.btnProbar.Text = "Probar conexión"
         '
         'lblBd
         '
@@ -231,7 +231,7 @@ Partial Class Configuracion
         Me.lblBd.Name = "lblBd"
         Me.lblBd.Size = New System.Drawing.Size(488, 36)
         Me.lblBd.TabIndex = 14
-        Me.lblBd.Text = "Con XAMPP: servidor localhost, puerto 3306, usuario root y clave vacía."
+        Me.lblBd.Text = "Si el servidor está en esta computadora (XAMPP): localhost, puerto 3306, usuario root y sin contraseña."
         '
         'gbNegocio
         '
@@ -267,7 +267,7 @@ Partial Class Configuracion
         Me.lblTituloNegocio.Name = "lblTituloNegocio"
         Me.lblTituloNegocio.Size = New System.Drawing.Size(480, 22)
         Me.lblTituloNegocio.TabIndex = 16
-        Me.lblTituloNegocio.Text = "Negocio y venta (lo que sale en el ticket)"
+        Me.lblTituloNegocio.Text = "Negocio"
         '
         'lblNegocio
         '
@@ -348,7 +348,7 @@ Partial Class Configuracion
         Me.lblMensaje.Name = "lblMensaje"
         Me.lblMensaje.Size = New System.Drawing.Size(150, 18)
         Me.lblMensaje.TabIndex = 25
-        Me.lblMensaje.Text = "Mensaje al pie"
+        Me.lblMensaje.Text = "Mensaje del ticket"
         '
         'txtMensaje
         '
@@ -366,7 +366,7 @@ Partial Class Configuracion
         Me.lblMoneda.Name = "lblMoneda"
         Me.lblMoneda.Size = New System.Drawing.Size(150, 18)
         Me.lblMoneda.TabIndex = 27
-        Me.lblMoneda.Text = "Símbolo de moneda"
+        Me.lblMoneda.Text = "Moneda"
         '
         'txtMoneda
         '
@@ -402,7 +402,7 @@ Partial Class Configuracion
         Me.lblDescuento.Name = "lblDescuento"
         Me.lblDescuento.Size = New System.Drawing.Size(150, 18)
         Me.lblDescuento.TabIndex = 31
-        Me.lblDescuento.Text = "Descuento opcional %"
+        Me.lblDescuento.Text = "Descuento %"
         '
         'txtDescuento
         '
@@ -471,14 +471,14 @@ Partial Class Configuracion
         Me.lblModo.Name = "lblModo"
         Me.lblModo.Size = New System.Drawing.Size(150, 18)
         Me.lblModo.TabIndex = 37
-        Me.lblModo.Text = "Forma de imprimir"
+        Me.lblModo.Text = "Tipo de impresora"
         '
         'cmbModo
         '
         Me.cmbModo.Font = New System.Drawing.Font("Segoe UI", 10!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
         Me.cmbModo.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList
         Me.cmbModo.FormattingEnabled = True
-        Me.cmbModo.Items.AddRange(New Object() {"Térmica directa (ESC/POS)", "Controlador de Windows"})
+        Me.cmbModo.Items.AddRange(New Object() {"Impresora de tickets (recomendado)", "Impresora normal de Windows"})
         Me.cmbModo.Location = New System.Drawing.Point(180, 84)
         Me.cmbModo.Name = "cmbModo"
         Me.cmbModo.Size = New System.Drawing.Size(328, 25)
@@ -587,7 +587,7 @@ Partial Class Configuracion
         Me.btnGuardar.Name = "btnGuardar"
         Me.btnGuardar.Size = New System.Drawing.Size(220, 40)
         Me.btnGuardar.TabIndex = 47
-        Me.btnGuardar.Text = "Guardar configuración"
+        Me.btnGuardar.Text = "Guardar"
         '
         'btnCerrar
         '

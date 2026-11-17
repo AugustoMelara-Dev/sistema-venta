@@ -56,7 +56,7 @@ Public NotInheritable Class LectorCodigos
         Try
             Return DirectCast(control.Invoke(manejador, codigo), ResultadoLectura)
         Catch ex As Exception
-            Return New ResultadoLectura(False, "Error en la computadora: " & ex.Message)
+            Return New ResultadoLectura(False, BD.MensajeError(ex, "No se pudo agregar. Intente de nuevo."))
         End Try
     End Function
 

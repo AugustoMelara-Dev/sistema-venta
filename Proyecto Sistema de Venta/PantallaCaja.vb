@@ -1,4 +1,4 @@
-''' <summary>
+﻿''' <summary>
 ''' Caja: abrir el turno con un fondo inicial, registrar entradas y salidas de efectivo,
 ''' ver cuánto debería haber en el cajón y cerrar el turno contando el dinero (arqueo).
 ''' </summary>
@@ -77,6 +77,8 @@ Public Class PantallaCaja
 
         _gMovs = Ui.Grilla()
         _gTurnos = Ui.Grilla()
+        Tema.MensajeVacia(_gMovs, "Todavía no hay movimientos en este turno.")
+        Tema.MensajeVacia(_gTurnos, "Todavía no hay turnos cerrados.")
         AddHandler _gMovs.DataBindingComplete, AddressOf PintarMovimientos
         AddHandler _gTurnos.DataBindingComplete, AddressOf PintarTurnos
         _btnReimprimir = Ui.Boton("Reimprimir corte", Ui.EstiloBoton.Secundario, Tema.IcoImprimir, 160)
@@ -174,7 +176,7 @@ Public Class PantallaCaja
                 datos.Add(New KeyValuePair(Of String, String)("Ventas por transferencia", d(r.VentasTransferencia)))
                 datos.Add(New KeyValuePair(Of String, String)("Entradas de efectivo", d(r.Entradas)))
                 datos.Add(New KeyValuePair(Of String, String)("Salidas de efectivo", If(r.Salidas > 0, "-", "") & d(r.Salidas)))
-                datos.Add(New KeyValuePair(Of String, String)("Ventas (anuladas)", r.Ventas.ToString() & " (" & r.Anuladas.ToString() & ")"))
+                datos.Add(New KeyValuePair(Of String, String)("Ventas", r.Ventas.ToString() & If(r.Anuladas > 0, "  (" & r.Anuladas.ToString() & If(r.Anuladas = 1, " anulada)", " anuladas)"), "")))
                 _esperado.Text = d(r.Esperado)
                 _esperado.ForeColor = Tema.Texto
 
@@ -316,7 +318,7 @@ Public Class PantallaCaja
                 ImpresorTicket.Imprimir(renglones)
                 Return
             Catch ex As Exception
-                Util.Advertir("No se pudo imprimir el corte: " & ex.Message & vbCrLf & "Se mostrará en pantalla.", "Caja")
+                Util.Advertir("No se pudo imprimir el corte. " & BD.MensajeError(ex, "Revise que la impresora esté encendida, conectada y con papel.") & vbCrLf & "Se mostrará en pantalla.", "Caja")
             End Try
         End If
         ImpresorTicket.VistaPrevia(Me, renglones)

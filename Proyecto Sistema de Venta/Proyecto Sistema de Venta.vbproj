@@ -15,6 +15,7 @@
     <TargetFrameworkProfile />
     <GenerateManifests>false</GenerateManifests>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>icono.ico</ApplicationIcon>
     <SignManifests>false</SignManifests>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
@@ -235,6 +236,7 @@
       <LastGenOutput>Settings.Designer.vb</LastGenOutput>
     </None>
     <None Include="app.manifest" />
+    <Content Include="icono.ico" />
     <None Include="App.config" />
     <None Include="packages.config" />
   </ItemGroup>

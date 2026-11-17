@@ -135,7 +135,7 @@ Partial Class Usuarios
         Me.lblTipo.Name = "lblTipo"
         Me.lblTipo.Size = New System.Drawing.Size(200, 18)
         Me.lblTipo.TabIndex = 8
-        Me.lblTipo.Text = "Tipo de usuario"
+        Me.lblTipo.Text = "Rol"
         '
         'cmbtipousuario
         '
@@ -174,7 +174,7 @@ Partial Class Usuarios
         Me.btnnuevo.Name = "btnnuevo"
         Me.btnnuevo.Size = New System.Drawing.Size(150, 36)
         Me.btnnuevo.TabIndex = 11
-        Me.btnnuevo.Text = "Limpiar"
+        Me.btnnuevo.Text = "Nuevo"
         '
         'lblAyuda
         '
@@ -183,7 +183,7 @@ Partial Class Usuarios
         Me.lblAyuda.Name = "lblAyuda"
         Me.lblAyuda.Size = New System.Drawing.Size(308, 48)
         Me.lblAyuda.TabIndex = 12
-        Me.lblAyuda.Text = "Para cambiar una contraseña, elija el usuario en la lista, escriba la nueva y presione Guardar."
+        Me.lblAyuda.Text = "Para cambiar una contraseña, elija el usuario en la lista, escriba la nueva y presione Guardar. La persona deberá cambiarla al entrar."
         '
         'PanelLista
         '

@@ -112,18 +112,17 @@ Public Class VentanaPrincipal
         ActualizarEstado()
     End Sub
 
+    ''' <summary>Barra inferior: solo lo que le sirve a quien vende (nada de datos técnicos).</summary>
     Private Sub ActualizarEstado()
-        Dim impresora As String = If(AppConfig.ImpresoraNombre = "", "sin configurar", AppConfig.ImpresoraNombre)
-        Dim estadoCaja As String
+        Dim partes As New List(Of String)()
         Try
-            estadoCaja = If(Caja.TurnoAbiertoId() > 0, "abierta", "cerrada")
+            partes.Add(If(Caja.TurnoAbiertoId() > 0, "Caja abierta", "Caja cerrada"))
         Catch
-            estadoCaja = "sin datos"
+            partes.Add("Sin conexión con el servidor")
         End Try
-        lblEstado.Text = "MySQL: " & AppConfig.BdServidor & " / " & AppConfig.BdNombre &
-                         "     ·     Caja: " & estadoCaja &
-                         "     ·     Impresora de tickets: " & impresora &
-                         "     ·     Lector con celular: " & If(ServidorEscaner.Activo, "encendido", "apagado")
+        partes.Add(If(AppConfig.ImpresoraNombre = "", "Sin impresora de tickets", "Impresora lista"))
+        If ServidorEscaner.Activo Then partes.Add("Lector con celular encendido")
+        lblEstado.Text = String.Join("     ·     ", partes)
     End Sub
 
     Private Sub VentanaPrincipal_FormClosed(sender As Object, e As FormClosedEventArgs) Handles MyBase.FormClosed

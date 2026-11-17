@@ -1,4 +1,4 @@
-''' <summary>
+﻿''' <summary>
 ''' Inventario: existencias con filtros, entrada de mercadería, ajuste por conteo físico
 ''' y el kardex (historial de movimientos) del producto elegido.
 ''' </summary>
@@ -19,14 +19,14 @@ Public Class PantallaInventario
         Text = "Inventario"
 
         Dim titulo As Label = Ui.Titulo("Inventario")
-        Dim sub1 As Label = Ui.Etiqueta("Existencias, entradas de mercadería, ajustes por conteo y kardex de cada producto.", True, 9.5F)
+        Dim sub1 As Label = Ui.Etiqueta("Existencias, entradas de mercadería, ajustes por conteo y movimientos de cada producto.", True, 9.5F)
         sub1.Dock = DockStyle.Top : sub1.Height = 22
 
         ' ---- Barra de herramientas
-        _buscar.Width = 260
+        _buscar.Width = 300
         _buscar.Font = New Font("Segoe UI", 10.5F)
         _buscar.Margin = New Padding(0, 4, 12, 0)
-        SetCue(_buscar, "Buscar por código, nombre o código de barras")
+        SetCue(_buscar, "Buscar producto o código")
         AddHandler _buscar.TextChanged, Sub(s As Object, e As EventArgs)
                                             _espera.Stop()
                                             _espera.Start()
@@ -80,6 +80,8 @@ Public Class PantallaInventario
         ' ---- Productos y kardex
         _gProductos = Ui.Grilla()
         _gKardex = Ui.Grilla()
+        Tema.MensajeVacia(_gProductos, "Ningún producto coincide con la búsqueda.")
+        Tema.MensajeVacia(_gKardex, "Elija un producto para ver sus movimientos.")
         AddHandler _gProductos.DataBindingComplete, AddressOf PintarProductos
         AddHandler _gProductos.SelectionChanged, Sub(s As Object, e As EventArgs) CargarKardex()
         AddHandler _gKardex.DataBindingComplete, AddressOf PintarKardex
@@ -91,7 +93,7 @@ Public Class PantallaInventario
         Dim tKardex As Panel = Ui.Tarjeta()
         tKardex.Dock = DockStyle.Right
         tKardex.Width = 520
-        _tituloKardex = Ui.Etiqueta("Kardex", False, 10.5F, True)
+        _tituloKardex = Ui.Etiqueta("Movimientos", False, 10.5F, True)
         _tituloKardex.Dock = DockStyle.Top : _tituloKardex.Height = 30
         _tituloKardex.AutoEllipsis = True
         tKardex.Controls.Add(_gKardex)
@@ -164,9 +166,9 @@ Public Class PantallaInventario
             _gProductos.DataSource = t
             Ui.ColumnasDinero(_gProductos, "Precio", "Valor")
             Ui.ColumnasNumero(_gProductos, "Stock", "Mínimo")
-            _gProductos.Columns("Código").FillWeight = 80
-            _gProductos.Columns("Descripción").FillWeight = 160
-            _gProductos.Columns("Categoría").FillWeight = 84
+            _gProductos.Columns("Código").FillWeight = 95
+            _gProductos.Columns("Descripción").FillWeight = 220
+            _gProductos.Columns("Categoría").FillWeight = 125
             _gProductos.Columns("Estado").FillWeight = 124
             _gProductos.Columns("Mínimo").FillWeight = 76
 
@@ -200,11 +202,11 @@ Public Class PantallaInventario
     Private Sub CargarKardex()
         Dim codigo As String = CodigoElegido()
         If codigo Is Nothing Then
-            _tituloKardex.Text = "Kardex"
+            _tituloKardex.Text = "Movimientos"
             _gKardex.DataSource = Nothing
             Return
         End If
-        _tituloKardex.Text = "Kardex · " & Convert.ToString(_gProductos.CurrentRow.Cells("Descripción").Value)
+        _tituloKardex.Text = "Movimientos · " & Convert.ToString(_gProductos.CurrentRow.Cells("Descripción").Value)
         Try
             _gKardex.DataSource = BD.Consultar(
                 "SELECT fecha AS 'Fecha', tipo AS 'Tipo', cantidad AS 'Cant.', stock_resultante AS 'Saldo', referencia AS 'Referencia', usuario AS 'Usuario' " &

@@ -6,15 +6,24 @@ Public Class Usuarios
 
     Private Sub Usuarios_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         Util.PrepararGrilla(dgvUsuarios)
-        cmbtipousuario.SelectedItem = "Empleado"
+        ' El código se asigna solo: no se muestra.
+        Dim delta As Integer = label12.Top - Label7.Top
+        Label7.Visible = False
+        txtcodigousuario.Visible = False
+        For Each c As Control In New Control() {label12, txtnombreusuario, label5, txtclaveusuario, lblTipo, cmbtipousuario, btnGuardar, btnnuevo, lblAyuda}
+            c.Top -= delta
+        Next
+        PanelForm.Height -= delta
         CargarLista()
+        Limpiar()
     End Sub
 
     Private Sub CargarLista()
         Try
             dgvUsuarios.DataSource = BD.Consultar(
-                "SELECT codigo AS 'Código', nombre AS 'Usuario', tipo AS 'Tipo', " &
-                "IF(activo = 1, 'Activo', 'Desactivado') AS 'Estado' FROM usuarios ORDER BY codigo")
+                "SELECT codigo AS 'Código', nombre AS 'Usuario', tipo AS 'Rol', " &
+                "IF(activo = 1, 'Activo', 'Desactivado') AS 'Estado' FROM usuarios ORDER BY nombre")
+            dgvUsuarios.Columns("Código").Visible = False
         Catch ex As Exception
             Util.Advertir(BD.MensajeError(ex), "Usuarios")
         End Try
@@ -43,7 +52,7 @@ Public Class Usuarios
         If fila Is Nothing OrElse e.RowIndex < 0 Then Return
         txtcodigousuario.Text = Convert.ToString(fila.Cells("Código").Value)
         txtnombreusuario.Text = Convert.ToString(fila.Cells("Usuario").Value)
-        cmbtipousuario.SelectedItem = Convert.ToString(fila.Cells("Tipo").Value)
+        cmbtipousuario.SelectedItem = Convert.ToString(fila.Cells("Rol").Value)
         txtclaveusuario.Text = ""
         txtclaveusuario.Focus()
     End Sub
@@ -53,7 +62,7 @@ Public Class Usuarios
         Dim nombre As String = txtnombreusuario.Text.Trim()
         Dim clave As String = txtclaveusuario.Text
         If codigo = "" OrElse nombre = "" Then
-            Util.Advertir("Escriba el código y el nombre del usuario.", "Usuarios")
+            Util.Advertir("Escriba el nombre de usuario.", "Usuarios")
             Return
         End If
         If clave.Length < Seguridad.LargoMinimoClave Then
@@ -62,7 +71,7 @@ Public Class Usuarios
             Return
         End If
         If cmbtipousuario.SelectedItem Is Nothing Then
-            Util.Advertir("Seleccione el tipo de usuario.", "Usuarios")
+            Util.Advertir("Elija el rol del usuario.", "Usuarios")
             Return
         End If
         Dim tipo As String = cmbtipousuario.SelectedItem.ToString()
@@ -73,7 +82,7 @@ Public Class Usuarios
             Seguridad.ExigirAdministrador("administrar usuarios")
             Dim existe As Boolean = Convert.ToInt64(BD.Escalar("SELECT COUNT(*) FROM usuarios WHERE codigo = @c", "@c", codigo)) > 0
             If existe Then
-                If Not Util.Confirmar("Ya existe el usuario con código " & codigo & ". ¿Actualizar su nombre, contraseña y tipo?", "Usuarios") Then Return
+                If Not Util.Confirmar("¿Guardar los cambios de """ & nombre & """ (nombre, contraseña y rol)?", "Usuarios") Then Return
                 BD.Ejecutar("UPDATE usuarios SET nombre = @n, clave_hash = @h, tipo = @t, cambiar_clave = @x WHERE codigo = @c",
                             "@n", nombre, "@h", Seguridad.CrearHash(clave), "@t", tipo, "@x", debeCambiar, "@c", codigo)
                 Util.Informar("Usuario actualizado.", "Usuarios")
@@ -112,9 +121,15 @@ Public Class Usuarios
 
     Private Sub Limpiar()
         txtclaveusuario.Text = ""
-        txtcodigousuario.Text = ""
         txtnombreusuario.Text = ""
-        txtcodigousuario.Focus()
+        cmbtipousuario.SelectedItem = "Empleado"
+        Try
+            txtcodigousuario.Text = Util.SiguienteCodigo("usuarios", "UR")
+        Catch ex As Exception
+            txtcodigousuario.Text = ""
+        End Try
+        dgvUsuarios.ClearSelection()
+        txtnombreusuario.Focus()
     End Sub
 
     Private Sub btnnuevo_Click(sender As Object, e As EventArgs) Handles btnnuevo.Click

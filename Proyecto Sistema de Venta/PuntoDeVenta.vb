@@ -37,6 +37,8 @@ Public Class PuntoDeVenta
         End If
         chkImprimir.Checked = ImpresorTicket.HayImpresora
         CrearSelectorPago()
+        AcomodarTotales()
+        CrearAvisoCarritoVacio()
         TxtDescuento.AccessibleName = "Monto del descuento"
         LectorCodigos.Registrar(Me, AddressOf CodigoDesdeCelular)
         ActualizarEstadoLector()
@@ -47,6 +49,39 @@ Public Class PuntoDeVenta
 
     Private Sub PuntoDeVenta_Disposed(sender As Object, e As EventArgs) Handles Me.Disposed
         LectorCodigos.Quitar(Me)
+    End Sub
+
+    ''' <summary>Los montos calculados se leen como texto, no como campos para escribir.</summary>
+    Private Sub AcomodarTotales()
+        For Each t As TextBox In New TextBox() {TxtSubTotal, TxtDescuento, TxtImpuesto, txtcambio}
+            t.BorderStyle = BorderStyle.None
+            t.BackColor = PanelTotales.BackColor
+            t.TabStop = False
+            t.TextAlign = HorizontalAlignment.Right
+        Next
+        txtcambio.ForeColor = Tema.Exito
+    End Sub
+
+    Private _carritoVacio As Label
+
+    ''' <summary>Con el carrito vacío, en lugar de una tabla en blanco se dice qué hacer.</summary>
+    Private Sub CrearAvisoCarritoVacio()
+        _carritoVacio = New Label()
+        _carritoVacio.Text = "Escanee un producto o escriba su código o nombre arriba."
+        _carritoVacio.TextAlign = ContentAlignment.MiddleCenter
+        _carritoVacio.ForeColor = Tema.Tenue
+        _carritoVacio.BackColor = DataGridView1.BackgroundColor
+        _carritoVacio.Font = New Font("Segoe UI", 11.0F)
+        _carritoVacio.Cursor = Cursors.IBeam
+        AddHandler _carritoVacio.Click, Sub(s As Object, ev As EventArgs) TxtCodigoP.Select()
+        DataGridView1.Controls.Add(_carritoVacio)
+        Tema.MensajeVacia(DataGridView1, "")
+        Dim acomodar = Sub()
+                           Dim arriba As Integer = DataGridView1.ColumnHeadersHeight
+                           _carritoVacio.SetBounds(0, arriba, DataGridView1.ClientSize.Width, Math.Max(0, DataGridView1.ClientSize.Height - arriba))
+                       End Sub
+        AddHandler DataGridView1.Resize, Sub(s As Object, ev As EventArgs) acomodar()
+        acomodar()
     End Sub
 
     Private Sub ConfigurarCarrito()
@@ -202,7 +237,7 @@ Public Class PuntoDeVenta
         Try
             lblFactura.Text = "Factura N° " & Ventas.SiguienteNumero().ToString("000000")
         Catch ex As Exception
-            lblFactura.Text = "Sin conexión a MySQL"
+            lblFactura.Text = "Sin conexión"
             Avisar(BD.MensajeError(ex), False)
         End Try
     End Sub
@@ -412,7 +447,8 @@ Public Class PuntoDeVenta
         TxtSubTotal.Text = _subtotal.ToString("N2")
         TxtDescuento.Text = If(_descuento > 0, "-" & _descuento.ToString("N2"), 0D.ToString("N2"))
         TxtImpuesto.Text = _impuesto.ToString("N2")
-        TxtTotal.Text = _total.ToString("N2")
+        TxtTotal.Text = ImpresorTicket.Dinero(_total)
+        If _carritoVacio IsNot Nothing Then _carritoVacio.Visible = (_carrito.Rows.Count = 0)
         CalcularCambio()
     End Sub
 
@@ -550,7 +586,7 @@ Public Class PuntoDeVenta
             Try
                 ImpresorTicket.Imprimir(ImpresorTicket.Componer(ticket), AppConfig.AbrirCajon)
             Catch ex As Exception
-                aviso &= vbCrLf & "No se imprimió el ticket: " & ex.Message
+                aviso &= vbCrLf & "No se imprimió el ticket. " & BD.MensajeError(ex, "Revise que la impresora esté encendida, conectada y con papel.")
                 bien = False
             End Try
         End If
@@ -638,10 +674,10 @@ Public Class PuntoDeVenta
 
     Private Sub ActualizarEstadoLector()
         If ServidorEscaner.Activo Then
-            lblEstado.Text = "Lector con celular: ENCENDIDO." & Atajos
+            lblEstado.Text = "Lector con celular encendido." & Atajos
             lblEstado.ForeColor = ColorBien
         Else
-            lblEstado.Text = "Lector con celular: apagado." & Atajos
+            lblEstado.Text = Atajos.TrimStart(ChrW(13), ChrW(10))
             lblEstado.ForeColor = Tema.Tenue
         End If
     End Sub

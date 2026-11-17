@@ -9,6 +9,8 @@ Public Class ReporteVentas
     Private Sub ReporteVentas_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         Util.PrepararGrilla(dgvVentas)
         Util.PrepararGrilla(dgvDetalle)
+        Tema.MensajeVacia(dgvVentas, "No hay ventas en esas fechas.")
+        Tema.MensajeVacia(dgvDetalle, "Elija una venta para ver sus productos.")
         label8.Text = "Historial de ventas"
 
         ' Botón para anular (solo administradores), debajo de Exportar.
@@ -178,7 +180,7 @@ Public Class ReporteVentas
             End If
             ImpresorTicket.Imprimir(renglones)
         Catch ex As Exception
-            Util.Advertir("No se pudo imprimir." & vbCrLf & ex.Message, "Impresora")
+            Util.Advertir("No se pudo imprimir." & vbCrLf & BD.MensajeError(ex, "Revise que la impresora esté encendida, conectada y con papel."), "Impresora")
         End Try
     End Sub
 
@@ -236,7 +238,7 @@ Public Class ReporteVentas
                 File.WriteAllText(dialogo.FileName, sb.ToString(), New UTF8Encoding(True))
                 Util.Informar("Archivo guardado:" & vbCrLf & dialogo.FileName, "Reporte de ventas")
             Catch ex As Exception
-                Util.Advertir("No se pudo guardar el archivo." & vbCrLf & ex.Message, "Reporte de ventas")
+                Util.Advertir("No se pudo guardar el archivo." & vbCrLf & BD.MensajeError(ex, "Si el archivo está abierto en Excel, ciérrelo e intente de nuevo."), "Historial de ventas")
             End Try
         End Using
     End Sub

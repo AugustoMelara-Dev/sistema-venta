@@ -25,18 +25,20 @@ Public Class Login
             _baseLista = True
             lblEstado.Text = ""
             Try
-                If BD.UsarUsuarioPropio() Then
-                    lblEstado.Text = "Conexión segura lista: el programa ya no usa el usuario root de MySQL."
-                End If
+                BD.UsarUsuarioPropio()
             Catch ex As Exception
                 ' Si no se pudo (por ejemplo, permisos), se sigue trabajando como antes.
+                BD.Registrar(ex)
             End Try
         Catch ex As Exception
             _baseLista = False
-            lblEstado.Text = "Sin conexión a MySQL. Encienda MySQL (XAMPP) o revise ""Conexión MySQL""."
+            BD.Registrar(ex)
+            lblEstado.Text = BD.SinConexion
         Finally
             Cursor = Cursors.Default
         End Try
+        ' La conexión solo se ofrece cuando hace falta (la primera instalación o si el servidor no responde).
+        btnConexion.Visible = Not _baseLista
         Return _baseLista
     End Function
 
@@ -104,7 +106,7 @@ Public Class Login
             principal.Show()
             Me.Close()
         Catch ex As Exception
-            lblEstado.Text = "Error: " & BD.MensajeError(ex)
+            lblEstado.Text = BD.MensajeError(ex)
         End Try
     End Sub
 

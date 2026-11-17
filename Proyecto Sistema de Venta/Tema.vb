@@ -140,7 +140,24 @@ Public NotInheritable Class Tema
     End Property
 
     ''' <summary>Da el acabado a una pantalla y a todo lo que contiene. Se puede llamar más de una vez.</summary>
+    Private Shared _icono As Icon
+
+    ''' <summary>Ícono de la aplicación (el mismo del .exe), para todas las ventanas.</summary>
+    Public Shared ReadOnly Property IconoApp As Icon
+        Get
+            If _icono Is Nothing Then
+                Try
+                    _icono = Icon.ExtractAssociatedIcon(Application.ExecutablePath)
+                Catch ex As Exception
+                    _icono = Nothing
+                End Try
+            End If
+            Return _icono
+        End Get
+    End Property
+
     Public Shared Sub Aplicar(raiz As Control)
+        If TypeOf raiz Is Form AndAlso IconoApp IsNot Nothing Then DirectCast(raiz, Form).Icon = IconoApp
         If AltoContraste AndAlso TypeOf raiz Is Form Then ColoresDelSistema(raiz)
         For Each c As Control In raiz.Controls
             If AltoContraste Then ColoresDelSistema(c)
@@ -440,6 +457,30 @@ Public NotInheritable Class Tema
         fila.SelectionBackColor = If(AltoContraste, SystemColors.Highlight, Color.FromArgb(219, 234, 254))
         fila.SelectionForeColor = If(AltoContraste, SystemColors.HighlightText, Texto)
         fila.Padding = New Padding(6, 0, 6, 0)
+        AddHandler g.Paint, AddressOf PintarVacia
+        AddHandler g.DataBindingComplete, Sub(s As Object, e As DataGridViewBindingCompleteEventArgs) g.Invalidate()
+    End Sub
+
+    Private Shared ReadOnly _mensajesVacia As New System.Runtime.CompilerServices.ConditionalWeakTable(Of DataGridView, String)()
+
+    ''' <summary>Texto que muestra la tabla cuando no tiene filas (por omisión, "No hay nada para mostrar").</summary>
+    Public Shared Sub MensajeVacia(g As DataGridView, texto As String)
+        _mensajesVacia.Remove(g)
+        _mensajesVacia.Add(g, texto)
+        g.Invalidate()
+    End Sub
+
+    ''' <summary>Una tabla vacía dice que está vacía, en lugar de verse como un recuadro en blanco.</summary>
+    Private Shared Sub PintarVacia(sender As Object, e As PaintEventArgs)
+        Dim g As DataGridView = DirectCast(sender, DataGridView)
+        If g.Rows.Count > 0 OrElse g.ColumnCount = 0 Then Return
+        Dim texto As String = Nothing
+        If Not _mensajesVacia.TryGetValue(g, texto) Then texto = "No hay nada para mostrar."
+        If texto = "" Then Return
+        Dim arriba As Integer = If(g.ColumnHeadersVisible, g.ColumnHeadersHeight, 0)
+        Dim zona As New Rectangle(0, arriba, g.ClientSize.Width, Math.Min(g.ClientSize.Height - arriba, CInt(120 * g.DeviceDpi / 96.0)))
+        TextRenderer.DrawText(e.Graphics, texto, New Font("Segoe UI", 10.0F), zona, Tenue,
+                              TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter Or TextFormatFlags.WordBreak)
     End Sub
 
 End Class

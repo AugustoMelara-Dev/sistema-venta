@@ -327,7 +327,8 @@ Public NotInheritable Class ServidorEscaner
                     Return Texto("404 Not Found", "text/plain", "No existe")
             End Select
         Catch ex As Exception
-            Return Json(False, Nothing, "Error: " & ex.Message)
+            BD.Registrar(ex)
+            Return Json(False, Nothing, "No se pudo leer. Intente de nuevo.")
         End Try
     End Function
 

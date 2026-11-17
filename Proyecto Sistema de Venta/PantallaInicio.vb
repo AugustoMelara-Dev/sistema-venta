@@ -1,4 +1,4 @@
-Imports System.Drawing.Drawing2D
+﻿Imports System.Drawing.Drawing2D
 Imports System.Globalization
 
 ''' <summary>
@@ -79,6 +79,9 @@ Public Class PantallaInicio
         _gBajo = Ui.Grilla()
         _gTop = Ui.Grilla()
         _gUltimas = Ui.Grilla()
+        Tema.MensajeVacia(_gBajo, "Todos los productos tienen stock suficiente.")
+        Tema.MensajeVacia(_gTop, "Todavía no hay ventas este mes.")
+        Tema.MensajeVacia(_gUltimas, "Todavía no hay ventas hoy.")
         AddHandler _gBajo.DataBindingComplete, AddressOf PintarBajoStock
         For Each g As DataGridView In New DataGridView() {_gBajo, _gTop, _gUltimas}
             Dim grilla As DataGridView = g
@@ -243,6 +246,8 @@ Public Class PantallaInicio
                 "WHERE stock <= stock_minimo ORDER BY stock, descripcion LIMIT 50")
             Ui.ColumnasNumero(_gBajo, "Stock", "Mínimo")
             If _gBajo.Columns.Contains("Producto") Then _gBajo.Columns("Producto").FillWeight = 220
+            ' Aquí basta el nombre: el código interno solo quita espacio.
+            If _gBajo.Columns.Contains("Código") Then _gBajo.Columns("Código").Visible = False
 
             _gTop.DataSource = BD.Consultar(
                 "SELECT d.descripcion AS 'Producto', SUM(d.cantidad) AS 'Unidades', SUM(d.importe) AS 'Importe' " &
