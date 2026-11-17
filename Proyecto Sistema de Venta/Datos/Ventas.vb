@@ -65,10 +65,13 @@ Public Module Ventas
     End Function
 
     Private Function GuardarNueva(t As DatosTicket, clienteCodigo As String) As Integer
-        Dim turno As Integer = Caja.TurnoAbiertoId()
         Using cn As MySqlConnection = BD.Abrir()
             Using tx As MySqlTransaction = cn.BeginTransaction()
                 Try
+                    ' El turno se lee dentro de la transacción y queda bloqueado (compartido) hasta
+                    ' el final: un cierre de caja espera a esta venta, y si la caja ya se cerró,
+                    ' la venta no se anota en el turno cerrado.
+                    Dim turno As Integer = Caja.TurnoAbiertoEn(cn, tx, False)
                     For Each l As LineaVenta In t.Lineas
                         Dim filas As Integer = BD.EjecutarEn(cn, tx,
                             "UPDATE productos SET stock = stock - @n WHERE codigo = @c AND stock >= @n",
@@ -128,10 +131,11 @@ Public Module Ventas
     ''' </summary>
     Public Sub Anular(numero As Integer, motivo As String)
         Seguridad.ExigirAdministrador("anular ventas")
-        Dim turnoAbierto As Integer = Caja.TurnoAbiertoId()
         Using cn As MySqlConnection = BD.Abrir()
             Using tx As MySqlTransaction = cn.BeginTransaction()
                 Try
+                    ' Turno abierto bloqueado (compartido), igual que al vender: el cierre espera.
+                    Dim turnoAbierto As Integer = Caja.TurnoAbiertoEn(cn, tx, False)
                     Dim turnoVenta As Integer = 0
                     Dim metodo As String = ""
                     Dim total As Decimal = 0D

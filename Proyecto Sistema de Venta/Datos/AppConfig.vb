@@ -154,6 +154,19 @@ Public NotInheritable Class AppConfig
         End Set
     End Property
 
+    ''' <summary>
+    ''' Cifrado (TLS) de la conexión con MySQL: "preferido" (por omisión: se cifra si el servidor
+    ''' lo permite), "requerido" (no conecta sin cifrado; recomendado con varias cajas en red)
+    ''' o "ninguno".
+    ''' </summary>
+    Public Shared ReadOnly Property BdCifrado As String
+        Get
+            Dim v As String = Leer("bd.cifrado", "preferido").Trim().ToLowerInvariant()
+            If v <> "requerido" AndAlso v <> "ninguno" Then v = "preferido"
+            Return v
+        End Get
+    End Property
+
     ' ---------------------------------------------------------------- Negocio
     Public Shared Property NegocioNombre As String
         Get

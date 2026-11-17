@@ -36,6 +36,11 @@ End Class
 ''' Turnos de caja: se abre con un fondo inicial, se registran entradas y salidas de
 ''' efectivo, y al cerrar se cuenta el dinero (arqueo) para ver si sobra o falta.
 ''' Solo hay un turno abierto a la vez (una caja por negocio).
+'''
+''' Con varias computadoras vendiendo a la vez, el turno abierto se bloquea en la base:
+''' una venta, anulación o movimiento lo comparte (no se estorban entre sí) y el cierre lo
+''' toma solo para él. Así el cierre espera a que terminen las ventas en curso, ninguna
+''' venta entra en un turno a medio cerrar y el corte siempre cuadra.
 ''' </summary>
 Public Module Caja
 
@@ -46,24 +51,86 @@ Public Module Caja
         Return Convert.ToInt32(r)
     End Function
 
+    ''' <summary>
+    ''' Turno abierto leído y bloqueado dentro de una transacción (0 si no hay).
+    ''' Compartido para vender, anular o registrar movimientos; exclusivo para cerrar.
+    ''' El bloqueo dura hasta el final de la transacción.
+    ''' </summary>
+    Friend Function TurnoAbiertoEn(cn As MySqlConnection, tx As MySqlTransaction, exclusivo As Boolean) As Integer
+        Dim sql As String = "SELECT id FROM turnos_caja WHERE cerrado IS NULL ORDER BY id DESC LIMIT 1 " &
+                            If(exclusivo, "FOR UPDATE", "LOCK IN SHARE MODE")
+        Using cmd As New MySqlCommand(sql, cn, tx)
+            Dim r As Object = cmd.ExecuteScalar()
+            If r Is Nothing OrElse r Is DBNull.Value Then Return 0
+            Return Convert.ToInt32(r)
+        End Using
+    End Function
+
+    ''' <summary>
+    ''' Abre un turno. Si dos computadoras lo intentan a la vez, solo una lo abre:
+    ''' la revisión y el alta se hacen bajo un candado con nombre del servidor MySQL.
+    ''' </summary>
     Public Function Abrir(montoInicial As Decimal) As Integer
-        If TurnoAbiertoId() > 0 Then Throw New InvalidOperationException("Ya hay un turno de caja abierto.")
-        BD.Ejecutar("INSERT INTO turnos_caja (abierto, usuario_apertura, monto_inicial) VALUES (NOW(), @u, @m)",
-                    "@u", Seguridad.UsuarioActual, "@m", montoInicial)
-        Return TurnoAbiertoId()
+        Using cn As MySqlConnection = BD.Abrir()
+            Using cmd As New MySqlCommand("SELECT GET_LOCK(CONCAT(DATABASE(), '.abrir_caja'), 10)", cn)
+                Dim r As Object = cmd.ExecuteScalar()
+                If r Is Nothing OrElse r Is DBNull.Value OrElse Convert.ToInt64(r) <> 1 Then
+                    Throw New InvalidOperationException("Otra caja está abriendo el turno en este momento. Intente de nuevo.")
+                End If
+            End Using
+            Try
+                Using tx As MySqlTransaction = cn.BeginTransaction()
+                    If TurnoAbiertoEn(cn, tx, True) > 0 Then
+                        tx.Rollback()
+                        Throw New InvalidOperationException("Ya hay un turno de caja abierto.")
+                    End If
+                    Dim id As Integer
+                    Using cmd As New MySqlCommand(
+                        "INSERT INTO turnos_caja (abierto, usuario_apertura, monto_inicial) VALUES (NOW(), @u, @m)", cn, tx)
+                        cmd.Parameters.AddWithValue("@u", Seguridad.UsuarioActual)
+                        cmd.Parameters.AddWithValue("@m", montoInicial)
+                        cmd.ExecuteNonQuery()
+                        id = CInt(cmd.LastInsertedId)
+                    End Using
+                    tx.Commit()
+                    Return id
+                End Using
+            Finally
+                Using cmd As New MySqlCommand("DO RELEASE_LOCK(CONCAT(DATABASE(), '.abrir_caja'))", cn)
+                    cmd.ExecuteNonQuery()
+                End Using
+            End Try
+        End Using
     End Function
 
     ''' <summary>Registra una entrada (tipo "Entrada") o salida ("Salida") de efectivo en el turno abierto.</summary>
     Public Sub Movimiento(tipo As String, monto As Decimal, concepto As String)
-        Dim turno As Integer = TurnoAbiertoId()
-        If turno = 0 Then Throw New InvalidOperationException("Primero abra la caja.")
         If monto <= 0 Then Throw New ArgumentException("El monto debe ser mayor que cero.")
-        BD.Ejecutar("INSERT INTO movimientos_caja (turno_id, fecha, tipo, monto, concepto, usuario) VALUES (@t, NOW(), @tipo, @m, @c, @u)",
-                    "@t", turno, "@tipo", tipo, "@m", monto, "@c", concepto, "@u", Seguridad.UsuarioActual)
+        Using cn As MySqlConnection = BD.Abrir()
+            Using tx As MySqlTransaction = cn.BeginTransaction()
+                Try
+                    Dim turno As Integer = TurnoAbiertoEn(cn, tx, False)
+                    If turno = 0 Then Throw New InvalidOperationException("Primero abra la caja.")
+                    BD.EjecutarEn(cn, tx,
+                        "INSERT INTO movimientos_caja (turno_id, fecha, tipo, monto, concepto, usuario) VALUES (@t, NOW(), @tipo, @m, @c, @u)",
+                        "@t", turno, "@tipo", tipo, "@m", monto, "@c", concepto, "@u", Seguridad.UsuarioActual)
+                    tx.Commit()
+                Catch
+                    tx.Rollback()
+                    Throw
+                End Try
+            End Using
+        End Using
     End Sub
 
     Public Function Resumen(turnoId As Integer) As ResumenTurno
-        Dim t As DataTable = BD.Consultar("SELECT * FROM turnos_caja WHERE id = @id", "@id", turnoId)
+        Using cn As MySqlConnection = BD.Abrir()
+            Return ResumenEn(cn, Nothing, turnoId)
+        End Using
+    End Function
+
+    Private Function ResumenEn(cn As MySqlConnection, tx As MySqlTransaction, turnoId As Integer) As ResumenTurno
+        Dim t As DataTable = BD.ConsultarEn(cn, tx, "SELECT * FROM turnos_caja WHERE id = @id", "@id", turnoId)
         If t.Rows.Count = 0 Then Return Nothing
         Dim f As DataRow = t.Rows(0)
         Dim r As New ResumenTurno()
@@ -76,7 +143,7 @@ Public Module Caja
         If Not f.IsNull("efectivo_contado") Then r.Contado = Convert.ToDecimal(f("efectivo_contado"))
         r.Nota = Convert.ToString(f("nota"))
 
-        For Each v As DataRow In BD.Consultar(
+        For Each v As DataRow In BD.ConsultarEn(cn, tx,
             "SELECT metodo_pago, " &
             "  (estado = 'Anulada' AND (anulada_turno_id IS NULL OR anulada_turno_id = turno_id)) AS anulada_aqui, " &
             "  COUNT(*) AS n, SUM(total) AS total " &
@@ -98,7 +165,7 @@ Public Module Caja
             End Select
         Next
 
-        For Each m As DataRow In BD.Consultar(
+        For Each m As DataRow In BD.ConsultarEn(cn, tx,
             "SELECT tipo, SUM(monto) AS total FROM movimientos_caja WHERE turno_id = @id GROUP BY tipo", "@id", turnoId).Rows
             If String.Equals(Convert.ToString(m("tipo")), "Salida", StringComparison.OrdinalIgnoreCase) Then
                 r.Salidas += Convert.ToDecimal(m("total"))
@@ -109,15 +176,31 @@ Public Module Caja
         Return r
     End Function
 
-    ''' <summary>Cierra el turno abierto guardando el arqueo. Devuelve el resumen final.</summary>
+    ''' <summary>
+    ''' Cierra el turno abierto guardando el arqueo. Devuelve el resumen final.
+    ''' Toma el turno en exclusiva: espera a que terminen las ventas en curso y las que lleguen
+    ''' después ya no entran en este turno. El resumen se calcula y se guarda en la misma transacción.
+    ''' </summary>
     Public Function Cerrar(contado As Decimal, nota As String) As ResumenTurno
-        Dim turno As Integer = TurnoAbiertoId()
-        If turno = 0 Then Throw New InvalidOperationException("No hay un turno de caja abierto.")
-        Dim r As ResumenTurno = Resumen(turno)
-        BD.Ejecutar("UPDATE turnos_caja SET cerrado = NOW(), usuario_cierre = @u, efectivo_esperado = @e, efectivo_contado = @c, " &
-                    "diferencia = @d, nota = @n WHERE id = @id AND cerrado IS NULL",
-                    "@u", Seguridad.UsuarioActual, "@e", r.Esperado, "@c", contado, "@d", contado - r.Esperado, "@n", If(nota, ""), "@id", turno)
-        Return Resumen(turno)
+        Using cn As MySqlConnection = BD.Abrir()
+            ' READ COMMITTED: el resumen ve todo lo que se confirmó hasta obtener el bloqueo.
+            Using tx As MySqlTransaction = cn.BeginTransaction(IsolationLevel.ReadCommitted)
+                Try
+                    Dim turno As Integer = TurnoAbiertoEn(cn, tx, True)
+                    If turno = 0 Then Throw New InvalidOperationException("No hay un turno de caja abierto.")
+                    Dim r As ResumenTurno = ResumenEn(cn, tx, turno)
+                    BD.EjecutarEn(cn, tx,
+                        "UPDATE turnos_caja SET cerrado = NOW(), usuario_cierre = @u, efectivo_esperado = @e, efectivo_contado = @c, " &
+                        "diferencia = @d, nota = @n WHERE id = @id",
+                        "@u", Seguridad.UsuarioActual, "@e", r.Esperado, "@c", contado, "@d", contado - r.Esperado, "@n", If(nota, ""), "@id", turno)
+                    tx.Commit()
+                    Return ResumenEn(cn, Nothing, turno)
+                Catch
+                    tx.Rollback()
+                    Throw
+                End Try
+            End Using
+        End Using
     End Function
 
     ''' <summary>Renglones del corte de caja para imprimir en la ticketera.</summary>

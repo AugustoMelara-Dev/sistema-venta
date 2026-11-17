@@ -1,6 +1,6 @@
 # Pruebas
 
-El proyecto [`Pruebas/`](../Pruebas) usa MSTest y tiene **62 pruebas** en cuatro archivos. Corren en cada `push` a `main` en GitHub Actions, contra un MySQL 8.0 real.
+El proyecto [`Pruebas/`](../Pruebas) usa MSTest y tiene **66 pruebas** en cuatro archivos. Corren en cada `push` a `main` en GitHub Actions, contra un MySQL 8.0 real.
 
 ## Cómo correrlas
 
@@ -101,6 +101,10 @@ Las pruebas de base de datos usan un MySQL real:
 | `UnArchivoQueNoEsCopia_NoSeRestaura` | un archivo que no es una copia del sistema se rechaza sin tocar los datos |
 | `UnEmpleado_NoPuedeRestaurar` | un empleado no puede restaurar copias |
 | `LasCopiasViejasSeBorran` | solo se conservan las últimas N copias |
+| `VariasCajasAbrenALaVez_SoloSeAbreUnTurno` | seis computadoras abren la caja a la vez y queda un solo turno abierto |
+| `CerrarMientrasSeVende_ElCorteCuadraConLasVentasDelTurno` | se cierra la caja mientras otras 12 cobran: el efectivo esperado guardado es igual a la suma de las ventas del turno y ninguna venta se pierde |
+| `UnMovimientoConLaCajaCerrada_SeRechaza` | no se registran entradas ni salidas sin un turno abierto |
+| `LaConexionSeCifraSiElServidorLoPermite` | la conexión pide TLS por omisión |
 
 ## Qué no cubren las pruebas automáticas
 

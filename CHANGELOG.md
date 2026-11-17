@@ -14,13 +14,14 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 - Confirmaciones con botones que dicen la acción ("Eliminar producto", "Anular venta"). En lo que no se puede deshacer, el botón es rojo y Enter no confirma.
 - Mensaje en las tablas vacías y en el carrito vacío, con lo que hay que hacer.
 - Ícono propio de la aplicación.
-- 62 pruebas automáticas (MSTest): totales, contraseñas, ticket, caja, MySQL, concurrencia (ventas simultáneas sin sobrevender), venta repetida, anulación tras el cierre y copias de seguridad. En GitHub Actions corren contra un MySQL 8.0 real.
+- 66 pruebas automáticas (MSTest): totales, contraseñas, ticket, caja, MySQL, concurrencia (ventas simultáneas sin sobrevender, cerrar la caja mientras se vende, abrir la caja desde varias computadoras), venta repetida, anulación tras el cierre y copias de seguridad. En GitHub Actions corren contra un MySQL 8.0 real.
 - Bloqueo de 5 minutos tras 5 contraseñas incorrectas seguidas.
 - Usuario propio de MySQL (`pos_app`) con permisos solo sobre la base del sistema, en lugar de `root`.
 - Documentación completa en `docs/`: manual de usuario, instalación, documentación técnica, base de datos, seguridad y pruebas.
 
 ### Cambiado
 
+- La conexión con MySQL se cifra (TLS) si el servidor lo permite. Con `bd.cifrado = requerido` no se conecta sin cifrado.
 - La contraseña mínima pasa de 6 a 8 caracteres.
 - La interfaz ya no muestra datos técnicos: sin información de MySQL en la barra de estado ni en el inicio de sesión; la conexión pasó a un diálogo aparte (**Configuración → Cambiar conexión**).
 - Los errores se muestran con mensajes claros; el detalle técnico va a `errores.log`.
@@ -37,6 +38,9 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 
 ### Corregido
 
+- **Cerrar la caja mientras otra computadora vende.** Una venta que entraba justo durante el cierre quedaba en el turno pero fuera del corte, y el efectivo esperado no cuadraba. Ahora el cierre espera a las ventas en curso y las que llegan después ya no entran en el turno cerrado.
+- **Abrir la caja desde dos computadoras a la vez** podía dejar dos turnos abiertos. Ahora solo se abre uno.
+- Las entradas y salidas de efectivo, y las anulaciones, ya no pueden anotarse en un turno que se está cerrando.
 - Renombrar una categoría dejaba sus productos con la categoría anterior.
 - Las listas con formulario abrían con una fila marcada que no era la que se editaba.
 - El número de factura en tickets de 58 mm podía pasarse del ancho del papel.
