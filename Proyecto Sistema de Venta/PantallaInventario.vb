@@ -27,6 +27,7 @@ Public Class PantallaInventario
         _buscar.Font = New Font("Segoe UI", 10.5F)
         _buscar.Margin = New Padding(0, 4, 12, 0)
         SetCue(_buscar, "Buscar producto o código")
+        _buscar.AccessibleName = "Buscar producto o código"
         AddHandler _buscar.TextChanged, Sub(s As Object, e As EventArgs)
                                             _espera.Stop()
                                             _espera.Start()

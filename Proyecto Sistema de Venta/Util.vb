@@ -61,8 +61,13 @@ Public Module Util
         MessageBox.Show(mensaje, titulo, MessageBoxButtons.OK, MessageBoxIcon.Warning)
     End Sub
 
-    Public Function Confirmar(mensaje As String, Optional titulo As String = "Confirmar") As Boolean
-        Return MessageBox.Show(mensaje, titulo, MessageBoxButtons.YesNo, MessageBoxIcon.Question) = System.Windows.Forms.DialogResult.Yes
+    ''' <summary>
+    ''' Pide confirmación con botones que dicen lo que hacen ("Eliminar producto" / "Cancelar"),
+    ''' en lugar de "Sí" y "No". Con peligro = True el botón se marca en rojo y Cancelar queda elegido.
+    ''' </summary>
+    Public Function Confirmar(mensaje As String, Optional titulo As String = "Confirmar",
+                              Optional accion As String = "Aceptar", Optional peligro As Boolean = False) As Boolean
+        Return Ui.Confirmar(Form.ActiveForm, titulo, mensaje, accion, peligro)
     End Function
 
 End Module

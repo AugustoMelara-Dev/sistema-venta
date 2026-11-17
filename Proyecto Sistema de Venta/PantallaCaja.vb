@@ -264,7 +264,7 @@ Public Class PantallaCaja
                 Dim r As ResumenTurno = Caja.Resumen(_turno)
                 If monto.Value > r.Esperado AndAlso
                    Not Util.Confirmar("La salida (" & ImpresorTicket.Dinero(monto.Value) & ") es mayor que el efectivo esperado en caja (" &
-                                      ImpresorTicket.Dinero(r.Esperado) & "). ¿Registrarla de todos modos?", "Caja") Then Return
+                                      ImpresorTicket.Dinero(r.Esperado) & "). ¿Registrarla de todos modos?", "Caja", "Registrar salida") Then Return
             End If
             Caja.Movimiento(tipo, monto.Value, concepto)
             Cargar()
@@ -290,7 +290,7 @@ Public Class PantallaCaja
         Dim dif As Decimal = contado.Value - r.Esperado
         Dim texto As String = If(dif = 0, "La caja cuadra exactamente.",
                                  If(dif > 0, "Hay un SOBRANTE de ", "Hay un FALTANTE de ") & ImpresorTicket.Dinero(Math.Abs(dif)) & ".")
-        If Not Util.Confirmar(texto & vbCrLf & vbCrLf & "¿Cerrar el turno ahora?", "Cerrar caja") Then Return
+        If Not Util.Confirmar(texto & vbCrLf & vbCrLf & "¿Cerrar el turno ahora?", "Cerrar caja", "Cerrar caja") Then Return
         Try
             Dim final As ResumenTurno = Caja.Cerrar(contado.Value, nota)
             Cargar()

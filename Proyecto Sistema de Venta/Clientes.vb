@@ -9,6 +9,8 @@ Public Class Clientes
 
     Private Sub Clientes_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         Util.PrepararGrilla(DTCLIENTES)
+        Tema.SinSeleccionInicial(DTCLIENTES, Function() Not _editando)
+        Ui.Buscador(DTCLIENTES, "Buscar por nombre, RUC, celular o correo", "Nombre", "RUC", "Celular", "Correo", "Código")
         AcomodarFormulario()
         ActualizarDataGridView()
         Limpiar()
@@ -109,7 +111,7 @@ Public Class Clientes
             Util.Advertir("Elija en la lista el cliente que quiere eliminar.", "Clientes")
             Return
         End If
-        If Not Util.Confirmar("¿Eliminar al cliente """ & txtnombre.Text.Trim() & """?", "Clientes") Then Return
+        If Not Util.Confirmar("¿Eliminar al cliente “" & txtnombre.Text.Trim() & "”?", "Clientes", "Eliminar cliente", True) Then Return
         Try
             Seguridad.ExigirAdministrador("eliminar clientes")
             BD.Ejecutar("DELETE FROM clientes WHERE codigo = @c", "@c", txtcodigo.Text)

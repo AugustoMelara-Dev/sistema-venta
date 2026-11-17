@@ -9,6 +9,8 @@ Public Class Productos
 
     Private Sub Productos_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         Util.PrepararGrilla(DataGridView1)
+        Tema.SinSeleccionInicial(DataGridView1, Function() Not _editando)
+        Ui.Buscador(DataGridView1, "Buscar por nombre, código o categoría", "Código", "Código de barras", "Descripción", "Nombre", "Género")
         ' Un solo "Guardar" crea o actualiza; "Nuevo" deja el formulario en blanco.
         BTNACTUALIZAR.Visible = False
         buttonGuardar.Text = "Guardar"
@@ -173,7 +175,7 @@ Public Class Productos
             Return
         End If
         Dim codigo As String = txtcodigo.Text.Trim()
-        If Not Util.Confirmar("¿Eliminar """ & txtdescripcion.Text.Trim() & """?" & vbCrLf & "Las ventas anteriores se conservan.", "Productos") Then Return
+        If Not Util.Confirmar("¿Eliminar “" & txtdescripcion.Text.Trim() & "”?" & vbCrLf & "Las ventas anteriores se conservan.", "Productos", "Eliminar producto", True) Then Return
         Try
             Seguridad.ExigirAdministrador("eliminar productos")
             BD.Ejecutar("DELETE FROM productos WHERE codigo = @c", "@c", codigo)

@@ -12,6 +12,7 @@ Public Class Categorias
 
     Private Sub Categorias_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         Util.PrepararGrilla(DataGridView1)
+        Tema.SinSeleccionInicial(DataGridView1, Function() _codigo = "")
         buttonGuardar.Visible = Seguridad.EsAdministrador
         buttonEliminar.Visible = Seguridad.EsAdministrador
         txtnombre.ReadOnly = Not Seguridad.EsAdministrador
@@ -104,7 +105,7 @@ Public Class Categorias
                               If(enUso = 1, " producto.", " productos.") & " Cámbielos de categoría primero.", "Categorías")
                 Return
             End If
-            If Not Util.Confirmar("¿Eliminar la categoría """ & _nombreAnterior & """?", "Categorías") Then Return
+            If Not Util.Confirmar("¿Eliminar la categoría “" & _nombreAnterior & "”?", "Categorías", "Eliminar categoría", True) Then Return
             BD.Ejecutar("DELETE FROM genero WHERE codigo = @c", "@c", _codigo)
             CargarDatos()
             Limpiar()
