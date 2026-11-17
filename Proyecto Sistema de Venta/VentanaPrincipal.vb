@@ -77,6 +77,11 @@ Public Class VentanaPrincipal
             b.Top = y
             y += paso
         Next
+        ' El tabulador recorre el menú de arriba hacia abajo (Inicio y Caja se crean por código al final).
+        For i As Integer = 0 To _botones.Length - 1
+            _botones(i).TabIndex = i
+        Next
+        btnCerrarSesion.TabIndex = _botones.Length
     End Sub
 
     ''' <summary>Muestra una pantalla en el área de trabajo, libera la anterior y marca su botón en el menú.</summary>
@@ -98,6 +103,8 @@ Public Class VentanaPrincipal
 
         For i As Integer = 0 To _botones.Length - 1
             Dim activo As Boolean = (_botones(i) Is boton)
+            Tema.MarcarElegido(_botones(i), activo, "Pantalla actual")
+            If Tema.AltoContraste Then Continue For
             _botones(i).BackColor = If(activo, Tema.Acento, Tema.Lateral)
             _botones(i).ForeColor = If(activo, Color.White, Color.FromArgb(209, 213, 219))
             Tema.PonerIcono(_botones(i), _iconos(i))

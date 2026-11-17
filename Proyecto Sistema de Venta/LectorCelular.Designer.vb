@@ -86,7 +86,7 @@ Partial Class LectorCelular
         Me.btnIniciar.FlatStyle = System.Windows.Forms.FlatStyle.Flat
         Me.btnIniciar.Font = New System.Drawing.Font("Segoe UI Semibold", 9.5!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
         Me.btnIniciar.UseVisualStyleBackColor = False
-        Me.btnIniciar.BackColor = System.Drawing.Color.FromArgb(CType(CType(22, Byte), Integer), CType(CType(163, Byte), Integer), CType(CType(74, Byte), Integer))
+        Me.btnIniciar.BackColor = System.Drawing.Color.FromArgb(CType(CType(21, Byte), Integer), CType(CType(128, Byte), Integer), CType(CType(61, Byte), Integer))
         Me.btnIniciar.ForeColor = System.Drawing.Color.White
         Me.btnIniciar.FlatAppearance.BorderSize = 0
         Me.btnIniciar.Location = New System.Drawing.Point(20, 50)
@@ -130,7 +130,7 @@ Partial Class LectorCelular
         '
         'lblQr
         '
-        Me.lblQr.ForeColor = System.Drawing.Color.FromArgb(CType(CType(107, Byte), Integer), CType(CType(114, Byte), Integer), CType(CType(128, Byte), Integer))
+        Me.lblQr.ForeColor = System.Drawing.Color.FromArgb(CType(CType(90, Byte), Integer), CType(CType(98, Byte), Integer), CType(CType(112, Byte), Integer))
         Me.lblQr.TextAlign = System.Drawing.ContentAlignment.MiddleCenter
         Me.lblQr.BackColor = System.Drawing.Color.FromArgb(CType(CType(249, Byte), Integer), CType(CType(250, Byte), Integer), CType(CType(251, Byte), Integer))
         Me.lblQr.Location = New System.Drawing.Point(60, 164)
@@ -232,8 +232,8 @@ Partial Class LectorCelular
         '
         'LectorCelular
         '
-        Me.AutoScaleDimensions = New System.Drawing.SizeF(7.0!, 15.0!)
-        Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font
+        Me.AutoScaleDimensions = New System.Drawing.SizeF(96.0!, 96.0!)
+        Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi
         Me.BackColor = System.Drawing.Color.FromArgb(CType(CType(243, Byte), Integer), CType(CType(244, Byte), Integer), CType(CType(246, Byte), Integer))
         Me.ClientSize = New System.Drawing.Size(1120, 650)
         Me.Controls.Add(Me.label8)

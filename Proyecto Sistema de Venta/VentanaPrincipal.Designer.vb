@@ -67,7 +67,7 @@ Partial Class VentanaPrincipal
         '
         'lblEstado
         '
-        Me.lblEstado.ForeColor = System.Drawing.Color.FromArgb(CType(CType(107, Byte), Integer), CType(CType(114, Byte), Integer), CType(CType(128, Byte), Integer))
+        Me.lblEstado.ForeColor = System.Drawing.Color.FromArgb(CType(CType(90, Byte), Integer), CType(CType(98, Byte), Integer), CType(CType(112, Byte), Integer))
         Me.lblEstado.Dock = System.Windows.Forms.DockStyle.Fill
         Me.lblEstado.TextAlign = System.Drawing.ContentAlignment.MiddleLeft
         Me.lblEstado.Padding = New System.Windows.Forms.Padding(16, 0, 0, 0)
@@ -218,7 +218,7 @@ Partial Class VentanaPrincipal
         'lblAdmin
         '
         Me.lblAdmin.Font = New System.Drawing.Font("Segoe UI Semibold", 7.5!)
-        Me.lblAdmin.ForeColor = System.Drawing.Color.FromArgb(CType(CType(107, Byte), Integer), CType(CType(114, Byte), Integer), CType(CType(128, Byte), Integer))
+        Me.lblAdmin.ForeColor = System.Drawing.Color.FromArgb(CType(CType(156, Byte), Integer), CType(CType(163, Byte), Integer), CType(CType(175, Byte), Integer))
         Me.lblAdmin.Location = New System.Drawing.Point(24, 374)
         Me.lblAdmin.Name = "lblAdmin"
         Me.lblAdmin.Size = New System.Drawing.Size(180, 16)
@@ -313,8 +313,8 @@ Partial Class VentanaPrincipal
         '
         'VentanaPrincipal
         '
-        Me.AutoScaleDimensions = New System.Drawing.SizeF(7.0!, 15.0!)
-        Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font
+        Me.AutoScaleDimensions = New System.Drawing.SizeF(96.0!, 96.0!)
+        Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi
         Me.BackColor = System.Drawing.Color.FromArgb(CType(CType(243, Byte), Integer), CType(CType(244, Byte), Integer), CType(CType(246, Byte), Integer))
         Me.ClientSize = New System.Drawing.Size(1280, 720)
         Me.Controls.Add(Me.PanelContenedor)

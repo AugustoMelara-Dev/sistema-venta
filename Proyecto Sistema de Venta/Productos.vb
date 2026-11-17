@@ -23,7 +23,8 @@ Public Class Productos
         Try
             DataGridView1.DataSource = BD.Consultar(
                 "SELECT codigo AS 'Código', codigo_barras AS 'Código de barras', descripcion AS 'Descripción', nombre AS 'Nombre', " &
-                "genero AS 'Género', precio AS 'Precio', stock AS 'Stock', stock_minimo AS 'Mínimo' FROM productos ORDER BY codigo")
+                "genero AS 'Género', precio AS 'Precio', stock AS 'Stock', stock_minimo AS 'Mínimo', " &
+                "CASE WHEN stock <= 0 THEN 'Agotado' WHEN stock <= stock_minimo THEN 'Bajo mínimo' ELSE 'Disponible' END AS 'Estado' FROM productos ORDER BY codigo")
             DataGridView1.Columns("Precio").DefaultCellStyle.Format = "N2"
             DataGridView1.Columns("Género").HeaderText = "Categoría"
             DataGridView1.Columns("Código de barras").HeaderText = "Cód. barras"
@@ -33,6 +34,7 @@ Public Class Productos
             DataGridView1.Columns("Nombre").FillWeight = 120
             DataGridView1.Columns("Precio").FillWeight = 70
             DataGridView1.Columns("Stock").FillWeight = 50
+            DataGridView1.Columns("Estado").FillWeight = 90
             For Each numerica As String In New String() {"Precio", "Stock"}
                 DataGridView1.Columns(numerica).DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight
                 DataGridView1.Columns(numerica).HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight

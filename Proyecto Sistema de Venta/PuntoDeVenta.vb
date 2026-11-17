@@ -37,6 +37,7 @@ Public Class PuntoDeVenta
         End If
         chkImprimir.Checked = ImpresorTicket.HayImpresora
         CrearSelectorPago()
+        TxtDescuento.AccessibleName = "Monto del descuento"
         LectorCodigos.Registrar(Me, AddressOf CodigoDesdeCelular)
         ActualizarEstadoLector()
         MostrarNumeroFactura()
@@ -100,8 +101,11 @@ Public Class PuntoDeVenta
         btnVistaPrevia.Left = btnimprimirticket.Right + px(8)
         btnVistaPrevia.Width = mitad
         btnVistaPrevia.Text = "Vista previa"
-        lblEstado.Top = btnimprimirticket.Bottom + px(12)
-        lblEstado.Height = Math.Max(px(40), PanelTotales.ClientSize.Height - lblEstado.Top - px(10))
+        ' El texto de atajos va siempre debajo de los botones. Se recalcula con cada cambio de tamaño
+        ' (también cuando Windows cambia la escala), así nunca queda encima de los botones de pago.
+        lblEstado.Anchor = AnchorStyles.Top Or AnchorStyles.Left
+        AddHandler PanelTotales.Resize, Sub(s As Object, ev As EventArgs) AcomodarEstado()
+        AcomodarEstado()
 
         Dim titulo As New Label()
         titulo.Text = "Forma de pago"
@@ -124,6 +128,7 @@ Public Class PuntoDeVenta
             b.Font = New Font("Segoe UI Semibold", 9.0F)
             b.Text = cortos(i)
             b.Tag = nombres(i)
+            b.AccessibleName = nombres(i)
             b.TabStop = False
             b.SetBounds(btnCobrar.Left + i * (ancho + px(6)), inicio + px(22), ancho, px(32))
             Dim metodo As String = nombres(i)
@@ -139,10 +144,19 @@ Public Class PuntoDeVenta
         ElegirPago("Efectivo")
     End Sub
 
+    Private Sub AcomodarEstado()
+        Dim margen As Integer = CInt(Math.Round(12 * PanelTotales.Width / 300.0))
+        lblEstado.SetBounds(btnimprimirticket.Left, btnimprimirticket.Bottom + margen,
+                            btnVistaPrevia.Right - btnimprimirticket.Left,
+                            Math.Max(margen * 3, PanelTotales.ClientSize.Height - btnimprimirticket.Bottom - margen * 2))
+    End Sub
+
     Private Sub ElegirPago(metodo As String)
         _metodo = metodo
         For Each b As Button In _botonesPago
             Dim activo As Boolean = String.Equals(Convert.ToString(b.Tag), metodo, StringComparison.OrdinalIgnoreCase)
+            Tema.MarcarElegido(b, activo)
+            If Tema.AltoContraste Then Continue For
             b.BackColor = If(activo, Tema.Acento, Color.White)
             b.ForeColor = If(activo, Color.White, Color.FromArgb(31, 41, 55))
             b.FlatAppearance.BorderColor = Color.FromArgb(209, 213, 219)

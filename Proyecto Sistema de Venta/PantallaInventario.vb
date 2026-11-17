@@ -129,6 +129,8 @@ Public Class PantallaInventario
     Private Sub MarcarFiltro()
         For i As Integer = 0 To _filtros.Length - 1
             Dim activo As Boolean = (i = _filtro)
+            Tema.MarcarElegido(_filtros(i), activo)
+            If Tema.AltoContraste Then Continue For
             _filtros(i).BackColor = If(activo, Tema.Acento, Color.White)
             _filtros(i).ForeColor = If(activo, Color.White, Ui.TextoBoton)
             _filtros(i).FlatAppearance.BorderSize = If(activo, 0, 1)
@@ -155,15 +157,18 @@ Public Class PantallaInventario
             Dim f As String = "%" & _buscar.Text.Trim() & "%"
             Dim t As DataTable = BD.Consultar(
                 "SELECT codigo AS 'Código', descripcion AS 'Descripción', genero AS 'Categoría', precio AS 'Precio', " &
-                "stock AS 'Stock', stock_minimo AS 'Mínimo', precio * stock AS 'Valor' FROM productos " &
+                "stock AS 'Stock', stock_minimo AS 'Mínimo', " &
+                "CASE WHEN stock <= 0 THEN 'Agotado' WHEN stock <= stock_minimo THEN 'Bajo mínimo' ELSE 'Disponible' END AS 'Estado', precio * stock AS 'Valor' FROM productos " &
                 "WHERE " & condicion & " AND (codigo LIKE @f OR descripcion LIKE @f OR nombre LIKE @f OR IFNULL(codigo_barras, '') LIKE @f) " &
                 "ORDER BY descripcion", "@f", f)
             _gProductos.DataSource = t
             Ui.ColumnasDinero(_gProductos, "Precio", "Valor")
             Ui.ColumnasNumero(_gProductos, "Stock", "Mínimo")
-            _gProductos.Columns("Código").FillWeight = 60
-            _gProductos.Columns("Descripción").FillWeight = 200
-            _gProductos.Columns("Categoría").FillWeight = 80
+            _gProductos.Columns("Código").FillWeight = 80
+            _gProductos.Columns("Descripción").FillWeight = 160
+            _gProductos.Columns("Categoría").FillWeight = 84
+            _gProductos.Columns("Estado").FillWeight = 124
+            _gProductos.Columns("Mínimo").FillWeight = 76
 
             Dim unidades As Long = 0
             Dim valor As Decimal = 0D

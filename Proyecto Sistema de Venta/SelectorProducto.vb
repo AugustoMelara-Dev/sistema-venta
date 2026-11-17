@@ -10,6 +10,7 @@ Public Class SelectorProducto
     Private _codigo As String = Nothing
 
     Private Sub New(filtroInicial As String)
+        SuspendLayout()
         Text = "Buscar producto"
         StartPosition = FormStartPosition.CenterParent
         ClientSize = New Size(760, 460)
@@ -36,6 +37,9 @@ Public Class SelectorProducto
 
         Controls.Add(_grilla)
         Controls.Add(_filtro)
+        AutoScaleDimensions = New SizeF(96.0F, 96.0F)
+        AutoScaleMode = AutoScaleMode.Dpi
+        ResumeLayout(False)
 
         AddHandler _filtro.TextChanged, Sub(s As Object, e As EventArgs) Cargar()
         AddHandler _grilla.CellDoubleClick, Sub(s As Object, e As DataGridViewCellEventArgs) Aceptar()

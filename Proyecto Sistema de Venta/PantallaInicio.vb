@@ -232,9 +232,14 @@ Public Class PantallaInicio
                 _dias.Add(New KeyValuePair(Of DateTime, Decimal)(dia, v))
             Next
             _grafico.Invalidate()
+            ' Lo que muestra el gráfico, en texto, para quien usa lector de pantalla.
+            _grafico.AccessibleName = "Gráfico de ventas de los últimos 7 días"
+            _grafico.AccessibleRole = AccessibleRole.Chart
+            _grafico.AccessibleDescription = String.Join("; ", _dias.Select(Function(d) d.Key.ToString("dddd d") & ": " & ImpresorTicket.Dinero(d.Value)))
 
             _gBajo.DataSource = BD.Consultar(
-                "SELECT codigo AS 'Código', descripcion AS 'Producto', stock AS 'Stock', stock_minimo AS 'Mínimo' FROM productos " &
+                "SELECT codigo AS 'Código', descripcion AS 'Producto', stock AS 'Stock', stock_minimo AS 'Mínimo', " &
+                "CASE WHEN stock <= 0 THEN 'Agotado' WHEN stock <= stock_minimo THEN 'Bajo' ELSE 'Disponible' END AS 'Estado' FROM productos " &
                 "WHERE stock <= stock_minimo ORDER BY stock, descripcion LIMIT 50")
             Ui.ColumnasNumero(_gBajo, "Stock", "Mínimo")
             If _gBajo.Columns.Contains("Producto") Then _gBajo.Columns("Producto").FillWeight = 220
