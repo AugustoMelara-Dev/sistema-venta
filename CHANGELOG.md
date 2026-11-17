@@ -16,7 +16,7 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 - Confirmaciones con botones que dicen la acción ("Eliminar producto", "Anular venta"). En lo que no se puede deshacer, el botón es rojo y Enter no confirma.
 - Mensaje en las tablas vacías y en el carrito vacío, con lo que hay que hacer.
 - Ícono propio de la aplicación.
-- 107 pruebas automáticas (MSTest): totales, contraseñas, ticket, caja, MySQL, concurrencia (ventas simultáneas sin sobrevender, cerrar la caja mientras se vende, abrir la caja desde varias computadoras), venta repetida, anulación tras el cierre, copias de seguridad y facturación con CAI. En GitHub Actions corren contra un MySQL 8.0 real.
+- 109 pruebas automáticas (MSTest): totales, contraseñas, ticket, caja, MySQL, concurrencia (ventas simultáneas sin sobrevender, cerrar la caja mientras se vende, abrir la caja desde varias computadoras), venta repetida, anulación tras el cierre, copias de seguridad y facturación con CAI. En GitHub Actions corren contra un MySQL 8.0 real.
 - Bloqueo de 5 minutos tras 5 contraseñas incorrectas seguidas.
 - Usuario propio de MySQL (`pos_app`) con permisos solo sobre la base del sistema, en lugar de `root`.
 - Documentación completa en `docs/`: manual de usuario, instalación, documentación técnica, base de datos, seguridad y pruebas.
@@ -37,6 +37,10 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 - Los permisos de administrador se comprueban en la base de datos antes de cada acción, no solo en la pantalla.
 - Editar el stock de un producto deja el movimiento "Ajuste" en el kardex.
 - `Option Strict On` en todo el proyecto.
+- Sin CAI, el comprobante se llama **Ticket N°** (no "Factura"); el campo de identificación se llama **RTN** en lugar de RUC.
+- Números, fechas y moneda con el formato de Honduras (L 1,234.50) en cualquier Windows (`negocio.formato` en `config.ini`). El CSV lleva los números con punto decimal y sin separador de miles.
+- Inicio compara las ventas de hoy con las de **ayer a esta misma hora**.
+- Un CAI nuevo debe empezar después del último rango del mismo punto de emisión, y se usa primero el rango más bajo.
 
 ### Corregido
 
@@ -48,6 +52,8 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 - El número de factura en tickets de 58 mm podía pasarse del ancho del papel.
 - Una contraseña guardada con un formato dañado podía provocar un error en lugar de rechazarse.
 - El buscador de Inventario y el del selector de productos no tenían nombre para lectores de pantalla.
+- Restaurar una copia vieja borraba las facturas con CAI emitidas después; ahora se conservan.
+- El aviso de CAI por vencer salía aunque el siguiente CAI ya estuviera registrado.
 
 ## [1.1.0] — 2026-11-16
 

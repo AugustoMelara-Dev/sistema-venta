@@ -114,6 +114,9 @@ Public Module Respaldo
                         ' factura que ya se usaron nunca se pueden volver a usar, aunque la copia
                         ' sea de antes de emitirlos.
                         Dim autorizaciones As DataTable = BD.ConsultarEn(cn, tx, "SELECT * FROM fiscal_autorizaciones")
+                        ' Igual las facturas: las emitidas después de la copia ya las tiene el cliente
+                        ' y van en el libro de ventas, así que no se pierden.
+                        Dim facturas As DataTable = BD.ConsultarEn(cn, tx, "SELECT * FROM fiscal_documentos")
 
                         ' Se borra en orden inverso y se carga en orden normal.
                         For i As Integer = Tablas.Length - 1 To 0 Step -1
@@ -123,11 +126,17 @@ Public Module Respaldo
                             If ds.Tables.Contains(tabla) Then CargarTabla(cn, tx, ds.Tables(tabla))
                         Next
                         ConservarNumeracion(cn, tx, autorizaciones)
+                        ConservarFacturas(cn, tx, facturas)
                         tx.Commit()
                     Catch
                         tx.Rollback()
                         Throw
                     End Try
+                End Using
+                ' Las ventas nuevas no reciben el número de una venta facturada que la copia no tenía.
+                Dim mayor As Object = BD.Escalar("SELECT GREATEST(COALESCE((SELECT MAX(venta_id) FROM fiscal_documentos), 0), COALESCE((SELECT MAX(id) FROM ventas), 0))")
+                Using cmd As New MySqlCommand("ALTER TABLE ventas AUTO_INCREMENT = " & (Convert.ToInt64(mayor) + 1).ToString(), cn)
+                    cmd.ExecuteNonQuery()
                 End Using
             Finally
                 Using cmd As New MySqlCommand("SET FOREIGN_KEY_CHECKS = 1", cn)
@@ -190,6 +199,29 @@ Public Module Respaldo
                 "@id", f("id"), "@t", f("tipo_documento"), "@cai", f("cai"), "@e", f("establecimiento"), "@p", f("punto_emision"),
                 "@d", f("rango_desde"), "@h", f("rango_hasta"), "@s", f("siguiente"), "@f", f("fecha_limite"), "@a", f("activa"),
                 "@c", f("creada"), "@u", f("usuario"))
+        Next
+    End Sub
+
+    ''' <summary>
+    ''' Vuelve a poner las facturas que había antes de restaurar y que la copia no tenía
+    ''' (mismo CAI y correlativo). Quedan con la venta_id original como referencia.
+    ''' </summary>
+    Private Sub ConservarFacturas(cn As MySqlConnection, tx As MySqlTransaction, antes As DataTable)
+        If antes.Rows.Count = 0 Then Return
+        Dim columnas As List(Of String) = antes.Columns.Cast(Of DataColumn)().Select(Function(c) c.ColumnName).Where(Function(c) c <> "id").ToList()
+        ' Los nombres de columna vienen de la base (SELECT *), no del archivo.
+        Dim sql As String = "INSERT IGNORE INTO fiscal_documentos (" & String.Join(", ", columnas.Select(Function(c) "`" & c & "`")) & ") " &
+            "SELECT " & String.Join(", ", columnas.Select(Function(c, i) "@p" & i.ToString())) & " FROM DUAL " &
+            "WHERE NOT EXISTS (SELECT 1 FROM fiscal_documentos WHERE autorizacion_id = @a AND correlativo = @c)"
+        For Each f As DataRow In antes.Rows
+            Using cmd As New MySqlCommand(sql, cn, tx)
+                For i As Integer = 0 To columnas.Count - 1
+                    cmd.Parameters.AddWithValue("@p" & i.ToString(), f(columnas(i)))
+                Next
+                cmd.Parameters.AddWithValue("@a", f("autorizacion_id"))
+                cmd.Parameters.AddWithValue("@c", f("correlativo"))
+                cmd.ExecuteNonQuery()
+            End Using
         Next
     End Sub
 

@@ -187,6 +187,5 @@ CREATE TABLE IF NOT EXISTS fiscal_documentos (
   UNIQUE KEY uq_fiscal_correlativo (autorizacion_id, correlativo),
   UNIQUE KEY uq_fiscal_venta (venta_id, tipo_documento),
   KEY ix_fiscal_fecha (fecha),
-  CONSTRAINT fk_fiscal_venta FOREIGN KEY (venta_id) REFERENCES ventas (id),
   CONSTRAINT fk_fiscal_autorizacion FOREIGN KEY (autorizacion_id) REFERENCES fiscal_autorizaciones (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

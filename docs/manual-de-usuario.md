@@ -73,7 +73,7 @@ Resumen del día, de solo lectura:
 
 ### Agregar productos
 
-Hay tres formas, y las tres llevan el producto al carrito:
+Hay cuatro formas, y todas llevan el producto al carrito:
 
 | Forma | Cómo |
 | --- | --- |
@@ -169,7 +169,7 @@ Funciona igual que Productos: busque en la lista, haga clic para editar, **Nuevo
 
 ## Categorías
 
-Escriba el nombre y presione **Agregar**. Para renombrar, elija la categoría en la lista, cambie el nombre y presione **Guardar cambios**: todos sus productos pasan al nuevo nombre. **Productos** muestra cuántos productos tiene cada categoría.
+Para crear una, presione **Nuevo**, escriba el nombre y presione **Guardar**. Para renombrar, elija la categoría en la lista, cambie el nombre y presione **Guardar**: todos sus productos pasan al nuevo nombre. Solo un administrador puede crear, renombrar o **Eliminar** categorías. **Productos** muestra cuántos productos tiene cada categoría.
 
 ## Lector con celular
 
@@ -200,7 +200,7 @@ Solo administradores.
 | Exportar a Excel | Guarda las ventas del período en un archivo que abre Excel. |
 | Anular venta seleccionada | Pide confirmación y un motivo. Los productos vuelven al inventario, la venta deja de contar en los totales y en la caja, y queda registrado quién la anuló y cuándo. Si se pagó en efectivo, entregue el dinero al cliente. |
 
-**Anular una venta de un turno que ya se cerró.** El corte de ese turno no cambia (lo que se contó ese día sigue igual). Si la venta se pagó en efectivo, la caja debe estar abierta: la devolución queda como una **salida** del turno abierto, con el número de factura, para que el efectivo esperado cuadre. Las ventas con tarjeta o transferencia se pueden anular con la caja cerrada.
+**Anular una venta de un turno que ya se cerró.** El corte de ese turno no cambia (lo que se contó ese día sigue igual). Si la venta se pagó en efectivo, la caja debe estar abierta: la devolución queda como una **salida** del turno abierto, con el número de ticket, para que el efectivo esperado cuadre. Las ventas con tarjeta o transferencia se pueden anular con la caja cerrada.
 
 ## Usuarios
 
@@ -228,7 +228,7 @@ El sistema guarda una copia de todos los datos **al empezar el día** y otra **a
 | Abrir carpeta | Abre la carpeta de las copias en el Explorador. |
 | Restaurar… | Reemplaza **todos** los datos por los de la copia elegida en la lista (o busca un archivo `.respaldo`, por ejemplo en una memoria USB). Antes guarda una copia del estado actual. Al terminar se cierra la sesión. |
 
-Antes de restaurar, compruebe que nadie esté vendiendo en otra caja: lo que se haya hecho después de la fecha de la copia se pierde.
+Antes de restaurar, compruebe que nadie esté vendiendo en otra caja: lo que se haya hecho después de la fecha de la copia se pierde. Las facturas con CAI emitidas después de la copia se conservan en el libro de ventas, y sus números no se repiten.
 
 ## Facturación
 
@@ -250,7 +250,7 @@ Todos los detalles, y lo que todavía no hace (notas de crédito, ventas a exone
 
 Solo administradores.
 
-- **Negocio:** nombre, dirección, teléfono y RUC (salen en el ticket; con facturación con CAI, el RUC es el RTN del negocio), mensaje del ticket, moneda, impuesto % y descuento %. El impuesto y el descuento nuevos se aplican al volver a abrir Ventas.
+- **Negocio:** nombre, dirección, teléfono y RTN (salen en el ticket; para facturar con CAI, el RTN del negocio es obligatorio), mensaje del ticket, moneda, impuesto % y descuento %. El impuesto y el descuento nuevos se aplican al volver a abrir Ventas.
 - **Impresora de tickets:** elija la impresora, el tipo (**Impresora de tickets** para térmicas de 58 u 80 mm, o **Impresora normal de Windows** para cualquier otra o para guardar en PDF) y el ancho del papel. Opciones: cortar el papel al terminar y abrir el cajón de dinero al cobrar. **Imprimir prueba**, **Ver en pantalla** y **Abrir cajón** sirven para probar.
 - **Conexión con el servidor:** solo se cambia al instalar o si el servidor cambia de lugar. Vea la [guía de instalación](instalacion.md#conexión-con-el-servidor-de-datos).
 

@@ -231,6 +231,31 @@ Public NotInheritable Class AppConfig
         End Set
     End Property
 
+    ''' <summary>
+    ''' Formato de números, fechas y moneda (una cultura de .NET, por omisión "es-HN":
+    ''' L 1,234.50). Así el ticket y los reportes salen igual en cualquier Windows.
+    ''' </summary>
+    Public Shared Property FormatoRegional As String
+        Get
+            Return Leer("negocio.formato", "es-HN")
+        End Get
+        Set(value As String)
+            Escribir("negocio.formato", value)
+        End Set
+    End Property
+
+    ''' <summary>Aplica FormatoRegional a todo el programa (si no existe, se queda el de Windows).</summary>
+    Public Shared Sub AplicarFormatoRegional()
+        Dim cultura As CultureInfo
+        Try
+            cultura = CultureInfo.GetCultureInfo(FormatoRegional)
+        Catch ex As CultureNotFoundException
+            Return
+        End Try
+        CultureInfo.DefaultThreadCurrentCulture = cultura
+        Threading.Thread.CurrentThread.CurrentCulture = cultura
+    End Sub
+
     Public Shared Property TicketMensaje As String
         Get
             Return Leer("ticket.mensaje", "¡Gracias por su compra!")

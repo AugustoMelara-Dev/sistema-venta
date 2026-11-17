@@ -460,7 +460,7 @@ Public Class PruebasBaseDeDatos
         Dim nuevo As ResumenTurno = Caja.Resumen(Caja.TurnoAbiertoId())
         Assert.AreEqual(115D, nuevo.Salidas, "El efectivo devuelto sale del turno abierto.")
         Assert.AreEqual(85D, nuevo.Esperado)                                ' 200 - 115
-        Assert.AreEqual(1L, Contar("SELECT COUNT(*) FROM movimientos_caja WHERE concepto = @c", "@c", "Devolución factura " & numero.ToString("000000")))
+        Assert.AreEqual(1L, Contar("SELECT COUNT(*) FROM movimientos_caja WHERE concepto = @c", "@c", "Devolución ticket " & numero.ToString("000000")))
         Assert.AreEqual(10, Stock(codigo))
         Caja.Cerrar(85D, "")
     End Sub
@@ -477,7 +477,7 @@ Public Class PruebasBaseDeDatos
         ' Sin caja abierta también se puede: no hay efectivo que devolver.
         Ventas.Anular(numero, "Devolución con tarjeta")
         Assert.AreEqual("Anulada", Ventas.Cargar(numero).Estado)
-        Assert.AreEqual(0L, Contar("SELECT COUNT(*) FROM movimientos_caja WHERE concepto = @c", "@c", "Devolución factura " & numero.ToString("000000")))
+        Assert.AreEqual(0L, Contar("SELECT COUNT(*) FROM movimientos_caja WHERE concepto = @c", "@c", "Devolución ticket " & numero.ToString("000000")))
     End Sub
 
     ' ------------------------------------------------------------------ copias de seguridad
@@ -667,6 +667,35 @@ Public Class PruebasBaseDeDatos
     End Sub
 
     <TestMethod>
+    Public Sub ConCai_UnRangoNuevoDebeSeguirAlAnterior()
+        PrenderFiscal(101, 200)
+        Try
+            Dim punto As String = AppConfig.FiscalPuntoEmision
+            Assert.ThrowsException(Of ArgumentException)(
+                Function() Fiscal.AgregarAutorizacion(CaiPrueba, "000", punto, 1, 50, DateTime.Today.AddMonths(12)),
+                "Un rango anterior al último no se acepta aunque no se cruce.")
+            Fiscal.AgregarAutorizacion(CaiPrueba, "000", punto, 201, 300, DateTime.Today.AddMonths(1))
+            ' Aunque el segundo vence antes, se usa primero el rango más bajo: los números van en orden.
+            Assert.AreEqual("000-" & punto & "-01-00000101", Fiscal.SiguienteNumeroFiscal())
+        Finally
+            ApagarFiscal()
+        End Try
+    End Sub
+
+    <TestMethod>
+    Public Sub ConCai_ConElSiguienteYaRegistrado_NoAvisaQueVence()
+        Dim id As Integer = PrenderFiscal(1, 1000)
+        Try
+            BD.Ejecutar("UPDATE fiscal_autorizaciones SET fecha_limite = @f WHERE id = @id", "@f", DateTime.Today.AddDays(5), "@id", id)
+            Assert.IsTrue(New FiscalHonduras().Avisos().Any(Function(a) a.Contains("vence")), "Sin otro CAI, avisa.")
+            Fiscal.AgregarAutorizacion(CaiPrueba, "000", AppConfig.FiscalPuntoEmision, 1001, 2000, DateTime.Today.AddMonths(6))
+            Assert.IsFalse(New FiscalHonduras().Avisos().Any(Function(a) a.Contains("vence")), "Con el siguiente registrado, no.")
+        Finally
+            ApagarFiscal()
+        End Try
+    End Sub
+
+    <TestMethod>
     Public Sub UnEmpleado_NoPuedeRegistrarCaiNiActivarLaFacturacion()
         Seguridad.UsuarioActual = "cajero"
         Seguridad.TipoActual = "Empleado"
@@ -707,6 +736,12 @@ Public Class PruebasBaseDeDatos
             ' Las ventas 2 y 3 se pierden con la copia, pero sus números ya los tiene el cliente: no se repiten.
             Dim n As Integer = Ventas.Guardar(VentaFiscal(codigo, 1, 100D), "")
             Assert.AreEqual(4, Ventas.Cargar(n).Fiscal.Correlativo)
+            ' Y sus facturas siguen en el libro de ventas.
+            Dim correlativos As DataTable = BD.Consultar(
+                "SELECT d.correlativo FROM fiscal_documentos d JOIN fiscal_autorizaciones a ON a.id = d.autorizacion_id " &
+                "WHERE a.punto_emision = @p ORDER BY d.correlativo", "@p", AppConfig.FiscalPuntoEmision)
+            CollectionAssert.AreEqual(New Integer() {1, 2, 3, 4}, correlativos.Rows.Cast(Of DataRow)().Select(Function(r) Convert.ToInt32(r(0))).ToArray())
+            Assert.AreEqual(1L, Contar("SELECT COUNT(*) FROM fiscal_documentos WHERE venta_id = @v", "@v", n), "La venta nueva no toma el número de otra ya facturada.")
         Finally
             ApagarFiscal()
         End Try

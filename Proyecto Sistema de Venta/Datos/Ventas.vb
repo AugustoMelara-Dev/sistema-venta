@@ -117,7 +117,7 @@ Public Module Ventas
                         BD.EjecutarEn(cn, tx,
                             "INSERT INTO detalle_venta (venta_id, producto_codigo, descripcion, cantidad, precio, importe, impuesto) VALUES (@v, @c, @d, @n, @p, @i, @imp)",
                             "@v", numero, "@c", l.Codigo, "@d", l.Descripcion, "@n", l.Cantidad, "@p", l.Precio, "@i", l.Importe, "@imp", Impuestos.Normalizar(l.Impuesto))
-                        RegistrarMovimiento(cn, tx, l.Codigo, "Venta", -l.Cantidad, "Factura " & numero.ToString("000000"))
+                        RegistrarMovimiento(cn, tx, l.Codigo, "Venta", -l.Cantidad, "Ticket " & numero.ToString("000000"))
                     Next
 
                     ' Con facturación fiscal, la factura (número con CAI) se emite en esta misma
@@ -141,7 +141,7 @@ Public Module Ventas
     ''' Anula una venta: devuelve los productos al stock y la marca como anulada.
     ''' La venta no se borra, así queda en el historial.
     ''' Si era en efectivo y su turno ya se cerró, el dinero devuelto sale del turno abierto
-    ''' (una salida "Devolución factura …") y el corte del turno original no cambia.
+    ''' (una salida "Devolución ticket …") y el corte del turno original no cambia.
     ''' </summary>
     Public Sub Anular(numero As Integer, motivo As String)
         Seguridad.ExigirAdministrador("anular ventas")
@@ -182,7 +182,7 @@ Public Module Ventas
                     If devolverDeOtroTurno Then
                         BD.EjecutarEn(cn, tx,
                             "INSERT INTO movimientos_caja (turno_id, fecha, tipo, monto, concepto, usuario) VALUES (@t, NOW(), 'Salida', @m, @c, @u)",
-                            "@t", turnoAbierto, "@m", total, "@c", "Devolución factura " & numero.ToString("000000"), "@u", Seguridad.UsuarioActual)
+                            "@t", turnoAbierto, "@m", total, "@c", "Devolución ticket " & numero.ToString("000000"), "@u", Seguridad.UsuarioActual)
                     End If
 
                     Dim lineas As New List(Of KeyValuePair(Of String, Integer))()
@@ -198,7 +198,7 @@ Public Module Ventas
                     For Each l In lineas
                         ' Si el producto ya fue eliminado del catálogo no hay stock que devolver.
                         If BD.EjecutarEn(cn, tx, "UPDATE productos SET stock = stock + @n WHERE codigo = @c", "@n", l.Value, "@c", l.Key) > 0 Then
-                            RegistrarMovimiento(cn, tx, l.Key, "Anulación", l.Value, "Factura " & numero.ToString("000000"))
+                            RegistrarMovimiento(cn, tx, l.Key, "Anulación", l.Value, "Ticket " & numero.ToString("000000"))
                         End If
                     Next
                     tx.Commit()

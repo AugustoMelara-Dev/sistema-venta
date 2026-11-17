@@ -76,6 +76,9 @@ Public Module Util
         Dim texto As String
         If valor Is Nothing OrElse valor Is DBNull.Value Then
             texto = ""
+        ElseIf TypeOf valor Is Decimal OrElse TypeOf valor Is Double OrElse TypeOf valor Is Single Then
+            ' Números sin separador de miles y con punto decimal: Excel no los confunde con texto.
+            texto = Convert.ToString(valor, CultureInfo.InvariantCulture)
         ElseIf TypeOf valor Is DateTime Then
             Dim d As DateTime = DirectCast(valor, DateTime)
             texto = If(d.TimeOfDay = TimeSpan.Zero, d.ToString("dd/MM/yyyy"), d.ToString("dd/MM/yyyy HH:mm"))

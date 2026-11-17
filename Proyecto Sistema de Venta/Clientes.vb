@@ -10,7 +10,7 @@ Public Class Clientes
     Private Sub Clientes_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         Util.PrepararGrilla(DTCLIENTES)
         Tema.SinSeleccionInicial(DTCLIENTES, Function() Not _editando)
-        Ui.Buscador(DTCLIENTES, "Buscar por nombre, RUC, celular o correo", "Nombre", "RUC", "Celular", "Correo", "Código")
+        Ui.Buscador(DTCLIENTES, "Buscar por nombre, RTN, celular o correo", "Nombre", "RTN", "Celular", "Correo", "Código")
         AcomodarFormulario()
         ActualizarDataGridView()
         Limpiar()
@@ -44,7 +44,7 @@ Public Class Clientes
     Private Sub ActualizarDataGridView()
         Try
             DTCLIENTES.DataSource = BD.Consultar(
-                "SELECT codigo AS 'Código', nombre AS 'Nombre', ruc AS 'RUC', celular AS 'Celular', mail AS 'Correo' " &
+                "SELECT codigo AS 'Código', nombre AS 'Nombre', ruc AS 'RTN', celular AS 'Celular', mail AS 'Correo' " &
                 "FROM clientes ORDER BY nombre")
             DTCLIENTES.Columns("Código").FillWeight = 60
             DTCLIENTES.Columns("Nombre").FillWeight = 170

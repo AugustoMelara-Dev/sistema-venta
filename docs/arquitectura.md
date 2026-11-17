@@ -70,7 +70,7 @@ Proyecto Sistema de Venta.sln
 │  ├─ PuntoDeVenta.vb               Ventas
 │  ├─ PantallaInicio/Caja/Inventario/Respaldos/Fiscal.vb   Pantallas armadas por código (sin diseñador)
 │  └─ Productos, Clientes, Categorias, Usuarios, ReporteVentas, Configuracion, LectorCelular, SelectorProducto
-├─ Pruebas/                         MSTest (107 pruebas)
+├─ Pruebas/                         MSTest (109 pruebas)
 └─ .github/workflows/build.yml      Compila y prueba con MySQL 8.0 en cada push a main
 ```
 

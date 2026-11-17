@@ -71,7 +71,8 @@ Public Class PruebasTicket
     Public Sub LlevaNumeroTotalYCambio(papel As Integer)
         AppConfig.PapelMm = papel
         Dim texto As String = Textos(ImpresorTicket.Componer(Venta()))
-        StringAssert.Contains(texto, "Factura N°: 000042")
+        StringAssert.Contains(texto, "Ticket N°: 000042")
+        Assert.IsFalse(texto.Contains("Factura"), "Sin CAI no se llama factura.")
         StringAssert.Contains(texto, "L 18,800.20")
         StringAssert.Contains(texto, "Cambio:")
         StringAssert.Contains(texto, "L 199.80")
@@ -128,7 +129,7 @@ Public Class PruebasTicket
         StringAssert.Contains(texto, "L 16.20")      ' ISV 18 %
         StringAssert.Contains(texto, "L 45.00")      ' exento
         StringAssert.Contains(texto, "DOSCIENTOS CINCUENTA Y CUATRO LEMPIRAS CON 70/100")
-        Assert.IsFalse(texto.Contains("Factura N°: 000007"), "La factura fiscal no usa el número interno.")
+        Assert.IsFalse(texto.Contains("Ticket N°"), "La factura fiscal no usa el número interno.")
     End Sub
 
     <TestMethod>
@@ -143,7 +144,7 @@ Public Class PruebasTicket
         Dim t As DatosTicket = Factura()
         t.Fiscal = Nothing
         Dim texto As String = Textos(ImpresorTicket.Componer(t))
-        StringAssert.Contains(texto, "Factura N°: 000007")
+        StringAssert.Contains(texto, "Ticket N°: 000007")
         StringAssert.Contains(texto, "Exento:")
         StringAssert.Contains(texto, "E = exento")
         Assert.IsFalse(texto.Contains("CAI"))
