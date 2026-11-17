@@ -113,6 +113,7 @@ Public Class Clientes
         Dim nombre As String = Convert.ToString(DTCLIENTES.CurrentRow.Cells(1).Value)
         If Not Util.Confirmar("¿Eliminar al cliente " & codigo & " - " & nombre & "?", "Clientes") Then Return
         Try
+            Seguridad.ExigirAdministrador("eliminar clientes")
             BD.Ejecutar("DELETE FROM clientes WHERE codigo = @c", "@c", codigo)
             ActualizarDataGridView()
             Limpiar()

@@ -93,6 +93,7 @@ Public Module Ventas
     ''' La venta no se borra, así queda en el historial.
     ''' </summary>
     Public Sub Anular(numero As Integer, motivo As String)
+        Seguridad.ExigirAdministrador("anular ventas")
         Using cn As MySqlConnection = BD.Abrir()
             Using tx As MySqlTransaction = cn.BeginTransaction()
                 Try

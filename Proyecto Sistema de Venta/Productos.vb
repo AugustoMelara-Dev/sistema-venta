@@ -6,6 +6,11 @@ Public Class Productos
 
     Private Sub Productos_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         Util.PrepararGrilla(DataGridView1)
+        ' Los empleados consultan productos e imprimen etiquetas, pero no cambian precios ni stock.
+        Dim admin As Boolean = Seguridad.EsAdministrador
+        buttonGuardar.Visible = admin
+        BTNACTUALIZAR.Visible = admin
+        buttonEliminar.Visible = admin
         LlenarCombo()
         CargarDatos()
         LectorCodigos.Registrar(Me, AddressOf CodigoDesdeCelular)
@@ -139,11 +144,8 @@ Public Class Productos
         Dim precio As Decimal, stock As Integer, minimo As Integer
         If Not Validar(precio, stock, minimo) Then Return
         Try
-            BD.Ejecutar(
-                "INSERT INTO productos (codigo, codigo_barras, descripcion, nombre, genero, precio, stock, stock_minimo) " &
-                "VALUES (@codigo, @barras, @descripcion, @nombre, @genero, @precio, @stock, @minimo)",
-                "@codigo", txtcodigo.Text.Trim(), "@barras", BarrasONulo(), "@descripcion", txtdescripcion.Text.Trim(),
-                "@nombre", txtnombre.Text.Trim(), "@genero", cmbgenero.Text, "@precio", precio, "@stock", stock, "@minimo", minimo)
+            Inventario.GuardarProducto(True, txtcodigo.Text.Trim(), BarrasONulo(), txtdescripcion.Text.Trim(),
+                                       txtnombre.Text.Trim(), cmbgenero.Text, precio, stock, minimo)
             Util.Informar("Producto guardado correctamente.", "Productos")
             CargarDatos()
         Catch ex As Exception
@@ -155,12 +157,8 @@ Public Class Productos
         Dim precio As Decimal, stock As Integer, minimo As Integer
         If Not Validar(precio, stock, minimo) Then Return
         Try
-            Dim filas As Integer = BD.Ejecutar(
-                "UPDATE productos SET codigo_barras = @barras, descripcion = @descripcion, nombre = @nombre, genero = @genero, " &
-                "precio = @precio, stock = @stock, stock_minimo = @minimo WHERE codigo = @codigo",
-                "@barras", BarrasONulo(), "@descripcion", txtdescripcion.Text.Trim(), "@nombre", txtnombre.Text.Trim(),
-                "@genero", cmbgenero.Text, "@precio", precio, "@stock", stock, "@minimo", minimo, "@codigo", txtcodigo.Text.Trim())
-            If filas = 0 AndAlso Convert.ToInt64(BD.Escalar("SELECT COUNT(*) FROM productos WHERE codigo = @c", "@c", txtcodigo.Text.Trim())) = 0 Then
+            If Not Inventario.GuardarProducto(False, txtcodigo.Text.Trim(), BarrasONulo(), txtdescripcion.Text.Trim(),
+                                              txtnombre.Text.Trim(), cmbgenero.Text, precio, stock, minimo) Then
                 Util.Advertir("No existe un producto con ese código. Use ""Agregar"" para crearlo.", "Productos")
                 Return
             End If
@@ -180,6 +178,7 @@ Public Class Productos
         Dim descripcion As String = Convert.ToString(DataGridView1.CurrentRow.Cells(2).Value)
         If Not Util.Confirmar("¿Eliminar el producto " & codigo & " - " & descripcion & "?", "Eliminar Producto") Then Return
         Try
+            Seguridad.ExigirAdministrador("eliminar productos")
             BD.Ejecutar("DELETE FROM productos WHERE codigo = @c", "@c", codigo)
             CargarDatos()
             Limpiar()

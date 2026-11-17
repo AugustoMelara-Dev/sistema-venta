@@ -6,6 +6,11 @@ Public Class Login
 
     Private _baseLista As Boolean = False
 
+    ''' <summary>Intentos fallidos seguidos antes de bloquear el usuario.</summary>
+    Private Const IntentosMaximos As Integer = 5
+    ''' <summary>Minutos que dura el bloqueo.</summary>
+    Private Const MinutosBloqueo As Integer = 5
+
     Private Sub Login_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         lblMarca.Text = AppConfig.NegocioNombre
         Tema.Aplicar(Me)
@@ -19,6 +24,13 @@ Public Class Login
             BD.AsegurarEsquema()
             _baseLista = True
             lblEstado.Text = ""
+            Try
+                If BD.UsarUsuarioPropio() Then
+                    lblEstado.Text = "Conexión segura lista: el programa ya no usa el usuario root de MySQL."
+                End If
+            Catch ex As Exception
+                ' Si no se pudo (por ejemplo, permisos), se sigue trabajando como antes.
+            End Try
         Catch ex As Exception
             _baseLista = False
             lblEstado.Text = "Sin conexión a MySQL. Encienda MySQL (XAMPP) o revise ""Conexión MySQL""."
@@ -37,13 +49,38 @@ Public Class Login
         If Not _baseLista AndAlso Not PrepararBase() Then Return
 
         Try
-            Dim t As DataTable = BD.Consultar("SELECT nombre, clave_hash, tipo, activo, cambiar_clave FROM usuarios WHERE nombre = @n", "@n", nombre)
+            Dim t As DataTable = BD.Consultar(
+                "SELECT nombre, clave_hash, tipo, activo, cambiar_clave, " &
+                "CEIL(GREATEST(TIMESTAMPDIFF(SECOND, NOW(), bloqueado_hasta), 0) / 60) AS minutos_bloqueo " &
+                "FROM usuarios WHERE nombre = @n", "@n", nombre)
+
+            ' Mientras está bloqueado no se revisa la clave: así no se puede seguir adivinando.
+            If t.Rows.Count > 0 AndAlso Not IsDBNull(t.Rows(0)("minutos_bloqueo")) AndAlso Convert.ToInt32(t.Rows(0)("minutos_bloqueo")) > 0 Then
+                Dim m As Integer = Convert.ToInt32(t.Rows(0)("minutos_bloqueo"))
+                lblEstado.Text = "Demasiados intentos fallidos. Espere " & m.ToString() & If(m = 1, " minuto", " minutos") &
+                                 " o pida a un administrador que active el usuario."
+                Return
+            End If
+
             If t.Rows.Count = 0 OrElse Not Seguridad.VerificarClave(txtclave.Text, Convert.ToString(t.Rows(0)("clave_hash"))) Then
-                lblEstado.Text = "Usuario o contraseña incorrectos."
+                Dim mensaje As String = "Usuario o contraseña incorrectos."
+                If t.Rows.Count > 0 Then
+                    ' Al llegar al máximo se bloquea y el contador vuelve a cero.
+                    BD.Ejecutar(
+                        "UPDATE usuarios SET " &
+                        "bloqueado_hasta = IF(intentos_fallidos + 1 >= @max, NOW() + INTERVAL @min MINUTE, NULL), " &
+                        "intentos_fallidos = IF(intentos_fallidos + 1 >= @max, 0, intentos_fallidos + 1) WHERE nombre = @n",
+                        "@max", IntentosMaximos, "@min", MinutosBloqueo, "@n", nombre)
+                    If Convert.ToInt64(BD.Escalar("SELECT COUNT(*) FROM usuarios WHERE nombre = @n AND bloqueado_hasta > NOW()", "@n", nombre)) > 0 Then
+                        mensaje = "Demasiados intentos fallidos. El usuario queda bloqueado " & MinutosBloqueo.ToString() & " minutos."
+                    End If
+                End If
+                lblEstado.Text = mensaje
                 txtclave.SelectAll()
                 txtclave.Focus()
                 Return
             End If
+            BD.Ejecutar("UPDATE usuarios SET intentos_fallidos = 0, bloqueado_hasta = NULL WHERE nombre = @n", "@n", nombre)
             If Not Convert.ToBoolean(t.Rows(0)("activo")) Then
                 lblEstado.Text = "Este usuario está desactivado."
                 Return

@@ -29,6 +29,23 @@ Pensado para una tienda pequeña: se vende con lector de código de barras, se i
 | **Usuarios** | Administradores y empleados; claves cifradas con PBKDF2 y cambio de clave obligatorio en el primer ingreso. Los empleados no ven la administración. |
 | **Configuración** | Datos del negocio, moneda, impuesto, descuento, impresora de tickets, papel de 58/80 mm, conexión MySQL y lector con celular. |
 
+## Seguridad
+
+- **Permisos revisados en la base de datos, no solo en pantalla.** Antes de anular una venta, ajustar stock, cambiar productos, categorías, usuarios o configuración, el sistema vuelve a leer el rol del usuario en MySQL. Un botón oculto no se puede "saltar", y un administrador que pasa a empleado o es desactivado pierde el permiso en ese momento.
+- **El stock nunca cambia sin rastro.** Si un administrador edita el stock de un producto, la diferencia queda en el kardex como "Ajuste".
+- **Sin usuario `root`.** Si la primera vez el programa se conecta como `root` a un MySQL local, crea el usuario `pos_app` con una clave aleatoria y permisos solo sobre la base del sistema (no puede borrar la base, ver otras bases ni crear usuarios), y desde ese momento trabaja con él. La clave se guarda cifrada con DPAPI para el usuario de Windows.
+- **Bloqueo por intentos fallidos.** Tras 5 contraseñas incorrectas seguidas, el usuario queda bloqueado 5 minutos (un administrador puede desbloquearlo antes activándolo en Usuarios).
+- **Contraseñas** cifradas con PBKDF2-SHA256 (100 000 iteraciones y sal aleatoria), mínimo 6 caracteres y cambio obligatorio en el primer ingreso.
+
+| Acción | Empleado | Administrador |
+| --- | :---: | :---: |
+| Vender, abrir y cerrar caja, registrar clientes y entradas de mercadería | ✓ | ✓ |
+| Crear o modificar productos y categorías, eliminar clientes | | ✓ |
+| Ajustar stock, anular ventas, ver el historial | | ✓ |
+| Administrar usuarios y configuración | | ✓ |
+
+> Como es un programa de escritorio que se conecta directo a MySQL, quien tenga acceso de administrador a Windows y a MySQL siempre podrá cambiar los datos. Estas medidas protegen contra errores y abusos desde el propio programa.
+
 ## Accesibilidad y pantallas de alta resolución
 
 - **Nítido a cualquier escala de Windows** (100 %, 125 %, 150 %…): el programa declara escalado por monitor (`PerMonitorV2`) y todas las pantallas se escalan según los ppp del monitor.

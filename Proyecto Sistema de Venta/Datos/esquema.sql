@@ -1,4 +1,4 @@
--- Esquema de la base de datos del Sistema de Venta (MySQL / MariaDB).
+﻿-- Esquema de la base de datos del Sistema de Venta (MySQL / MariaDB).
 -- El programa ejecuta este archivo al iniciar; todas las sentencias son seguras de repetir.
 
 CREATE TABLE IF NOT EXISTS usuarios (
@@ -9,6 +9,8 @@ CREATE TABLE IF NOT EXISTS usuarios (
   tipo VARCHAR(20) NOT NULL DEFAULT 'Empleado',
   activo TINYINT(1) NOT NULL DEFAULT 1,
   cambiar_clave TINYINT(1) NOT NULL DEFAULT 0,
+  intentos_fallidos INT NOT NULL DEFAULT 0,
+  bloqueado_hasta DATETIME NULL,
   creado DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uq_usuarios_codigo (codigo),

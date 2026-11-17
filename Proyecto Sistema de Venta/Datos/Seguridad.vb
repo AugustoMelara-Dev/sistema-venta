@@ -18,6 +18,23 @@ Public Module Seguridad
         End Get
     End Property
 
+    ''' <summary>
+    ''' Revisa en la base de datos (no en la pantalla) que el usuario de la sesión siga activo
+    ''' y sea administrador. Si no, lanza un error y la acción no se hace.
+    ''' Así un empleado no puede saltarse un botón oculto, y un administrador que fue
+    ''' desactivado o cambiado a empleado pierde el permiso al momento.
+    ''' </summary>
+    Public Sub ExigirAdministrador(accion As String)
+        Dim t As DataTable = Nothing
+        If UsuarioActual <> "" Then
+            t = BD.Consultar("SELECT tipo, activo FROM usuarios WHERE nombre = @n", "@n", UsuarioActual)
+        End If
+        If t Is Nothing OrElse t.Rows.Count = 0 OrElse Not Convert.ToBoolean(t.Rows(0)("activo")) OrElse
+           Not String.Equals(Convert.ToString(t.Rows(0)("tipo")), "Administrador", StringComparison.OrdinalIgnoreCase) Then
+            Throw New UnauthorizedAccessException("Solo un administrador puede " & accion & ".")
+        End If
+    End Sub
+
     ''' <summary>Devuelve la clave cifrada en el formato pbkdf2$iteraciones$sal$hash.</summary>
     Public Function CrearHash(clave As String) As String
         Dim sal(15) As Byte
