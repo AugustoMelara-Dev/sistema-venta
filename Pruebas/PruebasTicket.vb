@@ -157,4 +157,50 @@ Public Class PruebasTicket
         StringAssert.Contains(Textos(ImpresorTicket.Componer(t)), "VENTA ANULADA")
     End Sub
 
+    <TestMethod>
+    Public Sub LaVistaPreviaYLaCopia_LoDicenArriba()
+        Dim previa As DatosTicket = Venta()
+        previa.EsVistaPrevia = True
+        Dim texto As String = Textos(ImpresorTicket.Componer(previa))
+        StringAssert.Contains(texto, "VISTA PREVIA")
+        StringAssert.Contains(texto, "NO ES UN COMPROBANTE")
+
+        Dim copia As DatosTicket = Venta()
+        copia.EsCopia = True
+        StringAssert.Contains(Textos(ImpresorTicket.Componer(copia)), "*** COPIA ***")
+        Assert.IsFalse(Textos(ImpresorTicket.Componer(Venta())).Contains("COPIA"), "El original no dice COPIA.")
+    End Sub
+
+    <TestMethod>
+    Public Sub UnLectorEscribeMuyRapido_UnaPersonaNo()
+        Dim lector As New DetectorRafaga()
+        For i As Integer = 0 To 12
+            lector.Tecla(1000 + i * 8)                  ' 8 ms entre teclas: lector de códigos
+        Next
+        Assert.IsTrue(lector.PareceLector)
+
+        Dim persona As New DetectorRafaga()
+        For Each ms As Long In {0L, 180L, 390L, 560L, 800L, 950L, 1200L}
+            persona.Tecla(ms)                          ' una persona tarda más de 100 ms por tecla
+        Next
+        Assert.IsFalse(persona.PareceLector)
+
+        ' Una pausa corta la ráfaga: dos teclas rápidas sueltas no cuentan.
+        Dim mezcla As New DetectorRafaga()
+        For Each ms As Long In {0L, 5L, 10L, 500L, 505L}
+            mezcla.Tecla(ms)
+        Next
+        Assert.IsFalse(mezcla.PareceLector)
+        lector.Reiniciar()
+        Assert.IsFalse(lector.PareceLector)
+    End Sub
+
+    <TestMethod>
+    Public Sub UnEfectivoAbsurdo_SeReconoce()
+        Assert.IsTrue(DetectorRafaga.MontoAbsurdo(7501234567890D, 115D))   ' código de barras en el efectivo
+        Assert.IsTrue(DetectorRafaga.MontoAbsurdo(50000D, 115D))           ' ceros de más
+        Assert.IsFalse(DetectorRafaga.MontoAbsurdo(500D, 115D))            ' billete grande normal
+        Assert.IsFalse(DetectorRafaga.MontoAbsurdo(1000D, 10D))            ' pagar 10 con un billete de 1000
+    End Sub
+
 End Class

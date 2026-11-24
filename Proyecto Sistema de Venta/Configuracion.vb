@@ -28,8 +28,19 @@ Public Class Configuracion
         txtRuc.Text = AppConfig.NegocioRuc
         txtMensaje.Text = AppConfig.TicketMensaje
         txtMoneda.Text = AppConfig.Moneda
-        txtImpuesto.Text = AppConfig.ImpuestoPorc.ToString("0.##")
-        txtDescuento.Text = AppConfig.DescuentoPorc.ToString("0.##")
+        ' El impuesto sin factura y el descuento son iguales en todas las cajas (tabla ajustes).
+        _impuestoGuardado = AppConfig.ImpuestoPorc
+        _descuentoGuardado = AppConfig.DescuentoPorc
+        If Not SoloConexion Then
+            Try
+                _impuestoGuardado = Ventas.TasaSinFactura()
+                _descuentoGuardado = Ventas.DescuentoPermitido()
+            Catch ex As Exception
+                BD.Registrar(ex)
+            End Try
+        End If
+        txtImpuesto.Text = _impuestoGuardado.ToString("0.##")
+        txtDescuento.Text = _descuentoGuardado.ToString("0.##")
 
         cmbImpresora.Items.Add("(ninguna)")
         For Each nombre As String In PrinterSettings.InstalledPrinters
@@ -40,7 +51,7 @@ Public Class Configuracion
         cmbPapel.SelectedIndex = If(AppConfig.PapelMm = 58, 1, 0)
         chkCortar.Checked = AppConfig.CortarPapel
         chkCajon.Checked = AppConfig.AbrirCajon
-        lblNota.Text = "El impuesto y el descuento nuevos se aplican al volver a abrir Ventas."
+        lblNota.Text = "El impuesto y el descuento valen para todas las cajas y se aplican al volver a abrir Ventas."
 
         If Not SoloConexion Then
             ' La conexión no está a la vista: en su lugar va Negocio y, a la derecha, un acceso discreto.
@@ -142,24 +153,46 @@ Public Class Configuracion
         AppConfig.Moneda = txtMoneda.Text.Trim()
         AppConfig.ImpuestoPorc = impuesto
         AppConfig.DescuentoPorc = descuento
+        _impuestoNuevo = impuesto
+        _descuentoNuevo = descuento
         Return True
     End Function
+
+    Private _impuestoGuardado, _descuentoGuardado, _impuestoNuevo, _descuentoNuevo As Decimal
 
     ' ------------------------------------------------------------------
     ' Botones
     ' ------------------------------------------------------------------
 
+    ''' <summary>
+    ''' Prueba los datos escritos sin cambiar la conexión del programa: si la prueba falla, o no se
+    ''' presiona Guardar, todo sigue conectado como antes.
+    ''' </summary>
     Private Sub btnProbar_Click(sender As Object, e As EventArgs) Handles btnProbar.Click
+        Dim antes() As String = {AppConfig.BdServidor, AppConfig.BdPuerto.ToString(), AppConfig.BdUsuario, AppConfig.BdClave, AppConfig.BdNombre}
         If Not AplicarBd() Then Return
         Try
             Cursor = Cursors.WaitCursor
-            BD.AsegurarEsquema()
+            Dim existe As Boolean
+            Using cn As New MySql.Data.MySqlClient.MySqlConnection(BD.CadenaConexion(False))
+                cn.Open()
+                Using cmd As New MySql.Data.MySqlClient.MySqlCommand("SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = @b", cn)
+                    cmd.Parameters.AddWithValue("@b", AppConfig.BdNombre)
+                    existe = Convert.ToInt64(cmd.ExecuteScalar()) > 0
+                End Using
+            End Using
             lblBd.ForeColor = Tema.Exito
-            lblBd.Text = "Conexión correcta. Presione Guardar."
+            lblBd.Text = If(existe, "Conexión correcta. Presione Guardar.",
+                                    "Conexión correcta. La base """ & AppConfig.BdNombre & """ se creará al guardar y volver a entrar.")
         Catch ex As Exception
             lblBd.ForeColor = Tema.Peligro
             lblBd.Text = BD.MensajeError(ex)
         Finally
+            AppConfig.BdServidor = antes(0)
+            AppConfig.BdPuerto = Integer.Parse(antes(1))
+            AppConfig.BdUsuario = antes(2)
+            AppConfig.BdClave = antes(3)
+            AppConfig.BdNombre = antes(4)
             Cursor = Cursors.Default
         End Try
     End Sub
@@ -180,6 +213,11 @@ Public Class Configuracion
         End If
         Try
             AppConfig.Guardar()
+            If Not SoloConexion AndAlso (_impuestoNuevo <> _impuestoGuardado OrElse _descuentoNuevo <> _descuentoGuardado) Then
+                Ventas.GuardarAjustes(_impuestoNuevo, _descuentoNuevo)
+                _impuestoGuardado = _impuestoNuevo
+                _descuentoGuardado = _descuentoNuevo
+            End If
             Util.Informar("Configuración guardada.", "Configuración")
             If SoloConexion Then Me.Close()
         Catch ex As Exception

@@ -235,7 +235,8 @@ Public Class PantallaInicio
             Dim turno As Integer = Caja.TurnoAbiertoId()
             If turno > 0 Then
                 Dim r As ResumenTurno = Caja.Resumen(turno)
-                _kpiCaja.Text = ImpresorTicket.Dinero(r.Esperado)
+                ' Arqueo ciego: el efectivo esperado solo lo ve un administrador.
+                _kpiCaja.Text = If(Seguridad.EsAdministrador, ImpresorTicket.Dinero(r.Esperado), "Abierta")
                 _kpiCaja.ForeColor = Tema.Texto
                 _kpiCajaSub.Text = "Abierta desde " & r.Abierto.ToString("HH:mm") & " por " & r.UsuarioApertura
             Else

@@ -26,6 +26,20 @@ Public Class PuntoDeVenta
     Private _ventaUid As String = Guid.NewGuid().ToString()
     Private _metodo As String = "Efectivo"
     Private _botonesPago() As Button
+    ' Descuento y modo de facturación con que se abrió la pantalla (iguales en todas las cajas).
+    ' Si otra caja los cambia, el servidor rechaza el cobro y pide volver a abrir Ventas.
+    Private _descuentoPorc As Decimal
+    Private _modoFiscal As String = ""
+    ''' <summary>Permiso de un administrador para el descuento de esta venta (empleados).</summary>
+    Private _autorizacionDescuento As Autorizacion
+    Private _cambiandoDescuento As Boolean
+    ''' <summary>
+    ''' True después de un cobro que falló sin saber si se guardó (se cortó la conexión). El carrito
+    ''' queda bloqueado hasta averiguarlo: cambiarlo y cobrar de nuevo podría cobrar otra cosa.
+    ''' </summary>
+    Private _verificarCobro As Boolean
+    Private ReadOnly _rafaga As New DetectorRafaga()
+    Private ReadOnly _reloj As Stopwatch = Stopwatch.StartNew()
 
     Private ReadOnly ColorNormal As Color = Tema.Texto
     Private ReadOnly ColorBien As Color = Tema.Exito
@@ -38,12 +52,17 @@ Public Class PuntoDeVenta
     Private Sub PuntoDeVenta_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         ConfigurarCarrito()
         txtcajero.Text = Seguridad.UsuarioActual
-        CheckBox1.Text = "Descuento del " & AppConfig.DescuentoPorc.ToString("0.##") & "%"
         Try
             Fiscal.Recargar()
+            _descuentoPorc = Fiscal.DescuentoGuardado
+            _modoFiscal = Fiscal.PaisEnMemoria
         Catch ex As Exception
             BD.Registrar(ex)
         End Try
+        CheckBox1.Text = "Descuento del " & _descuentoPorc.ToString("0.##") & "%" & If(Seguridad.EsAdministrador, "", " (autoriza un administrador)")
+        CheckBox1.Visible = _descuentoPorc > 0D
+        ' Un monto de efectivo nunca tiene más de 12 caracteres: un código escaneado ahí por error no entra entero.
+        txtr.MaxLength = 12
         Fiscal.Tasas(_tasaGeneral, _tasaEspecial)
         If Fiscal.Activo Then
             LabelImpuesto.Text = "ISV"
@@ -281,6 +300,7 @@ Public Class PuntoDeVenta
     Private Function AgregarProducto(texto As String, cantidad As Integer) As ResultadoLectura
         texto = texto.Trim()
         If texto = "" Then Return New ResultadoLectura(False, "Escriba o escanee un código.")
+        If CarritoBloqueado() Then Return New ResultadoLectura(False, "Primero hay que saber si el cobro anterior se guardó. Cobre de nuevo cuando vuelva la conexión.")
 
         Dim encontrados As DataTable
         Try
@@ -398,6 +418,11 @@ Public Class PuntoDeVenta
         Recalcular()
     End Sub
 
+    Private Sub DataGridView1_CellBeginEdit(sender As Object, e As DataGridViewCellCancelEventArgs) Handles DataGridView1.CellBeginEdit
+        ' Mientras no se sepa si el cobro anterior se guardó, el carrito no cambia.
+        If _verificarCobro AndAlso CarritoBloqueado() Then e.Cancel = True
+    End Sub
+
     Private Sub DataGridView1_DataError(sender As Object, e As DataGridViewDataErrorEventArgs) Handles DataGridView1.DataError
         ' Si escriben letras en Cantidad se cancela la edición en lugar de mostrar un error técnico.
         e.Cancel = False
@@ -413,23 +438,86 @@ Public Class PuntoDeVenta
             Avisar("Seleccione el producto que quiere quitar.", False)
             Return
         End If
-        _carrito.Rows.RemoveAt(DataGridView1.CurrentRow.Index)
+        If CarritoBloqueado() Then Return
+        Dim fila As DataRow = _carrito.Rows(DataGridView1.CurrentRow.Index)
+        Seguridad.Anotar("Producto quitado", Convert.ToString(fila("Producto")) & " x" & Convert.ToString(fila("Cantidad")) & " antes de cobrar", "")
+        _carrito.Rows.Remove(fila)
         Recalcular()
         TxtCodigoP.Focus()
     End Sub
 
     Private Sub buttonNuevo_Click(sender As Object, e As EventArgs) Handles buttonNuevo.Click
-        If _carrito.Rows.Count > 0 Then
-            If MessageBox.Show("¿Descartar los productos de esta venta y empezar una nueva?", "Nueva venta",
-                               MessageBoxButtons.YesNo, MessageBoxIcon.Question) <> System.Windows.Forms.DialogResult.Yes Then Return
-        End If
+        If Not ConfirmarDescartar() Then Return
         LimpiarVenta()
         lblProducto.Text = "Listo para escanear."
         lblProducto.ForeColor = ColorNormal
     End Sub
 
+    ''' <summary>True si hay productos en el carrito sin cobrar (para no perderlos al salir de Ventas).</summary>
+    Public ReadOnly Property TieneVentaEnCurso As Boolean
+        Get
+            Return _carrito.Rows.Count > 0
+        End Get
+    End Property
+
+    ''' <summary>
+    ''' Pregunta antes de descartar el carrito. Si el último cobro quedó en duda, primero averigua si
+    ''' se guardó. Devuelve True si se puede seguir (no había nada, o se aceptó descartar).
+    ''' </summary>
+    Public Function ConfirmarDescartar() As Boolean
+        If _carrito.Rows.Count = 0 Then Return True
+        If _verificarCobro Then
+            Dim numero As Integer
+            Try
+                numero = Ventas.NumeroPorUid(_ventaUid)
+            Catch ex As Exception
+                Return MessageBox.Show("Todavía no se puede saber si el último cobro se guardó (no hay conexión)." & vbCrLf & vbCrLf &
+                                       "Si descarta el carrito y sí se guardó, la venta queda hecha: revísela en Reportes cuando vuelva la conexión." & vbCrLf & vbCrLf &
+                                       "¿Descartar el carrito de todos modos?", "Venta en duda",
+                                       MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) = System.Windows.Forms.DialogResult.Yes
+            End Try
+            If numero > 0 Then
+                ' Sí se guardó: se termina como un cobro normal (ticket, cambio, carrito limpio).
+                _verificarCobro = False
+                Cobrar()
+                Return _carrito.Rows.Count = 0
+            End If
+            _verificarCobro = False
+        End If
+        If MessageBox.Show("Hay " & _carrito.Rows.Count.ToString() & If(_carrito.Rows.Count = 1, " producto", " productos") &
+                           " sin cobrar (" & ImpresorTicket.Dinero(_total) & ")." & vbCrLf & "¿Descartar esta venta?", "Venta sin cobrar",
+                           MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) <> System.Windows.Forms.DialogResult.Yes Then Return False
+        Seguridad.Anotar("Venta descartada", _carrito.Rows.Count.ToString() & " productos por " & ImpresorTicket.Dinero(_total), "")
+        Return True
+    End Function
+
+    ''' <summary>
+    ''' True (y avisa) si el carrito está bloqueado porque no se sabe si el último cobro se guardó.
+    ''' Antes de decirlo, lo averigua: si no se guardó, se desbloquea; si se guardó, se termina el cobro.
+    ''' </summary>
+    Private Function CarritoBloqueado() As Boolean
+        If Not _verificarCobro Then Return False
+        Dim numero As Integer
+        Try
+            numero = Ventas.NumeroPorUid(_ventaUid)
+        Catch ex As Exception
+            Avisar("Sin conexión: no se sabe si el último cobro se guardó. No cambie el carrito; vuelva a cobrar (no se cobra dos veces).", False)
+            Return True
+        End Try
+        _verificarCobro = False
+        If numero = 0 Then
+            Avisar("El cobro anterior no se guardó. Puede cambiar el carrito.", True)
+            Return False
+        End If
+        Cobrar()                ' se guardó: se termina como un cobro normal
+        Return True
+    End Function
+
     Private Sub LimpiarVenta()
         _ventaUid = Guid.NewGuid().ToString()
+        _verificarCobro = False
+        _autorizacionDescuento = Nothing
+        _rafaga.Reiniciar()
         _carrito.Rows.Clear()
         TxtCodigoDC.Clear()
         TxtNombreDC.Clear()
@@ -467,7 +555,7 @@ Public Class PuntoDeVenta
 
     Private Sub Recalcular()
         Dim t As TotalesVenta = TotalesVenta.Calcular(LineasDelCarrito(),
-                                                      If(CheckBox1.Checked, AppConfig.DescuentoPorc, 0D), _tasaGeneral, _tasaEspecial)
+                                                      If(CheckBox1.Checked, _descuentoPorc, 0D), _tasaGeneral, _tasaEspecial)
         _totales = t
         _subtotal = t.Subtotal
         _descuento = t.Descuento
@@ -502,16 +590,51 @@ Public Class PuntoDeVenta
     End Sub
 
     Private Sub CheckBox1_CheckedChanged(sender As Object, e As EventArgs) Handles CheckBox1.CheckedChanged
+        If _cambiandoDescuento Then Return
+        If _verificarCobro Then
+            _cambiandoDescuento = True
+            CheckBox1.Checked = Not CheckBox1.Checked
+            _cambiandoDescuento = False
+            CarritoBloqueado()
+            Return
+        End If
+        If CheckBox1.Checked AndAlso Not Seguridad.EsAdministrador Then
+            ' Un empleado da el descuento solo si un administrador lo autoriza en esta caja.
+            Dim cancelado As Boolean
+            _autorizacionDescuento = Ui.PedirAutorizacion(Me, Seguridad.AccionDescuento,
+                                                          "Descuento del " & _descuentoPorc.ToString("0.##") & " % en esta venta.", cancelado)
+            If cancelado Then
+                _cambiandoDescuento = True
+                CheckBox1.Checked = False
+                _cambiandoDescuento = False
+            End If
+        ElseIf Not CheckBox1.Checked Then
+            _autorizacionDescuento = Nothing
+        End If
         Recalcular()
     End Sub
 
     Private Sub txtr_TextChanged(sender As Object, e As EventArgs) Handles txtr.TextChanged
+        If txtr.Text = "" Then _rafaga.Reiniciar()
         CalcularCambio()
+    End Sub
+
+    Private Sub txtr_KeyPress(sender As Object, e As KeyPressEventArgs) Handles txtr.KeyPress
+        If Not Char.IsControl(e.KeyChar) Then _rafaga.Tecla(_reloj.ElapsedMilliseconds)
     End Sub
 
     Private Sub txtr_KeyDown(sender As Object, e As KeyEventArgs) Handles txtr.KeyDown
         If e.KeyCode = Keys.Enter Then
             e.SuppressKeyPress = True
+            If _rafaga.PareceLector Then
+                ' Se escaneó un producto con el cursor en "Efectivo recibido": no se cobra, se agrega el producto.
+                Dim codigo As String = txtr.Text.Trim()
+                txtr.Clear()
+                _rafaga.Reiniciar()
+                TxtCodigoP.Text = codigo
+                AgregarDesdeCaja()
+                Return
+            End If
             Cobrar()
         End If
     End Sub
@@ -532,16 +655,23 @@ Public Class PuntoDeVenta
             If codigo <> "" Then
                 t = BD.Consultar("SELECT codigo, nombre, ruc, dni FROM clientes WHERE codigo = @c", "@c", codigo)
             Else
-                t = BD.Consultar("SELECT codigo, nombre, ruc, dni FROM clientes WHERE nombre LIKE @n ORDER BY nombre LIMIT 1", "@n", "%" & nombre & "%")
+                t = BD.Consultar("SELECT codigo AS 'Código', nombre AS 'Nombre', ruc AS 'RTN', dni AS 'DNI' FROM clientes " &
+                                 "WHERE nombre LIKE @n OR ruc LIKE @n OR dni LIKE @n ORDER BY nombre LIMIT 200", "@n", "%" & nombre & "%")
             End If
             If t.Rows.Count = 0 Then
                 Avisar("No se encontró el cliente.", False)
                 Return
             End If
-            TxtCodigoDC.Text = Convert.ToString(t.Rows(0)("codigo"))
-            TxtNombreDC.Text = Convert.ToString(t.Rows(0)("nombre"))
-            TxtRucDC.Text = Convert.ToString(t.Rows(0)("ruc"))
-            TxtDniDC.Text = Convert.ToString(t.Rows(0)("dni"))
+            Dim f As DataRow = t.Rows(0)
+            If t.Rows.Count > 1 Then
+                ' Varios clientes con ese nombre: se elige de la lista (nunca el primero a ciegas).
+                f = Ui.ElegirFila(Me, "Elegir cliente", t.Rows.Count.ToString() & " clientes coinciden con """ & nombre & """.", t)
+                If f Is Nothing Then Return
+            End If
+            TxtCodigoDC.Text = Convert.ToString(f(0))
+            TxtNombreDC.Text = Convert.ToString(f(1))
+            TxtRucDC.Text = Convert.ToString(f(2))
+            TxtDniDC.Text = Convert.ToString(f(3))
             Avisar("Cliente: " & TxtNombreDC.Text, True)
         Catch ex As Exception
             Avisar(BD.MensajeError(ex), False)
@@ -565,7 +695,11 @@ Public Class PuntoDeVenta
         t.Cajero = txtcajero.Text.Trim()
         t.ClienteNombre = TxtNombreDC.Text.Trim()
         t.ClienteRuc = TxtRucDC.Text.Trim()
+        t.ClienteDocumento = TxtDniDC.Text.Trim()
         t.Lineas.AddRange(LineasDelCarrito())
+        t.DescuentoPorc = If(CheckBox1.Checked, _descuentoPorc, 0D)
+        t.AutorizacionDescuento = _autorizacionDescuento
+        t.ModoFiscal = _modoFiscal
         t.PonerTotales(_totales, _tasaGeneral, _tasaEspecial)
         Dim recibido As Decimal
         If Not LeerRecibido(recibido) Then recibido = _total
@@ -594,6 +728,14 @@ Public Class PuntoDeVenta
             txtr.Focus()
             Return
         End If
+        If EsEfectivo() AndAlso DetectorRafaga.MontoAbsurdo(recibido, _total) AndAlso
+           MessageBox.Show("¿De verdad recibió " & ImpresorTicket.Dinero(recibido) & " para un total de " & ImpresorTicket.Dinero(_total) & "?" & vbCrLf &
+                           "El cambio sería " & ImpresorTicket.Dinero(recibido - _total) & ".", "Revise el efectivo recibido",
+                           MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) <> System.Windows.Forms.DialogResult.Yes Then
+            txtr.SelectAll()
+            txtr.Focus()
+            Return
+        End If
 
         If Not CajaLista() Then Return
 
@@ -602,10 +744,39 @@ Public Class PuntoDeVenta
         Cursor = Cursors.WaitCursor
         Try
             Ventas.Guardar(ticket, TxtCodigoDC.Text)
+            _verificarCobro = False
+        Catch ex As VentaDistintaException
+            ' Lo que quedó guardado es lo que vale: el carrito actual no se cobró.
+            _verificarCobro = False
+            Try
+                _ultimoTicket = Ventas.Cargar(ex.Numero)
+            Catch ex2 As Exception
+                BD.Registrar(ex2)
+            End Try
+            MessageBox.Show(ex.Message & vbCrLf & vbCrLf &
+                            "El carrito de la pantalla NO se cobró y se va a vaciar. Si el cliente lleva algo más, cóbrelo en una venta nueva." & vbCrLf &
+                            "Puede reimprimir el ticket guardado con ""Reimprimir"".",
+                            "Este cobro ya estaba guardado", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+            LimpiarVenta()
+            Avisar("Ticket guardado: " & ex.Numero.ToString("000000") & " por " & ImpresorTicket.Dinero(ex.TotalGuardado) & ".", False)
+            Return
+        Catch ex As PrecioCambiadoException
+            ' Un administrador cambió precios mientras el carrito estaba abierto: se ponen los nuevos.
+            ActualizarPrecios()
+            MessageBox.Show(ex.Message & vbCrLf & vbCrLf & "Se pusieron los precios nuevos en el carrito. Revise el total y vuelva a cobrar.",
+                            "Cobrar", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+            Return
+        Catch ex As Exception When TypeOf ex Is InvalidOperationException OrElse TypeOf ex Is ArgumentException OrElse TypeOf ex Is UnauthorizedAccessException
+            ' El servidor rechazó la venta: no se guardó nada y el carrito se puede corregir.
+            If TypeOf ex Is UnauthorizedAccessException Then _autorizacionDescuento = Nothing
+            MessageBox.Show("No se cobró la venta." & vbCrLf & BD.MensajeError(ex), "Cobrar", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+            Return
         Catch ex As Exception
-            ' El carrito y su identificador se conservan: reintentar no duplica la venta.
+            ' Se cortó la conexión u otro fallo: no se sabe si se guardó. El carrito se bloquea hasta
+            ' saberlo y se conserva el identificador del cobro: reintentar no duplica la venta.
+            _verificarCobro = True
             MessageBox.Show("No se pudo confirmar la venta." & vbCrLf & BD.MensajeError(ex) & vbCrLf & vbCrLf &
-                            "Puede volver a cobrar sin miedo: si ya se había guardado, no se cobrará dos veces.",
+                            "No cambie el carrito. Vuelva a cobrar cuando vuelva la conexión: si ya se había guardado, no se cobrará dos veces.",
                             "Cobrar", MessageBoxButtons.OK, MessageBoxIcon.Error)
             Return
         Finally
@@ -633,6 +804,8 @@ Public Class PuntoDeVenta
         Dim bien As Boolean = True
         If chkImprimir.Checked Then
             Try
+                ' Desde la segunda impresión del mismo ticket, sale como COPIA.
+                ticket.EsCopia = Ventas.RegistrarImpresion(ticket.Numero) > 1
                 ImpresorTicket.Imprimir(ImpresorTicket.Componer(ticket), AppConfig.AbrirCajon)
             Catch ex As Exception
                 aviso &= vbCrLf & "No se imprimió el ticket. " & BD.MensajeError(ex, "Revise que la impresora esté encendida, conectada y con papel.")
@@ -640,8 +813,30 @@ Public Class PuntoDeVenta
             End Try
         End If
 
+        Dim cambio As Decimal = If(String.Equals(ticket.MetodoPago, "Efectivo", StringComparison.OrdinalIgnoreCase), ticket.Cambio, 0D)
         LimpiarVenta()
+        If cambio > 0D Then
+            ' El cambio queda a la vista, grande, hasta que se empieza la venta siguiente.
+            txtcambio.Text = cambio.ToString("N2")
+            aviso = "ENTREGUE CAMBIO: " & ImpresorTicket.Dinero(cambio) & vbCrLf & aviso
+        End If
         Avisar(aviso, bien)
+    End Sub
+
+    ''' <summary>Vuelve a leer precio e impuesto de cada producto del carrito (después de un cambio de precios).</summary>
+    Private Sub ActualizarPrecios()
+        Try
+            For Each f As DataRow In _carrito.Rows
+                Dim p As DataTable = BD.Consultar("SELECT precio, impuesto, stock FROM productos WHERE codigo = @c", "@c", Convert.ToString(f("Codigo")))
+                If p.Rows.Count = 0 Then Continue For
+                f("Precio") = Convert.ToDecimal(p.Rows(0)("precio"))
+                f("Impuesto") = Impuestos.Normalizar(Convert.ToString(p.Rows(0)("impuesto")))
+                f("Stock") = Convert.ToInt32(p.Rows(0)("stock"))
+            Next
+        Catch ex As Exception
+            Avisar(BD.MensajeError(ex), False)
+        End Try
+        Recalcular()
     End Sub
 
     ''' <summary>Número que ve el cliente: el de la factura con CAI, o el de la venta.</summary>
@@ -657,13 +852,15 @@ Public Class PuntoDeVenta
     Private Sub btnimprimirticket_Click(sender As Object, e As EventArgs) Handles btnimprimirticket.Click
         Try
             If _ultimoTicket Is Nothing Then
-                Dim ultimo As Integer = Ventas.UltimoNumero()
+                ' El último de quien usa esta caja: con varias cajas, el último de todos puede ser de otra persona.
+                Dim ultimo As Integer = Ventas.UltimoNumeroDe(Seguridad.UsuarioActual)
                 If ultimo > 0 Then _ultimoTicket = Ventas.Cargar(ultimo)
             End If
             If _ultimoTicket Is Nothing Then
-                Avisar("Todavía no hay ventas para reimprimir.", False)
+                Avisar("Usted todavía no tiene ventas para reimprimir.", False)
                 Return
             End If
+            _ultimoTicket.EsCopia = Ventas.RegistrarImpresion(_ultimoTicket.Numero) > 1
             ImpresorTicket.Imprimir(ImpresorTicket.Componer(_ultimoTicket))
             Avisar("Se reimprimió el ticket " & NumeroVisible(_ultimoTicket), True)
         Catch ex As Exception
@@ -677,10 +874,11 @@ Public Class PuntoDeVenta
             If _carrito.Rows.Count > 0 Then
                 DataGridView1.EndEdit()
                 ticket = ArmarTicket()
-                ticket.Numero = Ventas.SiguienteNumero()
+                ' Sin número: todavía no se cobró y no es un comprobante.
+                ticket.EsVistaPrevia = True
             Else
                 If _ultimoTicket Is Nothing Then
-                    Dim ultimo As Integer = Ventas.UltimoNumero()
+                    Dim ultimo As Integer = Ventas.UltimoNumeroDe(Seguridad.UsuarioActual)
                     If ultimo > 0 Then _ultimoTicket = Ventas.Cargar(ultimo)
                 End If
                 ticket = _ultimoTicket
@@ -712,7 +910,7 @@ Public Class PuntoDeVenta
                 TxtCodigoDC.Focus()
             Case Keys.F4
                 e.Handled = True
-                CheckBox1.Checked = Not CheckBox1.Checked
+                If CheckBox1.Visible Then CheckBox1.Checked = Not CheckBox1.Checked
             Case Keys.F5, Keys.F6, Keys.F7
                 e.Handled = True
                 ElegirPago(Ventas.MetodosPago(e.KeyCode - Keys.F5))

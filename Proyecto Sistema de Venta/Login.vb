@@ -14,6 +14,7 @@ Public Class Login
     Private Sub Login_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         lblMarca.Text = AppConfig.NegocioNombre
         Tema.Aplicar(Me)
+        Ui.EncajarTexto(lblMarca, 9.0F)
         PrepararBase()
     End Sub
 

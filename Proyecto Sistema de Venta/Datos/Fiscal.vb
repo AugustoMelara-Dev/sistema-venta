@@ -1,4 +1,4 @@
-Imports System.Globalization
+﻿Imports System.Globalization
 Imports System.Text.RegularExpressions
 Imports MySql.Data.MySqlClient
 
@@ -56,12 +56,16 @@ Public Module Fiscal
     Private _pais As String = ""
     Private _tasaGeneral As Decimal
     Private _tasaEspecial As Decimal
+    Private _tasaSinFactura As Decimal
+    Private _descuento As Decimal
 
     ''' <summary>Vuelve a leer de la base el país y las tasas (por ejemplo, al abrir Ventas).</summary>
     Public Sub Recargar()
         _pais = LeerAjuste("fiscal.pais", "").Trim().ToUpperInvariant()
         _tasaGeneral = DecimalDe(LeerAjuste("impuesto.general", "15"))
         _tasaEspecial = DecimalDe(LeerAjuste("impuesto.especial", "18"))
+        _tasaSinFactura = DecimalDe(LeerAjuste("venta.impuesto", "0"))
+        _descuento = DecimalDe(LeerAjuste("venta.descuento", "0"))
         _cargado = True
     End Sub
 
@@ -103,17 +107,26 @@ Public Module Fiscal
 
     ''' <summary>
     ''' Tasas que se usan para vender. Con facturación fiscal, las de la base (iguales en todas
-    ''' las cajas); sin ella, el impuesto único de config.ini para los dos tipos.
+    ''' las cajas); sin ella, el impuesto único de la tabla ajustes (también igual en todas las
+    ''' cajas) para los dos tipos.
     ''' </summary>
     Public Sub Tasas(ByRef general As Decimal, ByRef especial As Decimal)
         If Activo Then
             general = _tasaGeneral
             especial = _tasaEspecial
         Else
-            general = AppConfig.ImpuestoPorc
-            especial = AppConfig.ImpuestoPorc
+            general = _tasaSinFactura
+            especial = _tasaSinFactura
         End If
     End Sub
+
+    ''' <summary>Porcentaje del descuento de la pantalla de ventas, leído en el último Recargar.</summary>
+    Public ReadOnly Property DescuentoGuardado As Decimal
+        Get
+            Asegurar()
+            Return _descuento
+        End Get
+    End Property
 
     Public ReadOnly Property TasaGeneralGuardada As Decimal
         Get
@@ -264,33 +277,55 @@ Public Module Fiscal
         If fechaLimite.Date < DateTime.Today Then Throw New ArgumentException("La fecha límite de emisión ya pasó.")
 
         Using cn As MySqlConnection = BD.Abrir()
-            ' Los rangos del mismo punto de emisión van en orden: el nuevo empieza después del último
-            ' (así no se repiten números y las facturas salen siempre en orden creciente).
-            ' De una autorización desactivada solo cuentan los números que llegó a usar.
-            Using cmd As New MySqlCommand(
-                "SELECT MAX(CASE WHEN activa = 1 THEN rango_hasta ELSE siguiente - 1 END) FROM fiscal_autorizaciones " &
-                "WHERE tipo_documento = '01' AND establecimiento = @e AND punto_emision = @p", cn)
-                cmd.Parameters.AddWithValue("@e", establecimiento)
-                cmd.Parameters.AddWithValue("@p", punto)
-                Dim ultimo As Object = cmd.ExecuteScalar()
-                If ultimo IsNot Nothing AndAlso Not IsDBNull(ultimo) AndAlso desde <= Convert.ToInt64(ultimo) Then
-                    Throw New ArgumentException("El rango nuevo debe empezar después del último número ya autorizado para este establecimiento y punto de emisión (" &
-                                                Convert.ToInt64(ultimo).ToString() & ").")
+            ' Dos administradores que registran a la vez un rango para el mismo punto de emisión no
+            ' pueden pasar los dos la revisión: uno espera al otro.
+            Dim candado As String = "cai_" & establecimiento & "_" & punto
+            Using cmd As New MySqlCommand("SELECT GET_LOCK(CONCAT(DATABASE(), '.', @l), 10)", cn)
+                cmd.Parameters.AddWithValue("@l", candado)
+                Dim r As Object = cmd.ExecuteScalar()
+                If r Is Nothing OrElse IsDBNull(r) OrElse Convert.ToInt64(r) <> 1 Then
+                    Throw New InvalidOperationException("Otra computadora está registrando una autorización para este punto de emisión. Intente de nuevo.")
                 End If
             End Using
-            Using cmd As New MySqlCommand(
-                "INSERT INTO fiscal_autorizaciones (tipo_documento, cai, establecimiento, punto_emision, rango_desde, rango_hasta, siguiente, fecha_limite, usuario) " &
-                "VALUES ('01', @cai, @e, @p, @d, @h, @d, @f, @u)", cn)
-                cmd.Parameters.AddWithValue("@cai", cai)
-                cmd.Parameters.AddWithValue("@e", establecimiento)
-                cmd.Parameters.AddWithValue("@p", punto)
-                cmd.Parameters.AddWithValue("@d", desde)
-                cmd.Parameters.AddWithValue("@h", hasta)
-                cmd.Parameters.AddWithValue("@f", fechaLimite.Date)
-                cmd.Parameters.AddWithValue("@u", Seguridad.UsuarioActual)
-                cmd.ExecuteNonQuery()
-                Return CInt(cmd.LastInsertedId)
-            End Using
+            Try
+                Return AgregarAutorizacionBloqueada(cn, cai, establecimiento, punto, desde, hasta, fechaLimite)
+            Finally
+                Using cmd As New MySqlCommand("DO RELEASE_LOCK(CONCAT(DATABASE(), '.', @l))", cn)
+                    cmd.Parameters.AddWithValue("@l", candado)
+                    cmd.ExecuteNonQuery()
+                End Using
+            End Try
+        End Using
+    End Function
+
+    Private Function AgregarAutorizacionBloqueada(cn As MySqlConnection, cai As String, establecimiento As String, punto As String,
+                                                  desde As Integer, hasta As Integer, fechaLimite As Date) As Integer
+        ' Los rangos del mismo punto de emisión van en orden: el nuevo empieza después del último
+        ' (así no se repiten números y las facturas salen siempre en orden creciente).
+        ' De una autorización desactivada solo cuentan los números que llegó a usar.
+        Using cmd As New MySqlCommand(
+            "SELECT MAX(CASE WHEN activa = 1 THEN rango_hasta ELSE siguiente - 1 END) FROM fiscal_autorizaciones " &
+            "WHERE tipo_documento = '01' AND establecimiento = @e AND punto_emision = @p", cn)
+            cmd.Parameters.AddWithValue("@e", establecimiento)
+            cmd.Parameters.AddWithValue("@p", punto)
+            Dim ultimo As Object = cmd.ExecuteScalar()
+            If ultimo IsNot Nothing AndAlso Not IsDBNull(ultimo) AndAlso desde <= Convert.ToInt64(ultimo) Then
+                Throw New ArgumentException("El rango nuevo debe empezar después del último número ya autorizado para este establecimiento y punto de emisión (" &
+                                            Convert.ToInt64(ultimo).ToString() & ").")
+            End If
+        End Using
+        Using cmd As New MySqlCommand(
+            "INSERT INTO fiscal_autorizaciones (tipo_documento, cai, establecimiento, punto_emision, rango_desde, rango_hasta, siguiente, fecha_limite, usuario) " &
+            "VALUES ('01', @cai, @e, @p, @d, @h, @d, @f, @u)", cn)
+            cmd.Parameters.AddWithValue("@cai", cai)
+            cmd.Parameters.AddWithValue("@e", establecimiento)
+            cmd.Parameters.AddWithValue("@p", punto)
+            cmd.Parameters.AddWithValue("@d", desde)
+            cmd.Parameters.AddWithValue("@h", hasta)
+            cmd.Parameters.AddWithValue("@f", fechaLimite.Date)
+            cmd.Parameters.AddWithValue("@u", Seguridad.UsuarioActual)
+            cmd.ExecuteNonQuery()
+            Return CInt(cmd.LastInsertedId)
         End Using
     End Function
 

@@ -33,6 +33,10 @@ Public Class PruebasBaseDeDatos
         Try
             BorrarBase()
             BD.AsegurarEsquema()
+            ' Las ventas de prueba van sin facturación con el 15 % (ajuste común a todas las cajas).
+            BD.Ejecutar("UPDATE ajustes SET valor = '15' WHERE clave = 'venta.impuesto'")
+            BD.Ejecutar("UPDATE ajustes SET valor = '15' WHERE clave = 'venta.descuento'")
+            Fiscal.Recargar()
             _sinUsuariosAlEmpezar = BD.FaltaPrimerUsuario()
             BD.CrearPrimerAdministrador("admin", ClaveAdmin, False)
             BD.Ejecutar("INSERT INTO usuarios (codigo, nombre, clave_hash, tipo) VALUES ('UR002', 'cajero', @h, 'Empleado')",
@@ -104,8 +108,14 @@ Public Class PruebasBaseDeDatos
     Private Shared Function Venta(codigo As String, cantidad As Integer, precio As Decimal) As DatosTicket
         Dim t As New DatosTicket() With {.Cajero = "admin", .ClienteNombre = "Consumidor final", .MetodoPago = "Efectivo"}
         t.Lineas.Add(New LineaVenta() With {.Codigo = codigo, .Descripcion = "Producto de prueba", .Cantidad = cantidad, .Precio = precio})
-        Dim tot As TotalesVenta = TotalesVenta.Calcular(t.Lineas, 0D, 15D)
+        Return Totalizar(t)
+    End Function
+
+    ''' <summary>Vuelve a calcular los totales (sin factura, 15 %) después de cambiar las líneas.</summary>
+    Private Shared Function Totalizar(t As DatosTicket) As DatosTicket
+        Dim tot As TotalesVenta = TotalesVenta.Calcular(t.Lineas, t.DescuentoPorc, 15D)
         t.Subtotal = tot.Subtotal
+        t.Descuento = tot.Descuento
         t.Impuesto = tot.Impuesto
         t.ImpuestoPorc = 15D
         t.Total = tot.Total
@@ -167,7 +177,7 @@ Public Class PruebasBaseDeDatos
         Dim conStock As String = NuevoProducto(5)
         Dim sinStock As String = NuevoProducto(1)
         Dim t As DatosTicket = Venta(conStock, 2, 100D)
-        t.Lineas.Add(New LineaVenta() With {.Codigo = sinStock, .Descripcion = "Sin stock", .Cantidad = 2, .Precio = 50D})
+        t.Lineas.Add(New LineaVenta() With {.Codigo = sinStock, .Descripcion = "Sin stock", .Cantidad = 2, .Precio = 100D})
         Dim ventasAntes As Long = Contar("SELECT COUNT(*) FROM ventas")
 
         Assert.ThrowsException(Of InvalidOperationException)(Sub() Ventas.Guardar(t, ""))
@@ -375,7 +385,7 @@ Public Class PruebasBaseDeDatos
 
     <TestMethod>
     Public Sub MuchasVentasALaVez_ElStockCuadraConElKardex()
-        Dim codigo As String = NuevoProducto(50)
+        Dim codigo As String = NuevoProducto(50, 10D)
         Dim lograron As Integer = EnParalelo(8, Sub(n) Ventas.Guardar(Venta(codigo, 3, 10D), ""))
 
         Assert.AreEqual(8, lograron)
@@ -400,7 +410,7 @@ Public Class PruebasBaseDeDatos
     Public Sub CerrarMientrasSeVende_ElCorteCuadraConLasVentasDelTurno()
         If Caja.TurnoAbiertoId() > 0 Then Caja.Cerrar(0D, "Cierre previo de la prueba")
         Dim turno As Integer = Caja.Abrir(0D)
-        Dim codigo As String = NuevoProducto(100)
+        Dim codigo As String = NuevoProducto(100, 10D)
         Dim cierre As ResumenTurno = Nothing
         Dim lograron As Integer = EnParalelo(13, Sub(n)
                                                      If n = 6 Then
@@ -448,12 +458,12 @@ Public Class PruebasBaseDeDatos
 
     <TestMethod>
     Public Sub DosCajasVendenLosMismosProductosEnOrdenInverso_NingunaFalla()
-        Dim a As String = NuevoProducto(100)
-        Dim b As String = NuevoProducto(100)
+        Dim a As String = NuevoProducto(100, 10D)
+        Dim b As String = NuevoProducto(100, 10D)
         Dim lograron As Integer = EnParalelo(12, Sub(n)
                                                      Dim t As DatosTicket = Venta(If(n Mod 2 = 0, a, b), 1, 10D)
                                                      t.Lineas.Add(New LineaVenta() With {.Codigo = If(n Mod 2 = 0, b, a), .Descripcion = "Otro", .Cantidad = 1, .Precio = 10D})
-                                                     Ventas.Guardar(t, "")
+                                                     Ventas.Guardar(Totalizar(t), "")
                                                  End Sub)
         Assert.AreEqual(12, lograron)
         Assert.AreEqual(88, Stock(a))
@@ -947,6 +957,275 @@ Public Class PruebasBaseDeDatos
         Finally
             AppConfig.RespaldoConservar = conservar
         End Try
+    End Sub
+
+    ' ------------------------------------------------------------------ la venta se revisa en el servidor
+
+    <TestMethod>
+    Public Sub UnPrecioQueNoEsElDeLaBase_SeRechazaSinGuardarNada()
+        Dim codigo As String = NuevoProducto(10, 100D)
+        Dim antes As Long = Contar("SELECT COUNT(*) FROM ventas")
+        Assert.ThrowsException(Of PrecioCambiadoException)(Function() Ventas.Guardar(Venta(codigo, 1, 90D), ""))
+        Assert.AreEqual(antes, Contar("SELECT COUNT(*) FROM ventas"))
+        Assert.AreEqual(10, Stock(codigo))
+    End Sub
+
+    <TestMethod>
+    Public Sub UnTotalAlterado_SeRechaza()
+        Dim codigo As String = NuevoProducto(10)
+        Dim t As DatosTicket = Venta(codigo, 2, 100D)
+        t.Total -= 1D
+        Assert.ThrowsException(Of InvalidOperationException)(Function() Ventas.Guardar(t, ""))
+        Assert.AreEqual(10, Stock(codigo))
+    End Sub
+
+    <TestMethod>
+    Public Sub ElEfectivoQueNoAlcanza_SeRechazaYElCambioLoCalculaElServidor()
+        Dim codigo As String = NuevoProducto(10)
+        Dim corto As DatosTicket = Venta(codigo, 1, 100D)
+        corto.Recibido = corto.Total - 0.01D
+        Assert.ThrowsException(Of InvalidOperationException)(Function() Ventas.Guardar(corto, ""))
+
+        Dim bien As DatosTicket = Venta(codigo, 1, 100D)
+        bien.Recibido = 200D
+        bien.Cambio = 999D                                  ' lo que diga la caja no importa
+        Ventas.Guardar(bien, "")
+        Assert.AreEqual(200D - 115D, bien.Cambio)
+    End Sub
+
+    <TestMethod>
+    Public Sub UnaVentaMalArmada_SeRechaza()
+        Dim codigo As String = NuevoProducto(10)
+        Dim vacia As New DatosTicket() With {.MetodoPago = "Efectivo"}
+        Assert.ThrowsException(Of ArgumentException)(Function() Ventas.Guardar(vacia, ""))
+
+        Dim cero As DatosTicket = Venta(codigo, 1, 100D)
+        cero.Lineas(0).Cantidad = 0
+        Assert.ThrowsException(Of ArgumentException)(Function() Ventas.Guardar(cero, ""))
+
+        Dim negativa As DatosTicket = Venta(codigo, 1, 100D)
+        negativa.Lineas(0).Cantidad = -3
+        Assert.ThrowsException(Of ArgumentException)(Function() Ventas.Guardar(negativa, ""))
+
+        Dim rara As DatosTicket = Venta(codigo, 1, 100D)
+        rara.MetodoPago = "Bitcoin"
+        Assert.ThrowsException(Of ArgumentException)(Function() Ventas.Guardar(rara, ""))
+        Assert.AreEqual(10, Stock(codigo))
+    End Sub
+
+    <TestMethod>
+    Public Sub UnEmpleado_SinAutorizacionNoDaDescuento_ConAutorizacionSiYQuedaAnotado()
+        Dim codigo As String = NuevoProducto(10)
+        Seguridad.UsuarioActual = "cajero"
+        Seguridad.TipoActual = "Empleado"
+        Dim sinPermiso As DatosTicket = Venta(codigo, 1, 100D)
+        sinPermiso.DescuentoPorc = 15D
+        Totalizar(sinPermiso)
+        Assert.ThrowsException(Of UnauthorizedAccessException)(Function() Ventas.Guardar(sinPermiso, ""))
+        Assert.AreEqual(10, Stock(codigo))
+
+        ' Un empleado no puede autorizarse a sí mismo.
+        Assert.ThrowsException(Of UnauthorizedAccessException)(Function() Seguridad.Autorizar("cajero", "clave-del-cajero", Seguridad.AccionDescuento))
+
+        Dim permiso As Autorizacion = Seguridad.Autorizar("admin", ClaveAdmin, Seguridad.AccionDescuento)
+        Dim conPermiso As DatosTicket = Venta(codigo, 1, 100D)
+        conPermiso.DescuentoPorc = 15D
+        conPermiso.AutorizacionDescuento = permiso
+        Totalizar(conPermiso)
+        Dim numero As Integer = Ventas.Guardar(conPermiso, "")
+        Assert.AreEqual("admin", Convert.ToString(BD.Escalar("SELECT descuento_autorizado_por FROM ventas WHERE id = @id", "@id", numero)))
+        Assert.AreEqual(1L, Contar("SELECT COUNT(*) FROM bitacora WHERE accion = 'Descuento' AND usuario = 'cajero' AND autorizado_por = 'admin' AND detalle LIKE @d",
+                                   "@d", "Ticket " & numero.ToString("000000") & "%"))
+
+        ' La autorización se gastó: no sirve para otra venta.
+        Dim otra As DatosTicket = Venta(codigo, 1, 100D)
+        otra.DescuentoPorc = 15D
+        otra.AutorizacionDescuento = permiso
+        Totalizar(otra)
+        Assert.ThrowsException(Of UnauthorizedAccessException)(Function() Ventas.Guardar(otra, ""))
+    End Sub
+
+    <TestMethod>
+    Public Sub UnaAutorizacion_SoloSirveParaSuAccion()
+        Dim codigo As String = NuevoProducto(10)
+        Dim paraSalida As Autorizacion = Seguridad.Autorizar("admin", ClaveAdmin, Seguridad.AccionSalidaEfectivo)
+        Seguridad.UsuarioActual = "cajero"
+        Seguridad.TipoActual = "Empleado"
+        Dim t As DatosTicket = Venta(codigo, 1, 100D)
+        t.DescuentoPorc = 15D
+        t.AutorizacionDescuento = paraSalida
+        Totalizar(t)
+        Assert.ThrowsException(Of UnauthorizedAccessException)(Function() Ventas.Guardar(t, ""))
+    End Sub
+
+    <TestMethod>
+    Public Sub UnDescuentoDistintoDelConfigurado_SeRechaza()
+        Dim codigo As String = NuevoProducto(10)
+        Dim t As DatosTicket = Venta(codigo, 1, 100D)
+        t.DescuentoPorc = 50D
+        Totalizar(t)
+        Assert.ThrowsException(Of InvalidOperationException)(Function() Ventas.Guardar(t, ""))
+        Assert.AreEqual(10, Stock(codigo))
+    End Sub
+
+    <TestMethod>
+    Public Sub UnUsuarioDesactivado_YaNoVende()
+        BD.Ejecutar("INSERT IGNORE INTO usuarios (codigo, nombre, clave_hash, tipo, activo) VALUES ('UR090', 'despedido', @h, 'Empleado', 0)",
+                    "@h", Seguridad.CrearHash("clave-cualquiera"))
+        Dim codigo As String = NuevoProducto(10)
+        Seguridad.UsuarioActual = "despedido"
+        Seguridad.TipoActual = "Empleado"
+        Assert.ThrowsException(Of UnauthorizedAccessException)(Function() Ventas.Guardar(Venta(codigo, 1, 100D), ""))
+        Assert.AreEqual(10, Stock(codigo))
+    End Sub
+
+    <TestMethod>
+    Public Sub ElMismoCobroConOtroCarrito_NoSeDaPorGuardado()
+        Dim codigo As String = NuevoProducto(10)
+        Dim uid As String = Guid.NewGuid().ToString()
+        Dim primera As DatosTicket = Venta(codigo, 1, 100D)
+        primera.Uid = uid
+        Dim numero As Integer = Ventas.Guardar(primera, "")
+
+        ' Falló la red al confirmar, el cajero agregó otro producto y volvió a cobrar con el mismo cobro.
+        Dim cambiada As DatosTicket = Venta(codigo, 3, 100D)
+        cambiada.Uid = uid
+        Dim ex As VentaDistintaException = Assert.ThrowsException(Of VentaDistintaException)(Function() Ventas.Guardar(cambiada, ""))
+        Assert.AreEqual(numero, ex.Numero)
+        Assert.AreEqual(115D, ex.TotalGuardado)
+        Assert.AreEqual(9, Stock(codigo))
+    End Sub
+
+    <TestMethod>
+    Public Sub ElClienteSaleDeLaBase_YUnCodigoQueNoExisteSeRechaza()
+        BD.Ejecutar("INSERT IGNORE INTO clientes (codigo, nombre, direccion, ruc, dni, celular, mail, fecha_registro, fecha) " &
+                    "VALUES ('CLPRB', 'Ferretería La Prueba', '', '08019999000011', '0801199900001', '', '', CURDATE(), CURDATE())")
+        Dim codigo As String = NuevoProducto(10)
+        Dim t As DatosTicket = Venta(codigo, 1, 100D)
+        t.ClienteNombre = "Escrito a mano"
+        t.ClienteRuc = "99999999999999"
+        Dim numero As Integer = Ventas.Guardar(t, "CLPRB")
+        Dim f As DataRow = BD.Consultar("SELECT cliente_nombre, cliente_ruc, cliente_documento FROM ventas WHERE id = @id", "@id", numero).Rows(0)
+        Assert.AreEqual("Ferretería La Prueba", Convert.ToString(f("cliente_nombre")))
+        Assert.AreEqual("08019999000011", Convert.ToString(f("cliente_ruc")))
+        Assert.AreEqual("0801199900001", Convert.ToString(f("cliente_documento")))
+
+        Assert.ThrowsException(Of InvalidOperationException)(Function() Ventas.Guardar(Venta(codigo, 1, 100D), "NO-EXISTE"))
+
+        Dim sinNombre As DatosTicket = Venta(codigo, 1, 100D)
+        sinNombre.ClienteRuc = "08019999000011"
+        Assert.ThrowsException(Of InvalidOperationException)(Function() Ventas.Guardar(sinNombre, ""))
+    End Sub
+
+    <TestMethod>
+    Public Sub SiOtraCajaCambioLaFacturacion_LaVentaSeRechaza()
+        Dim codigo As String = NuevoProducto(10)
+        Dim t As DatosTicket = Venta(codigo, 1, 100D)
+        t.ModoFiscal = Fiscal.Honduras            ' la caja creía que se facturaba con el SAR
+        Assert.ThrowsException(Of InvalidOperationException)(Function() Ventas.Guardar(t, ""))
+        Dim bien As DatosTicket = Venta(codigo, 1, 100D)
+        bien.ModoFiscal = ""
+        Assert.IsTrue(Ventas.Guardar(bien, "") > 0)
+    End Sub
+
+    <TestMethod>
+    Public Sub UnProgramaMasViejoQueLaBase_NoVende()
+        Dim codigo As String = NuevoProducto(10)
+        BD.Ejecutar("UPDATE ajustes SET valor = '99' WHERE clave = 'esquema.version'")
+        Try
+            Assert.ThrowsException(Of InvalidOperationException)(Function() Ventas.Guardar(Venta(codigo, 1, 100D), ""))
+            Assert.ThrowsException(Of InvalidOperationException)(Sub() BD.AsegurarEsquema())
+        Finally
+            BD.Ejecutar("UPDATE ajustes SET valor = @v WHERE clave = 'esquema.version'", "@v", BD.VersionEsquema.ToString())
+        End Try
+        Assert.AreEqual(10, Stock(codigo))
+    End Sub
+
+    <TestMethod>
+    Public Sub LaReimpresion_SeCuentaYQuedaEnLaBitacora()
+        Dim numero As Integer = Ventas.Guardar(Venta(NuevoProducto(10), 1, 100D), "")
+        Assert.AreEqual(1, Ventas.RegistrarImpresion(numero))
+        Assert.AreEqual(2, Ventas.RegistrarImpresion(numero))
+        Assert.AreEqual(1L, Contar("SELECT COUNT(*) FROM bitacora WHERE accion = 'Reimpresión' AND detalle LIKE @d", "@d", "Ticket " & numero.ToString("000000") & "%"))
+    End Sub
+
+    <TestMethod>
+    Public Sub ElUltimoTicketDeUnCajero_NoEsElDeOtraCaja()
+        Dim codigo As String = NuevoProducto(10)
+        Dim mio As Integer = Ventas.Guardar(Venta(codigo, 1, 100D), "")
+        Seguridad.UsuarioActual = "cajero"
+        Seguridad.TipoActual = "Empleado"
+        Dim t As DatosTicket = Venta(codigo, 1, 100D)
+        t.Cajero = "cajero"
+        Ventas.Guardar(t, "")
+        Assert.AreEqual(mio, Ventas.UltimoNumeroDe("admin"))
+    End Sub
+
+    ' ------------------------------------------------------------------ caja: autorizaciones y arqueo ciego
+
+    <TestMethod>
+    Public Sub UnaSalidaDeEfectivo_ExigeAutorizacionYConcepto()
+        Seguridad.UsuarioActual = "cajero"
+        Seguridad.TipoActual = "Empleado"
+        Dim turno As Integer = Caja.TurnoAbiertoId()
+        Dim antes As Long = Contar("SELECT COUNT(*) FROM movimientos_caja WHERE turno_id = @t", "@t", turno)
+        Assert.ThrowsException(Of UnauthorizedAccessException)(Sub() Caja.Movimiento(Caja.Salida, 20D, "Almuerzo"))
+        Assert.ThrowsException(Of ArgumentException)(Sub() Caja.Movimiento(Caja.Salida, 20D, ""))
+        Assert.ThrowsException(Of ArgumentException)(Sub() Caja.Movimiento("Regalo", 20D, "Raro"))
+        Assert.AreEqual(antes, Contar("SELECT COUNT(*) FROM movimientos_caja WHERE turno_id = @t", "@t", turno))
+
+        ' Una entrada no necesita permiso.
+        Caja.Movimiento(Caja.Entrada, 5D, "Cambio extra")
+
+        Dim permiso As Autorizacion = Seguridad.Autorizar("admin", ClaveAdmin, Seguridad.AccionSalidaEfectivo)
+        Caja.Movimiento(Caja.Salida, 20D, "Pago de agua", permiso)
+        Assert.AreEqual(1L, Contar("SELECT COUNT(*) FROM movimientos_caja WHERE turno_id = @t AND tipo = 'Salida' AND usuario = 'cajero' AND autorizado_por = 'admin'", "@t", turno))
+        Assert.AreEqual(1L, Contar("SELECT COUNT(*) FROM bitacora WHERE accion = 'Salida de efectivo' AND usuario = 'cajero' AND autorizado_por = 'admin' AND detalle LIKE '%Pago de agua%'"))
+        ' La autorización ya se usó.
+        Assert.ThrowsException(Of UnauthorizedAccessException)(Sub() Caja.Movimiento(Caja.Salida, 20D, "Otra vez", permiso))
+    End Sub
+
+    <TestMethod>
+    Public Sub SiElEsperadoCambioMientrasSeContaba_NoSeCierra()
+        If Caja.TurnoAbiertoId() > 0 Then Caja.Cerrar(0D, "Cierre previo de la prueba")
+        Caja.Abrir(100D)
+        Dim visto As Decimal = Caja.Resumen(Caja.TurnoAbiertoId()).Esperado
+        Ventas.Guardar(Venta(NuevoProducto(10), 1, 100D), "")       ' otra caja vende mientras se cuenta
+        Assert.ThrowsException(Of InvalidOperationException)(Function() Caja.Cerrar(visto, "", visto))
+        Assert.IsTrue(Caja.TurnoAbiertoId() > 0)
+        Dim r As ResumenTurno = Caja.Cerrar(215D, "", 215D)
+        Assert.AreEqual(0D, r.Contado.Value - r.Esperado)
+    End Sub
+
+    <TestMethod>
+    Public Sub AlRestaurar_UnaAutorizacionDesactivadaNoRevive()
+        Dim copia As String = IO.Path.Combine(_carpetaCopias, "prueba-cai-" & Guid.NewGuid().ToString("N") & ".svbak")
+        PrenderFiscal(5001, 5100)
+        Try
+            Dim id As Integer = Convert.ToInt32(BD.Escalar("SELECT MAX(id) FROM fiscal_autorizaciones"))
+            Respaldo.Crear(copia)                                       ' la copia la tiene activa
+            BD.Ejecutar("UPDATE fiscal_autorizaciones SET activa = 0 WHERE id = @id", "@id", id)
+            Respaldo.Restaurar(copia)
+            Assert.AreEqual(0L, Contar("SELECT activa FROM fiscal_autorizaciones WHERE id = @id", "@id", id))
+            Assert.IsTrue(Contar("SELECT COUNT(*) FROM bitacora WHERE accion = 'Restauración'") >= 1)
+            Assert.AreEqual(CLng(BD.VersionEsquema), Contar("SELECT CAST(valor AS UNSIGNED) FROM ajustes WHERE clave = 'esquema.version'"))
+        Finally
+            ApagarFiscal()
+        End Try
+    End Sub
+
+    <TestMethod>
+    Public Sub AdivinarLaClaveDeUnAdministradorDesdeLaCaja_LoBloquea()
+        BD.Ejecutar("INSERT IGNORE INTO usuarios (codigo, nombre, clave_hash, tipo) VALUES ('UR091', 'jefe', @h, 'Administrador')",
+                    "@h", Seguridad.CrearHash("clave-del-jefe"))
+        For i As Integer = 1 To Seguridad.IntentosMaximos
+            Dim intento As String = "intento-" & i.ToString()
+            Assert.ThrowsException(Of UnauthorizedAccessException)(Function() Seguridad.Autorizar("jefe", intento, Seguridad.AccionDescuento))
+        Next
+        ' Bloqueado: ni con la clave correcta autoriza hasta que pase el tiempo.
+        Assert.ThrowsException(Of UnauthorizedAccessException)(Function() Seguridad.Autorizar("jefe", "clave-del-jefe", Seguridad.AccionDescuento))
+        BD.Ejecutar("UPDATE usuarios SET bloqueado_hasta = NULL WHERE nombre = 'jefe'")
+        Assert.AreEqual("jefe", Seguridad.Autorizar("jefe", "clave-del-jefe", Seguridad.AccionDescuento).Administrador)
     End Sub
 
 End Class

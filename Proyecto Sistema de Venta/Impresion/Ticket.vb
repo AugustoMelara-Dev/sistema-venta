@@ -53,6 +53,26 @@ Public Class DatosTicket
     Public YaExistia As Boolean
     ''' <summary>Factura emitida con CAI, o Nothing si no se factura con el SAR.</summary>
     Public Fiscal As DocumentoFiscal
+    ''' <summary>DNI u otro documento del cliente (además del RTN).</summary>
+    Public ClienteDocumento As String = ""
+    ''' <summary>Porcentaje de descuento que se aplicó (0 = sin descuento).</summary>
+    Public DescuentoPorc As Decimal
+    ''' <summary>Administrador que autorizó el descuento (lo llena Ventas al guardar).</summary>
+    Public DescuentoAutorizadoPor As String = ""
+    ''' <summary>Autorización que dio un administrador para el descuento, si el cajero no lo es.</summary>
+    Public AutorizacionDescuento As Autorizacion
+    ''' <summary>
+    ''' País de facturación con que la caja calculó la venta ("" = sin facturación fiscal).
+    ''' Si al guardar ya es otro (otra caja la prendió o la apagó), la venta se rechaza.
+    ''' Nothing = no se revisa (ventas armadas por código, como en las pruebas).
+    ''' </summary>
+    Public ModoFiscal As String = Nothing
+    ''' <summary>Veces que se imprimió el comprobante (desde la segunda sale como COPIA).</summary>
+    Public Impresiones As Integer
+    ''' <summary>True para imprimir como copia (reimpresión): el ticket lo dice arriba.</summary>
+    Public EsCopia As Boolean
+    ''' <summary>True para la vista previa de un carrito que todavía no se cobró.</summary>
+    Public EsVistaPrevia As Boolean
 
     ''' <summary>Copia los montos calculados (incluido el desglose por tipo de impuesto).</summary>
     Public Sub PonerTotales(tot As TotalesVenta, tasaGeneral As Decimal, tasaEspecial As Decimal)
@@ -207,6 +227,14 @@ Public NotInheritable Class ImpresorTicket
         r.Add(New RenglonTicket(raya))
         If String.Equals(t.Estado, "Anulada", StringComparison.OrdinalIgnoreCase) Then
             AgregarCentrado(r, If(f Is Nothing, "*** VENTA ANULADA ***", "*** FACTURA ANULADA ***"), c, True)
+        End If
+        ' Una vista previa no se puede entregar como comprobante, y una reimpresión no se confunde
+        ' con el original (por ejemplo, para cobrar o devolver dos veces).
+        If t.EsVistaPrevia Then
+            AgregarCentrado(r, "*** VISTA PREVIA ***", c, True)
+            AgregarCentrado(r, "NO ES UN COMPROBANTE", c, True)
+        ElseIf t.EsCopia Then
+            AgregarCentrado(r, "*** COPIA ***", c, True)
         End If
 
         If f IsNot Nothing Then

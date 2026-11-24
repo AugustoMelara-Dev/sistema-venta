@@ -36,6 +36,40 @@ Public Class PruebasTotales
     End Sub
 
     <TestMethod>
+    Public Sub ElDescuentoRepartido_NuncaDejaUnaParteNegativa()
+        ' 0.04 + 0.04 + 0.01 al 15 %: antes el exento recibía -0.01 y su base subía a 0.02.
+        Dim t = TotalesVenta.Calcular({LineaDe(Impuestos.General, 0.04D), LineaDe(Impuestos.Especial, 0.04D), LineaDe(Impuestos.Exento, 0.01D)},
+                                      15D, 15D, 18D)
+        Assert.AreEqual(0.01D, t.Descuento)
+        Assert.IsTrue(t.BaseGeneral <= 0.04D AndAlso t.BaseEspecial <= 0.04D AndAlso t.BaseExenta <= 0.01D)
+        Assert.IsTrue(t.BaseGeneral >= 0D AndAlso t.BaseEspecial >= 0D AndAlso t.BaseExenta >= 0D)
+        Assert.AreEqual(t.Subtotal - t.Descuento, t.BaseGeneral + t.BaseEspecial + t.BaseExenta)
+    End Sub
+
+    <TestMethod>
+    Public Sub ElDescuentoRepartido_CadaParteEntreCeroYSuImporte_ConMuchasCombinaciones()
+        ' Barrido de importes y porcentajes: ninguna base sale negativa ni mayor que su importe.
+        For Each g As Decimal In {0D, 0.01D, 0.04D, 0.33D, 1.07D, 99.99D}
+            For Each e As Decimal In {0D, 0.01D, 0.05D, 2.5D, 33.34D}
+                For Each x As Decimal In {0D, 0.01D, 0.02D, 7.77D}
+                    For Each p As Decimal In {1D, 7.5D, 15D, 33.33D, 50D, 99D, 100D}
+                        Dim lineas As New List(Of LineaVenta)()
+                        If g > 0 Then lineas.Add(LineaDe(Impuestos.General, g))
+                        If e > 0 Then lineas.Add(LineaDe(Impuestos.Especial, e))
+                        If x > 0 Then lineas.Add(LineaDe(Impuestos.Exento, x))
+                        Dim t = TotalesVenta.Calcular(lineas, p, 15D, 18D)
+                        Dim caso As String = g & "/" & e & "/" & x & " al " & p & "%"
+                        Assert.IsTrue(t.BaseGeneral >= 0D AndAlso t.BaseGeneral <= g, "general " & caso)
+                        Assert.IsTrue(t.BaseEspecial >= 0D AndAlso t.BaseEspecial <= e, "especial " & caso)
+                        Assert.IsTrue(t.BaseExenta >= 0D AndAlso t.BaseExenta <= x, "exento " & caso)
+                        Assert.AreEqual(t.Subtotal - t.Descuento, t.BaseGeneral + t.BaseEspecial + t.BaseExenta, caso)
+                    Next
+                Next
+            Next
+        Next
+    End Sub
+
+    <TestMethod>
     Public Sub SoloExento_NoLlevaImpuesto()
         Dim t = TotalesVenta.Calcular({LineaDe(Impuestos.Exento, 80D)}, 0D, 15D, 18D)
         Assert.AreEqual(0D, t.Impuesto)

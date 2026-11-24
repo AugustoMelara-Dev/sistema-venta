@@ -21,7 +21,7 @@ Public Module Respaldo
     Private ReadOnly Tablas As String() = {
         "usuarios", "genero", "productos", "clientes", "turnos_caja", "ventas",
         "detalle_venta", "movimientos_caja", "movimientos_inventario",
-        "ajustes", "fiscal_autorizaciones", "fiscal_documentos"}
+        "ajustes", "fiscal_autorizaciones", "fiscal_documentos", "bitacora"}
 
     ''' <summary>Guarda una copia completa en el archivo indicado.</summary>
     Public Sub Crear(archivo As String)
@@ -119,15 +119,22 @@ Public Module Respaldo
                         Dim facturas As DataTable = BD.ConsultarEn(cn, tx, "SELECT * FROM fiscal_documentos")
 
                         ' Se borra en orden inverso y se carga en orden normal.
+                        ' La bitácora no se reemplaza: lo que pasó hasta hoy (incluida esta
+                        ' restauración) no se borra con una copia vieja.
                         For i As Integer = Tablas.Length - 1 To 0 Step -1
+                            If Tablas(i) = "bitacora" Then Continue For
                             BD.EjecutarEn(cn, tx, "DELETE FROM `" & Tablas(i) & "`")
                         Next
                         For Each tabla As String In Tablas
+                            If tabla = "bitacora" Then Continue For
                             If ds.Tables.Contains(tabla) Then CargarTabla(cn, tx, ds.Tables(tabla))
                         Next
+                        Seguridad.AnotarEn(cn, tx, "Restauración", "Copia del " & FechaDe(ds).ToString("g") & " (" & Path.GetFileName(archivo) & ")", "")
                         ConservarNumeracion(cn, tx, autorizaciones)
                         ConservarFacturas(cn, tx, facturas)
                         tx.Commit()
+                        ' Una copia vieja puede no tener los ajustes nuevos ni la versión de la base.
+                        BD.CompletarAjustes(cn)
                     Catch
                         tx.Rollback()
                         Throw
@@ -188,14 +195,15 @@ Public Module Respaldo
 
     ''' <summary>
     ''' Vuelve a poner las autorizaciones fiscales que había antes de restaurar: las que la copia
-    ''' no tenía se agregan, y en las demás el siguiente número es el mayor de los dos.
+    ''' no tenía se agregan, y en las demás el siguiente número es el mayor de los dos y queda
+    ''' activa o desactivada como estaba hoy (una autorización que se desactivó no revive con la copia).
     ''' </summary>
     Private Sub ConservarNumeracion(cn As MySqlConnection, tx As MySqlTransaction, antes As DataTable)
         For Each f As DataRow In antes.Rows
             BD.EjecutarEn(cn, tx,
                 "INSERT INTO fiscal_autorizaciones (id, tipo_documento, cai, establecimiento, punto_emision, rango_desde, rango_hasta, siguiente, fecha_limite, activa, creada, usuario) " &
                 "VALUES (@id, @t, @cai, @e, @p, @d, @h, @s, @f, @a, @c, @u) " &
-                "ON DUPLICATE KEY UPDATE siguiente = GREATEST(siguiente, VALUES(siguiente))",
+                "ON DUPLICATE KEY UPDATE siguiente = GREATEST(siguiente, VALUES(siguiente)), activa = VALUES(activa)",
                 "@id", f("id"), "@t", f("tipo_documento"), "@cai", f("cai"), "@e", f("establecimiento"), "@p", f("punto_emision"),
                 "@d", f("rango_desde"), "@h", f("rango_hasta"), "@s", f("siguiente"), "@f", f("fecha_limite"), "@a", f("activa"),
                 "@c", f("creada"), "@u", f("usuario"))

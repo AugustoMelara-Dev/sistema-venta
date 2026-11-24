@@ -32,8 +32,38 @@ Qué protege el sistema, cómo lo hace y qué queda fuera de su alcance.
 - ajustar el stock;
 - anular ventas;
 - administrar usuarios;
-- cambiar la configuración;
+- cambiar la configuración (incluidos el impuesto sin factura y el descuento);
 - restaurar una copia de seguridad.
+
+Al guardar una venta o un movimiento de caja, además se revisa dentro de la transacción que el usuario de la sesión siga activo.
+
+## Autorizaciones en la caja
+
+Un empleado no da descuentos ni saca efectivo por su cuenta. Para hacerlo, un administrador escribe su usuario y contraseña en esa caja (`Ui.PedirAutorizacion` → `Seguridad.Autorizar`), sin cerrar la sesión del empleado:
+
+- la clave se revisa en la base y un fallo cuenta como intento fallido (a los 5, el administrador queda bloqueado 5 minutos, igual que al iniciar sesión);
+- la autorización vale para **una acción** (`dar descuentos` o `sacar efectivo de la caja`), durante **10 minutos**, y se gasta al usarse;
+- la capa de datos la exige (`Seguridad.QuienAutoriza`): saltarse el cuadro no sirve;
+- el nombre de quien autorizó queda en la venta o en el movimiento, y en la bitácora.
+
+Si quien usa la caja ya es administrador, no se pide nada y la acción queda a su nombre.
+
+## La venta se revisa en el servidor
+
+`Ventas.Guardar` no confía en los montos que manda la caja. En la misma transacción:
+
+1. bloquea cada producto y compara su precio y su tipo de impuesto con los del carrito;
+2. toma el descuento y las tasas de `ajustes` (o las fiscales) y recalcula todos los montos;
+3. rechaza la venta si algo no coincide, si el efectivo no alcanza o si otra caja cambió el modo de facturación;
+4. toma el nombre y el RTN del cliente de la base cuando hay código.
+
+## Bitácora
+
+La tabla `bitacora` anota lo delicado: descuentos autorizados, salidas de efectivo, productos quitados del carrito, ventas descartadas, reimpresiones y restauraciones. Guarda fecha, usuario, equipo, detalle y quién autorizó. Restaurar una copia no la reemplaza.
+
+## Arqueo ciego
+
+Un empleado no ve el efectivo esperado (ni en Caja ni en Inicio): cuenta el dinero y el sistema compara al cerrar. Un administrador sí lo ve; si el esperado cambia mientras cuenta, el cierre se rechaza.
 
 Las pruebas comprueban que un empleado no puede anular ni ajustar, que el rol se lee de la base y no de la memoria, y que un administrador desactivado pierde el permiso.
 

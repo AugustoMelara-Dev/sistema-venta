@@ -74,6 +74,20 @@ Public Class Clientes
             txtnombre.Focus()
             Return
         End If
+        Dim rtn As String = txtruc.Text.Trim()
+        If rtn <> "" Then
+            Try
+                ' Con facturación fiscal, un RTN mal escrito haría rechazar la factura al cobrar.
+                Dim proveedor As IProveedorFiscal = Fiscal.Proveedor()
+                If proveedor IsNot Nothing AndAlso Not proveedor.IdentificacionValida(rtn) Then
+                    Util.Advertir("El RTN debe tener 14 dígitos (sin guiones). Revíselo o déjelo vacío.", "Clientes")
+                    txtruc.Focus()
+                    Return
+                End If
+            Catch ex As MySql.Data.MySqlClient.MySqlException
+                BD.Registrar(ex)
+            End Try
+        End If
         Try
             If _editando Then
                 BD.Ejecutar(

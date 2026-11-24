@@ -37,19 +37,22 @@ Public Module Ventas
     ''' marca YaExistia.
     ''' </summary>
     Public Function Guardar(t As DatosTicket, clienteCodigo As String) As Integer
+        If t Is Nothing Then Throw New ArgumentNullException(NameOf(t))
+        clienteCodigo = If(clienteCodigo, "").Trim()
+        Dim huella As String = Ventas.Huella(t, clienteCodigo)
         If t.Uid <> "" Then
             Dim previa As Integer = NumeroPorUid(t.Uid)
-            If previa > 0 Then Return MarcarExistente(t, previa)
+            If previa > 0 Then Return MarcarExistente(t, previa, huella)
         End If
         Dim intento As Integer = 0
         Do
             intento += 1
             Try
-                Return GuardarNueva(t, clienteCodigo)
+                Return GuardarNueva(t, clienteCodigo, huella)
             Catch ex As MySqlException When ex.Number = 1062 AndAlso t.Uid <> ""
                 ' Otra caja (o un reintento) guardó este mismo cobro mientras tanto.
                 Dim previa As Integer = NumeroPorUid(t.Uid)
-                If previa > 0 Then Return MarcarExistente(t, previa)
+                If previa > 0 Then Return MarcarExistente(t, previa, huella)
                 Throw
             Catch ex As MySqlException When BD.EsBloqueo(ex) AndAlso intento < IntentosPorBloqueo
                 ' Dos cajas se trabaron (deadlock o espera agotada): MySQL deshizo esta venta
@@ -62,25 +65,114 @@ Public Module Ventas
     ''' <summary>Veces que se intenta guardar una venta si choca con otra caja.</summary>
     Private Const IntentosPorBloqueo As Integer = 3
 
-    Private Function NumeroPorUid(uid As String) As Integer
+    ''' <summary>Número de la venta guardada con ese identificador de cobro, o 0 si no se guardó.</summary>
+    Public Function NumeroPorUid(uid As String) As Integer
+        If String.IsNullOrEmpty(uid) Then Return 0
         Dim r As Object = BD.Escalar("SELECT id FROM ventas WHERE uid = @u", "@u", uid)
         If r Is Nothing Then Return 0
         Return Convert.ToInt32(r)
     End Function
 
-    Private Function MarcarExistente(t As DatosTicket, numero As Integer) As Integer
+    ''' <summary>
+    ''' El cobro ya estaba guardado (reintento después de un corte, o doble clic). Si lo que trae la
+    ''' caja es distinto de lo guardado (se cambió el carrito después del fallo), no se devuelve como
+    ''' si fuera la misma venta: se avisa con el ticket y el total que de verdad quedaron.
+    ''' </summary>
+    Private Function MarcarExistente(t As DatosTicket, numero As Integer, huella As String) As Integer
+        Dim f As DataRow = BD.Consultar("SELECT estado, fecha, total, huella FROM ventas WHERE id = @id", "@id", numero).Rows(0)
+        Dim guardada As String = If(f.IsNull("huella"), "", Convert.ToString(f("huella")))
+        If guardada <> "" AndAlso Not String.Equals(guardada, huella, StringComparison.Ordinal) Then
+            Throw New VentaDistintaException(numero, Convert.ToDecimal(f("total")))
+        End If
         t.Numero = numero
         t.YaExistia = True
-        t.Estado = Convert.ToString(BD.Escalar("SELECT estado FROM ventas WHERE id = @id", "@id", numero))
-        t.Fecha = Convert.ToDateTime(BD.Escalar("SELECT fecha FROM ventas WHERE id = @id", "@id", numero))
+        t.Estado = Convert.ToString(f("estado"))
+        t.Fecha = Convert.ToDateTime(f("fecha"))
         t.Fiscal = Fiscal.Cargar(numero)
         Return numero
     End Function
 
-    Private Function GuardarNueva(t As DatosTicket, clienteCodigo As String) As Integer
+    ''' <summary>
+    ''' Huella del contenido de un cobro (productos, cantidades, precios, descuento, forma de pago,
+    ''' cliente y total). Con el mismo identificador de cobro, una huella distinta quiere decir que
+    ''' la caja cambió el carrito después de un fallo.
+    ''' </summary>
+    Friend Function Huella(t As DatosTicket, clienteCodigo As String) As String
+        Dim inv As Globalization.CultureInfo = Globalization.CultureInfo.InvariantCulture
+        Dim sb As New Text.StringBuilder()
+        For Each l As LineaVenta In t.Lineas.OrderBy(Function(x) x.Codigo, StringComparer.Ordinal)
+            sb.Append(l.Codigo).Append("|"c).Append(l.Cantidad.ToString(inv)).Append("|"c).Append(l.Precio.ToString("0.00##", inv)).Append(";"c)
+        Next
+        sb.Append("d=").Append(t.DescuentoPorc.ToString("0.00##", inv))
+        sb.Append(";m=").Append(If(t.MetodoPago, "").ToLowerInvariant())
+        sb.Append(";c=").Append(If(clienteCodigo, "").Trim().ToUpperInvariant())
+        sb.Append(";t=").Append(t.Total.ToString("0.00", inv))
+        Using sha As Security.Cryptography.SHA256 = Security.Cryptography.SHA256.Create()
+            Dim bytes() As Byte = sha.ComputeHash(Text.Encoding.UTF8.GetBytes(sb.ToString()))
+            Return String.Concat(bytes.Select(Function(b) b.ToString("x2")))
+        End Using
+    End Function
+
+    ' ------------------------------------------------------------------ ajustes de venta
+
+    ''' <summary>Impuesto que se cobra sin facturación fiscal (igual en todas las cajas: tabla ajustes).</summary>
+    Public Function TasaSinFactura() As Decimal
+        Return DecimalDe(Fiscal.LeerAjuste("venta.impuesto", "0"))
+    End Function
+
+    ''' <summary>Porcentaje del descuento de la pantalla de ventas (igual en todas las cajas: tabla ajustes).</summary>
+    Public Function DescuentoPermitido() As Decimal
+        Return DecimalDe(Fiscal.LeerAjuste("venta.descuento", "0"))
+    End Function
+
+    ''' <summary>Guarda el impuesto sin factura y el descuento para todas las cajas. Solo un administrador.</summary>
+    Public Sub GuardarAjustes(impuestoSinFactura As Decimal, descuento As Decimal)
+        Seguridad.ExigirAdministrador("cambiar el impuesto y el descuento")
+        If impuestoSinFactura < 0D OrElse impuestoSinFactura > 100D Then Throw New ArgumentException("El impuesto debe ser un porcentaje entre 0 y 100.")
+        If descuento < 0D OrElse descuento > 100D Then Throw New ArgumentException("El descuento debe ser un porcentaje entre 0 y 100.")
+        Dim inv As Globalization.CultureInfo = Globalization.CultureInfo.InvariantCulture
+        For Each par In New Dictionary(Of String, String) From {
+                {"venta.impuesto", impuestoSinFactura.ToString(inv)}, {"venta.descuento", descuento.ToString(inv)}}
+            BD.Ejecutar("INSERT INTO ajustes (clave, valor) VALUES (@c, @v) ON DUPLICATE KEY UPDATE valor = VALUES(valor)", "@c", par.Key, "@v", par.Value)
+        Next
+        Fiscal.Recargar()
+    End Sub
+
+    Private Function DecimalDe(texto As String) As Decimal
+        Dim d As Decimal
+        If Decimal.TryParse(texto, Globalization.NumberStyles.Number, Globalization.CultureInfo.InvariantCulture, d) Then Return d
+        Return 0D
+    End Function
+
+    ''' <summary>
+    ''' Revisa lo que no depende de la base: que haya líneas, cantidades positivas, una forma de pago
+    ''' conocida y que el efectivo alcance. La pantalla ya lo revisa; esto protege los datos aunque
+    ''' la venta llegue armada de otra forma.
+    ''' </summary>
+    Friend Sub Validar(t As DatosTicket)
+        If t.Lineas Is Nothing OrElse t.Lineas.Count = 0 Then Throw New ArgumentException("La venta no tiene productos.")
+        Dim codigos As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+        For Each l As LineaVenta In t.Lineas
+            If String.IsNullOrWhiteSpace(l.Codigo) Then Throw New ArgumentException("Hay un producto sin código en la venta.")
+            If l.Cantidad <= 0 Then Throw New ArgumentException("La cantidad de """ & l.Descripcion & """ debe ser mayor que cero.")
+            If l.Precio < 0D Then Throw New ArgumentException("El precio de """ & l.Descripcion & """ no puede ser negativo.")
+            If Not codigos.Add(l.Codigo) Then Throw New ArgumentException("""" & l.Descripcion & """ está dos veces en la venta. Junte las cantidades en una sola línea.")
+        Next
+        If Not MetodosPago.Any(Function(m) String.Equals(m, t.MetodoPago, StringComparison.OrdinalIgnoreCase)) Then
+            Throw New ArgumentException("Forma de pago desconocida: " & t.MetodoPago)
+        End If
+        If t.DescuentoPorc < 0D OrElse t.DescuentoPorc > 100D Then Throw New ArgumentException("El descuento debe estar entre 0 y 100 %.")
+    End Sub
+
+    Private Function GuardarNueva(t As DatosTicket, clienteCodigo As String, huella As String) As Integer
+        Validar(t)
         Using cn As MySqlConnection = BD.Abrir()
             Using tx As MySqlTransaction = cn.BeginTransaction()
                 Try
+                    ' Un programa más viejo que la base no vende: no conoce sus reglas nuevas.
+                    BD.ExigirVersionEn(cn, tx)
+                    ' Un usuario desactivado mientras tenía la sesión abierta ya no vende.
+                    Seguridad.ExigirUsuarioActivoEn(cn, tx)
                     ' El turno se lee dentro de la transacción y queda bloqueado (compartido) hasta
                     ' el final: un cierre de caja espera a esta venta, y si la caja ya se cerró,
                     ' la venta no se anota en el turno cerrado.
@@ -93,23 +185,52 @@ Public Module Ventas
                     ' Fecha y hora del servidor (no de esta computadora): la venta, la factura y el
                     ' ticket llevan la misma, aunque el reloj de Windows esté mal.
                     t.Fecha = HoraDelServidor(cn, tx)
+
                     ' Siempre en el mismo orden (por código): dos cajas que venden los mismos
-                    ' productos no se traban esperando una a la otra.
+                    ' productos no se traban esperando una a la otra. Cada producto se bloquea y su
+                    ' precio e impuesto se comparan con los de la caja: si un administrador los cambió
+                    ' mientras el carrito estaba abierto, la venta no se hace con los viejos.
                     For Each l As LineaVenta In t.Lineas.OrderBy(Function(x) x.Codigo, StringComparer.Ordinal)
+                        Dim p As DataTable = BD.ConsultarEn(cn, tx,
+                            "SELECT precio, impuesto, activo FROM productos WHERE codigo = @c FOR UPDATE", "@c", l.Codigo)
+                        If p.Rows.Count = 0 OrElse Not Convert.ToBoolean(p.Rows(0)("activo")) Then
+                            Throw New InvalidOperationException("No se puede vender """ & l.Descripcion & """: ya no existe o se dio de baja.")
+                        End If
+                        Dim precio As Decimal = Convert.ToDecimal(p.Rows(0)("precio"))
+                        If precio <> l.Precio Then
+                            Throw New PrecioCambiadoException(l.Codigo, "El precio de """ & l.Descripcion & """ cambió: ahora es " &
+                                ImpresorTicket.Dinero(precio) & ". Quítelo y vuelva a agregarlo.")
+                        End If
+                        If Impuestos.Normalizar(Convert.ToString(p.Rows(0)("impuesto"))) <> Impuestos.Normalizar(l.Impuesto) Then
+                            Throw New PrecioCambiadoException(l.Codigo, "El impuesto de """ & l.Descripcion & """ cambió. Quítelo y vuelva a agregarlo.")
+                        End If
                         Dim filas As Integer = BD.EjecutarEn(cn, tx,
                             "UPDATE productos SET stock = stock - @n WHERE codigo = @c AND stock >= @n AND activo = 1",
                             "@n", l.Cantidad, "@c", l.Codigo)
                         If filas = 0 Then
-                            Throw New InvalidOperationException("No se puede vender """ & l.Descripcion & """: ya no hay suficiente stock o se dio de baja.")
+                            Throw New InvalidOperationException("No se puede vender """ & l.Descripcion & """: ya no hay suficiente stock.")
                         End If
                     Next
+
+                    ' Los totales los calcula el servidor con las reglas vigentes (descuento y tasas
+                    ' de la tabla ajustes, iguales en todas las cajas) y deben coincidir con lo que
+                    ' vio el cajero.
+                    Recalcular(cn, tx, t)
+
+                    ' El cliente sale de la base: su nombre y RTN no se escriben a mano en la factura.
+                    PonerCliente(cn, tx, t, clienteCodigo)
 
                     Dim numero As Integer
                     Using cmd As New MySqlCommand(
                         "INSERT INTO ventas (fecha, cliente_codigo, cliente_nombre, cliente_ruc, cajero, subtotal, descuento, impuesto, impuesto_porc, total, recibido, cambio, metodo_pago, estado, turno_id, uid, " &
-                        "  impuesto_especial_porc, base_general, base_especial, base_exenta, isv_general, isv_especial) " &
+                        "  impuesto_especial_porc, base_general, base_especial, base_exenta, isv_general, isv_especial, " &
+                        "  huella, descuento_porc, descuento_autorizado_por, cliente_documento) " &
                         "VALUES (@fecha, @ccod, @cnom, @cruc, @cajero, @sub, @desc, @imp, @porc, @total, @rec, @cambio, @metodo, 'Completada', @turno, @uid, " &
-                        "  @porce, @bg, @be, @bx, @ig, @ie)", cn, tx)
+                        "  @porce, @bg, @be, @bx, @ig, @ie, @huella, @dporc, @dpor, @cdoc)", cn, tx)
+                        cmd.Parameters.AddWithValue("@huella", huella)
+                        cmd.Parameters.AddWithValue("@dporc", t.DescuentoPorc)
+                        cmd.Parameters.AddWithValue("@dpor", t.DescuentoAutorizadoPor)
+                        cmd.Parameters.AddWithValue("@cdoc", If(t.ClienteDocumento, "").Trim())
                         cmd.Parameters.AddWithValue("@fecha", t.Fecha)
                         cmd.Parameters.AddWithValue("@ccod", If(String.IsNullOrWhiteSpace(clienteCodigo), CObj(DBNull.Value), CObj(clienteCodigo.Trim())))
                         cmd.Parameters.AddWithValue("@cnom", t.ClienteNombre)
@@ -146,7 +267,14 @@ Public Module Ventas
                     ' transacción: si la venta no se guarda, el número tampoco se gasta.
                     Dim documento As DocumentoFiscal = Fiscal.EmitirEn(cn, tx, numero, t)
 
+                    If t.DescuentoAutorizadoPor <> "" AndAlso Not String.Equals(t.DescuentoAutorizadoPor, Seguridad.UsuarioActual, StringComparison.OrdinalIgnoreCase) Then
+                        Seguridad.AnotarEn(cn, tx, "Descuento", "Ticket " & numero.ToString("000000") & ": " & t.DescuentoPorc.ToString("0.##") &
+                                           " % (" & ImpresorTicket.Dinero(t.Descuento) & ")", t.DescuentoAutorizadoPor)
+                    End If
+
                     tx.Commit()
+                    Seguridad.Gastar(t.AutorizacionDescuento)
+                    t.AutorizacionDescuento = Nothing
                     t.Numero = numero
                     t.Estado = "Completada"
                     t.Fiscal = documento
@@ -157,6 +285,84 @@ Public Module Ventas
                 End Try
             End Using
         End Using
+    End Function
+
+    ''' <summary>
+    ''' Vuelve a calcular la venta en el servidor con el descuento y las tasas de la tabla ajustes
+    ''' (o las fiscales), y la rechaza si no coincide con lo que mostró la caja. Un descuento exige
+    ''' que lo dé o lo autorice un administrador. Llena los montos de la venta con los calculados.
+    ''' </summary>
+    Private Sub Recalcular(cn As MySqlConnection, tx As MySqlTransaction, t As DatosTicket)
+        Dim pais As String = Fiscal.LeerAjusteEn(cn, tx, "fiscal.pais", "").Trim().ToUpperInvariant()
+        If t.ModoFiscal IsNot Nothing AndAlso Not String.Equals(t.ModoFiscal.Trim(), pais, StringComparison.OrdinalIgnoreCase) Then
+            Throw New InvalidOperationException(If(pais = "",
+                "Otra computadora apagó la facturación fiscal. Vuelva a abrir Ventas antes de cobrar.",
+                "Otra computadora activó la facturación fiscal. Vuelva a abrir Ventas para cobrar con factura."))
+        End If
+        Dim general, especial As Decimal
+        If Fiscal.ProveedorPara(pais) IsNot Nothing Then
+            general = DecimalDe(Fiscal.LeerAjusteEn(cn, tx, "impuesto.general", "15"))
+            especial = DecimalDe(Fiscal.LeerAjusteEn(cn, tx, "impuesto.especial", "18"))
+        Else
+            general = DecimalDe(Fiscal.LeerAjusteEn(cn, tx, "venta.impuesto", "0"))
+            especial = general
+        End If
+
+        If t.DescuentoPorc > 0D Then
+            Dim permitido As Decimal = DecimalDe(Fiscal.LeerAjusteEn(cn, tx, "venta.descuento", "0"))
+            If t.DescuentoPorc <> permitido Then
+                Throw New InvalidOperationException("El descuento cambió: ahora es del " & permitido.ToString("0.##") & " %. Vuelva a abrir Ventas.")
+            End If
+            t.DescuentoAutorizadoPor = Seguridad.QuienAutoriza(Seguridad.AccionDescuento, t.AutorizacionDescuento)
+        Else
+            t.DescuentoAutorizadoPor = ""
+        End If
+
+        Dim calc As TotalesVenta = TotalesVenta.Calcular(t.Lineas, t.DescuentoPorc, general, especial)
+        If calc.Subtotal <> t.Subtotal OrElse calc.Descuento <> t.Descuento OrElse calc.Impuesto <> t.Impuesto OrElse calc.Total <> t.Total Then
+            Throw New InvalidOperationException("El total de la caja (" & ImpresorTicket.Dinero(t.Total) & ") no coincide con el calculado (" &
+                                                ImpresorTicket.Dinero(calc.Total) & "). Las tasas o el descuento cambiaron: vuelva a abrir Ventas.")
+        End If
+        t.PonerTotales(calc, general, especial)
+
+        If String.Equals(t.MetodoPago, "Efectivo", StringComparison.OrdinalIgnoreCase) Then
+            If t.Recibido < t.Total Then Throw New InvalidOperationException("El efectivo recibido no alcanza para el total.")
+            t.Cambio = TotalesVenta.Cambio(t.Recibido, t.Total)
+        Else
+            t.Recibido = t.Total
+            t.Cambio = 0D
+        End If
+    End Sub
+
+    ''' <summary>
+    ''' Con un código de cliente, el nombre y el RTN salen de la base (un código que no existe se
+    ''' rechaza). Sin código, se usa lo escrito. Un RTN siempre lleva nombre o razón social.
+    ''' </summary>
+    Private Sub PonerCliente(cn As MySqlConnection, tx As MySqlTransaction, t As DatosTicket, clienteCodigo As String)
+        If clienteCodigo <> "" Then
+            Dim c As DataTable = BD.ConsultarEn(cn, tx, "SELECT nombre, ruc, dni FROM clientes WHERE codigo = @c", "@c", clienteCodigo)
+            If c.Rows.Count = 0 Then Throw New InvalidOperationException("El cliente " & clienteCodigo & " no existe. Búsquelo de nuevo o deje el código vacío.")
+            t.ClienteNombre = Convert.ToString(c.Rows(0)("nombre"))
+            t.ClienteRuc = Convert.ToString(c.Rows(0)("ruc"))
+            If String.IsNullOrWhiteSpace(t.ClienteDocumento) Then t.ClienteDocumento = Convert.ToString(c.Rows(0)("dni"))
+        End If
+        t.ClienteNombre = If(t.ClienteNombre, "").Trim()
+        t.ClienteRuc = If(t.ClienteRuc, "").Trim()
+        If t.ClienteRuc <> "" AndAlso (t.ClienteNombre = "" OrElse String.Equals(t.ClienteNombre, "Consumidor final", StringComparison.OrdinalIgnoreCase)) Then
+            Throw New InvalidOperationException("Con RTN hay que escribir el nombre o la razón social del cliente.")
+        End If
+    End Sub
+
+    ''' <summary>
+    ''' Anota que el comprobante se imprimió (o reimprimió) y devuelve cuántas veces van. Desde la
+    ''' segunda, el ticket sale como COPIA. La reimpresión queda en la bitácora.
+    ''' </summary>
+    Public Function RegistrarImpresion(numero As Integer) As Integer
+        If numero <= 0 Then Return 1
+        BD.Ejecutar("UPDATE ventas SET impresiones = impresiones + 1 WHERE id = @id", "@id", numero)
+        Dim n As Integer = Convert.ToInt32(BD.Escalar("SELECT impresiones FROM ventas WHERE id = @id", "@id", numero))
+        If n > 1 Then Seguridad.Anotar("Reimpresión", "Ticket " & numero.ToString("000000") & " (impresión " & n.ToString() & ")", "")
+        Return n
     End Function
 
     ''' <summary>
@@ -295,4 +501,40 @@ Public Module Ventas
         Return Convert.ToInt32(BD.Escalar("SELECT IFNULL(MAX(id), 0) FROM ventas WHERE estado <> 'Anulada'"))
     End Function
 
+    ''' <summary>
+    ''' Última venta que cobró este usuario en esta caja (0 si no hay). Para reimprimir "el último
+    ''' ticket": con varias cajas, el último de todos puede ser de otra persona.
+    ''' </summary>
+    Public Function UltimoNumeroDe(cajero As String) As Integer
+        Return Convert.ToInt32(BD.Escalar("SELECT IFNULL(MAX(id), 0) FROM ventas WHERE estado <> 'Anulada' AND cajero = @c", "@c", If(cajero, "")))
+    End Function
+
 End Module
+
+''' <summary>
+''' El cobro ya se había guardado con este identificador, pero con otro contenido (el carrito se
+''' cambió después de un fallo). La venta guardada es la que vale: hay que revisarla.
+''' </summary>
+Public Class VentaDistintaException
+    Inherits InvalidOperationException
+    Public ReadOnly Property Numero As Integer
+    Public ReadOnly Property TotalGuardado As Decimal
+
+    Public Sub New(numero As Integer, totalGuardado As Decimal)
+        MyBase.New("Este cobro ya se había guardado como el ticket " & numero.ToString("000000") & " por " &
+                   ImpresorTicket.Dinero(totalGuardado) & ", con otros productos o montos. Revise ese ticket antes de cobrar de nuevo.")
+        Me.Numero = numero
+        Me.TotalGuardado = totalGuardado
+    End Sub
+End Class
+
+''' <summary>El precio o el impuesto de un producto cambió mientras estaba en el carrito.</summary>
+Public Class PrecioCambiadoException
+    Inherits InvalidOperationException
+    Public ReadOnly Property Codigo As String
+
+    Public Sub New(codigo As String, mensaje As String)
+        MyBase.New(mensaje)
+        Me.Codigo = codigo
+    End Sub
+End Class

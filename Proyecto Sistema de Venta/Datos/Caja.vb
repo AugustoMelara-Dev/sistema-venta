@@ -103,18 +103,40 @@ Public Module Caja
         End Using
     End Function
 
-    ''' <summary>Registra una entrada (tipo "Entrada") o salida ("Salida") de efectivo en el turno abierto.</summary>
-    Public Sub Movimiento(tipo As String, monto As Decimal, concepto As String)
+    Public Const Entrada As String = "Entrada"
+    Public Const Salida As String = "Salida"
+
+    ''' <summary>
+    ''' Registra una entrada o salida de efectivo en el turno abierto. Una salida la hace un
+    ''' administrador o un empleado con su autorización, lleva concepto y queda en la bitácora.
+    ''' </summary>
+    Public Sub Movimiento(tipo As String, monto As Decimal, concepto As String, Optional autorizacion As Autorizacion = Nothing)
+        If String.Equals(tipo, Entrada, StringComparison.OrdinalIgnoreCase) Then
+            tipo = Entrada
+        ElseIf String.Equals(tipo, Salida, StringComparison.OrdinalIgnoreCase) Then
+            tipo = Salida
+        Else
+            Throw New ArgumentException("El movimiento debe ser una entrada o una salida de efectivo.")
+        End If
         If monto <= 0 Then Throw New ArgumentException("El monto debe ser mayor que cero.")
+        If monto > 99999999D Then Throw New ArgumentException("El monto es demasiado grande.")
+        concepto = If(concepto, "").Trim()
+        If tipo = Salida AndAlso concepto = "" Then Throw New ArgumentException("Escriba para qué es la salida de efectivo.")
+        Dim autorizo As String = If(tipo = Salida, Seguridad.QuienAutoriza(Seguridad.AccionSalidaEfectivo, autorizacion), "")
         Using cn As MySqlConnection = BD.Abrir()
             Using tx As MySqlTransaction = cn.BeginTransaction()
                 Try
+                    Seguridad.ExigirUsuarioActivoEn(cn, tx)
                     Dim turno As Integer = TurnoAbiertoEn(cn, tx, False)
                     If turno = 0 Then Throw New InvalidOperationException("Primero abra la caja.")
                     BD.EjecutarEn(cn, tx,
-                        "INSERT INTO movimientos_caja (turno_id, fecha, tipo, monto, concepto, usuario) VALUES (@t, NOW(), @tipo, @m, @c, @u)",
-                        "@t", turno, "@tipo", tipo, "@m", monto, "@c", concepto, "@u", Seguridad.UsuarioActual)
+                        "INSERT INTO movimientos_caja (turno_id, fecha, tipo, monto, concepto, usuario, autorizado_por) VALUES (@t, NOW(), @tipo, @m, @c, @u, @a)",
+                        "@t", turno, "@tipo", tipo, "@m", monto, "@c", concepto, "@u", Seguridad.UsuarioActual, "@a", autorizo)
+                    If tipo = Salida Then
+                        Seguridad.AnotarEn(cn, tx, "Salida de efectivo", ImpresorTicket.Dinero(monto) & ": " & concepto, autorizo)
+                    End If
                     tx.Commit()
+                    Seguridad.Gastar(autorizacion)
                 Catch
                     tx.Rollback()
                     Throw
@@ -180,8 +202,11 @@ Public Module Caja
     ''' Cierra el turno abierto guardando el arqueo. Devuelve el resumen final.
     ''' Toma el turno en exclusiva: espera a que terminen las ventas en curso y las que lleguen
     ''' después ya no entran en este turno. El resumen se calcula y se guarda en la misma transacción.
+    ''' Si a quien cierra se le mostró el efectivo esperado y cambió mientras contaba (otra caja
+    ''' vendió o sacó dinero), el cierre se rechaza para que vuelva a contar con el dato nuevo.
     ''' </summary>
-    Public Function Cerrar(contado As Decimal, nota As String) As ResumenTurno
+    Public Function Cerrar(contado As Decimal, nota As String, Optional esperadoMostrado As Decimal? = Nothing) As ResumenTurno
+        If contado < 0D Then Throw New ArgumentException("El efectivo contado no puede ser negativo.")
         Using cn As MySqlConnection = BD.Abrir()
             ' READ COMMITTED: el resumen ve todo lo que se confirmó hasta obtener el bloqueo.
             Using tx As MySqlTransaction = cn.BeginTransaction(IsolationLevel.ReadCommitted)
@@ -189,6 +214,10 @@ Public Module Caja
                     Dim turno As Integer = TurnoAbiertoEn(cn, tx, True)
                     If turno = 0 Then Throw New InvalidOperationException("No hay un turno de caja abierto.")
                     Dim r As ResumenTurno = ResumenEn(cn, tx, turno)
+                    If esperadoMostrado.HasValue AndAlso esperadoMostrado.Value <> r.Esperado Then
+                        Throw New InvalidOperationException("Mientras contaba entró o salió dinero: ahora debería haber " &
+                                                            ImpresorTicket.Dinero(r.Esperado) & ". Vuelva a cerrar la caja.")
+                    End If
                     BD.EjecutarEn(cn, tx,
                         "UPDATE turnos_caja SET cerrado = NOW(), usuario_cierre = @u, efectivo_esperado = @e, efectivo_contado = @c, " &
                         "diferencia = @d, nota = @n WHERE id = @id",
