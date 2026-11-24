@@ -31,6 +31,6 @@ INSERT IGNORE INTO productos (codigo, codigo_barras, descripcion, nombre, genero
 
 INSERT IGNORE INTO clientes (codigo, nombre, direccion, ruc, dni, celular, mail, fecha_registro, fecha) VALUES
   ('CL001', 'Consumidor final', '', '', '', '', '', CURDATE(), CURDATE()),
-  ('CL002', 'Cliente de Ejemplo Uno', 'Barrio Centro', '00000001', '0000000000001', '00000001', 'cliente1@ejemplo.com', CURDATE(), CURDATE()),
-  ('CL003', 'Cliente de Ejemplo Dos', 'Colonia Las Flores', '00000002', '0000000000002', '00000002', 'cliente2@ejemplo.com', CURDATE(), CURDATE()),
-  ('CL004', 'Empresa de Ejemplo S. de R.L.', 'Boulevard Principal', '00000003', '', '00000003', 'compras@ejemplo.com', CURDATE(), CURDATE());
+  ('CL002', 'Cliente de Ejemplo Uno', 'Barrio Centro', '08011990000011', '0801199000001', '00000001', 'cliente1@ejemplo.com', CURDATE(), CURDATE()),
+  ('CL003', 'Cliente de Ejemplo Dos', 'Colonia Las Flores', '08011985000022', '0801198500002', '00000002', 'cliente2@ejemplo.com', CURDATE(), CURDATE()),
+  ('CL004', 'Empresa de Ejemplo S. de R.L.', 'Boulevard Principal', '08019010000033', '', '00000003', 'compras@ejemplo.com', CURDATE(), CURDATE());

@@ -79,15 +79,29 @@ Public Module Inventario
     ''' </summary>
     Public Function EliminarProducto(codigo As String) As Boolean
         Seguridad.ExigirAdministrador("eliminar productos")
-        Dim historial As Long = Convert.ToInt64(BD.Escalar(
-            "SELECT (SELECT COUNT(*) FROM detalle_venta WHERE producto_codigo = @c) + " &
-            "(SELECT COUNT(*) FROM movimientos_inventario WHERE producto_codigo = @c)", "@c", codigo))
-        If historial = 0 Then
-            BD.Ejecutar("DELETE FROM productos WHERE codigo = @c", "@c", codigo)
-            Return True
-        End If
-        BD.Ejecutar("UPDATE productos SET activo = 0, codigo_barras = NULL WHERE codigo = @c", "@c", codigo)
-        Return False
+        Using cn As MySqlConnection = BD.Abrir()
+            Using tx As MySqlTransaction = cn.BeginTransaction()
+                Try
+                    ' El producto se bloquea primero: una venta que lo esté cobrando en otra caja
+                    ' termina antes (y cuenta como historial) o espera a que se dé de baja.
+                    BD.ConsultarEn(cn, tx, "SELECT codigo FROM productos WHERE codigo = @c FOR UPDATE", "@c", codigo)
+                    Dim historial As Long = Convert.ToInt64(BD.ConsultarEn(cn, tx,
+                        "SELECT (SELECT COUNT(*) FROM detalle_venta WHERE producto_codigo = @c) + " &
+                        "(SELECT COUNT(*) FROM movimientos_inventario WHERE producto_codigo = @c) AS n", "@c", codigo).Rows(0)("n"))
+                    Dim borrado As Boolean = (historial = 0)
+                    If borrado Then
+                        BD.EjecutarEn(cn, tx, "DELETE FROM productos WHERE codigo = @c", "@c", codigo)
+                    Else
+                        BD.EjecutarEn(cn, tx, "UPDATE productos SET activo = 0, codigo_barras = NULL WHERE codigo = @c", "@c", codigo)
+                    End If
+                    tx.Commit()
+                    Return borrado
+                Catch
+                    tx.Rollback()
+                    Throw
+                End Try
+            End Using
+        End Using
     End Function
 
     ''' <summary>

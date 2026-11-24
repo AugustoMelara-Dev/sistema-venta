@@ -1,6 +1,6 @@
 # Pruebas
 
-El proyecto [`Pruebas/`](../Pruebas) usa MSTest y tiene **119 pruebas** en cuatro archivos. Corren en cada `push` a `main` en GitHub Actions, contra un MySQL 8.0 real.
+El proyecto [`Pruebas/`](../Pruebas) usa MSTest y tiene **142 pruebas** en cuatro archivos. Corren en cada `push` a `main` en GitHub Actions, contra un MySQL 8.0 real.
 
 ## Cómo correrlas
 
@@ -133,6 +133,24 @@ Las pruebas de base de datos usan un MySQL real:
 | `ElImpuestoDelProducto_SeGuardaYPasaAlDetalle` | el tipo de impuesto del producto se guarda y queda en el detalle de la venta |
 | `RestaurarUnaCopiaVieja_NoRetrocedeLaNumeracion` | tras restaurar una copia anterior, la próxima factura no repite números ya entregados y las facturas emitidas después siguen en el libro |
 | `RestaurarUnaCopiaVieja_UnaFacturaAnuladaSigueAnulada` | una factura anulada después de la copia sigue anulada, su venta también, y el stock devuelto cuadra con el kardex |
+| `UnPrecioQueNoEsElDeLaBase_SeRechazaSinGuardarNada` | un precio distinto del de la base rechaza la venta sin tocar el stock |
+| `UnTotalAlterado_SeRechaza` | un total que no coincide con el recalculado se rechaza |
+| `ElEfectivoQueNoAlcanza_SeRechazaYElCambioLoCalculaElServidor` | el efectivo corto se rechaza y el cambio lo calcula el servidor |
+| `UnaVentaMalArmada_SeRechaza` | sin productos, cantidad cero o negativa y forma de pago desconocida se rechazan |
+| `UnEmpleado_SinAutorizacionNoDaDescuento_ConAutorizacionSiYQuedaAnotado` | el descuento de un empleado exige autorización de un administrador, queda en la venta y en la bitácora, y la autorización se gasta |
+| `UnaAutorizacion_SoloSirveParaSuAccion` | una autorización para sacar efectivo no sirve para un descuento |
+| `UnDescuentoDistintoDelConfigurado_SeRechaza` | un porcentaje de descuento distinto del de `ajustes` se rechaza |
+| `UnUsuarioDesactivado_YaNoVende` | un usuario desactivado no puede vender con la sesión abierta |
+| `ElMismoCobroConOtroCarrito_NoSeDaPorGuardado` | el mismo cobro con otro carrito avisa con el ticket y el total guardados |
+| `ElClienteSaleDeLaBase_YUnCodigoQueNoExisteSeRechaza` | nombre, RTN y DNI salen de la base; un código inexistente o un RTN sin nombre se rechazan |
+| `SiOtraCajaCambioLaFacturacion_LaVentaSeRechaza` | si otra caja cambió el modo fiscal, la venta se rechaza |
+| `UnProgramaMasViejoQueLaBase_NoVende` | con una base de versión mayor, el programa no vende ni migra |
+| `LaReimpresion_SeCuentaYQuedaEnLaBitacora` | cada impresión se cuenta y la reimpresión queda en la bitácora |
+| `ElUltimoTicketDeUnCajero_NoEsElDeOtraCaja` | "Reimprimir último" toma el último ticket del usuario, no el de otra caja |
+| `UnaSalidaDeEfectivo_ExigeAutorizacionYConcepto` | una salida exige autorización y concepto, el tipo se valida y la autorización se gasta |
+| `SiElEsperadoCambioMientrasSeContaba_NoSeCierra` | si el esperado cambió mientras se contaba, el cierre se rechaza |
+| `AlRestaurar_UnaAutorizacionDesactivadaNoRevive` | restaurar no reactiva un CAI desactivado, queda en la bitácora y deja la versión de la base |
+| `AdivinarLaClaveDeUnAdministradorDesdeLaCaja_LoBloquea` | 5 claves incorrectas al autorizar bloquean a ese administrador |
 
 ## Qué no cubren las pruebas automáticas
 

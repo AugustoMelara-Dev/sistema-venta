@@ -93,30 +93,50 @@ Public NotInheritable Class TotalesVenta
         Dim subtotal As Decimal = brutoGeneral + brutoEspecial + brutoExento
         Dim descuento As Decimal = Redondear(subtotal * descuentoPorc / 100D)
 
-        ' El descuento se reparte en proporción; el último tipo con importe se queda con los
-        ' centavos que sobren del redondeo, así la suma de las partes es exactamente el descuento.
-        Dim brutos() As Decimal = {brutoGeneral, brutoEspecial, brutoExento}
-        Dim partes(2) As Decimal
-        Dim ultimo As Integer = -1
-        For i As Integer = 0 To 2
-            If brutos(i) > 0D Then ultimo = i
-        Next
-        Dim repartido As Decimal = 0D
-        For i As Integer = 0 To 2
-            If brutos(i) <= 0D Then Continue For
-            If i = ultimo Then
-                partes(i) = descuento - repartido
-            Else
-                partes(i) = Redondear(brutos(i) * descuentoPorc / 100D)
-                repartido += partes(i)
-            End If
-        Next
+        Dim partes() As Decimal = RepartirDescuento(New Decimal() {brutoGeneral, brutoEspecial, brutoExento}, descuento, descuentoPorc)
 
         Dim baseGeneral As Decimal = brutoGeneral - partes(0)
         Dim baseEspecial As Decimal = brutoEspecial - partes(1)
         Dim baseExenta As Decimal = brutoExento - partes(2)
         Return New TotalesVenta(subtotal, descuento, baseGeneral, baseEspecial, baseExenta,
                                 Redondear(baseGeneral * tasaGeneral / 100D), Redondear(baseEspecial * tasaEspecial / 100D))
+    End Function
+
+    ''' <summary>
+    ''' Reparte el descuento (ya redondeado) entre los tipos de impuesto en proporción a su
+    ''' importe, en centavos: cada tipo recibe su parte truncada y los centavos que faltan van a
+    ''' los de mayor resto. Así ninguna parte es negativa ni mayor que su importe, y la suma es
+    ''' exactamente el descuento. (Antes el último tipo absorbía la diferencia y podía quedar con
+    ''' un descuento negativo: 0.04 + 0.04 + 0.01 al 15 % dejaba la base exenta en 0.02.)
+    ''' </summary>
+    Friend Shared Function RepartirDescuento(brutos() As Decimal, descuento As Decimal, descuentoPorc As Decimal) As Decimal()
+        Dim partes(brutos.Length - 1) As Decimal
+        Dim restos(brutos.Length - 1) As Decimal
+        Dim asignado As Decimal = 0D
+        For i As Integer = 0 To brutos.Length - 1
+            If brutos(i) <= 0D Then Continue For
+            Dim ideal As Decimal = brutos(i) * descuentoPorc / 100D
+            partes(i) = Math.Truncate(ideal * 100D) / 100D
+            restos(i) = ideal - partes(i)
+            asignado += partes(i)
+        Next
+        Dim faltan As Integer = CInt((descuento - asignado) * 100D)
+        Dim orden As IEnumerable(Of Integer) = Enumerable.Range(0, brutos.Length).
+            Where(Function(i) brutos(i) > 0D).
+            OrderByDescending(Function(i) restos(i)).ThenBy(Function(i) i).ToList()
+        Do While faltan > 0
+            Dim avanzo As Boolean = False
+            For Each i As Integer In orden
+                If faltan = 0 Then Exit For
+                If partes(i) + 0.01D <= brutos(i) Then
+                    partes(i) += 0.01D
+                    faltan -= 1
+                    avanzo = True
+                End If
+            Next
+            If Not avanzo Then Exit Do
+        Loop
+        Return partes
     End Function
 
     ''' <summary>Cambio que se entrega al cliente (nunca negativo).</summary>

@@ -48,7 +48,21 @@ Public NotInheritable Class AppConfig
         For Each par In _valores
             sb.AppendLine(par.Key & "=" & par.Value)
         Next
-        File.WriteAllText(Archivo, sb.ToString(), Encoding.UTF8)
+        EscribirSeguro(Archivo, sb.ToString())
+    End Sub
+
+    ''' <summary>
+    ''' Escribe el archivo completo sin dejarlo nunca a medias: primero en un temporal y después lo
+    ''' reemplaza de una vez (si se va la luz a mitad, queda el config.ini anterior entero).
+    ''' </summary>
+    Friend Shared Sub EscribirSeguro(destino As String, contenido As String)
+        Dim temporal As String = destino & ".tmp"
+        File.WriteAllText(temporal, contenido, New UTF8Encoding(True))
+        If File.Exists(destino) Then
+            File.Replace(temporal, destino, Nothing, True)
+        Else
+            File.Move(temporal, destino)
+        End If
     End Sub
 
     ''' <summary>
@@ -60,7 +74,7 @@ Public NotInheritable Class AppConfig
         If File.Exists(Archivo) Then lineas.AddRange(File.ReadAllLines(Archivo, Encoding.UTF8))
         lineas.RemoveAll(Function(l) l.StartsWith(clave & "=", StringComparison.OrdinalIgnoreCase))
         lineas.Add(clave & "=" & valor)
-        File.WriteAllLines(Archivo, lineas.ToArray(), Encoding.UTF8)
+        EscribirSeguro(Archivo, String.Join(Environment.NewLine, lineas) & Environment.NewLine)
     End Sub
 
     Private Shared Function Leer(clave As String, defecto As String) As String

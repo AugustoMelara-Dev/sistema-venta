@@ -166,7 +166,25 @@ Public Class PantallaCaja
 
             Dim datos As New List(Of KeyValuePair(Of String, String))()
             Dim d = Function(v As Decimal) ImpresorTicket.Dinero(v)
-            If abierta Then
+            ' Arqueo ciego: un empleado no ve cuánto efectivo debería haber, así cuenta lo que hay
+            ' de verdad y no lo que espera encontrar. El administrador lo ve todo.
+            Dim ciego As Boolean = Not Seguridad.EsAdministrador
+            If abierta AndAlso ciego Then
+                Dim r As ResumenTurno = Caja.Resumen(_turno)
+                _estado.Text = "Turno N° " & r.Id.ToString("0000") & " abierto el " & r.Abierto.ToString("dd/MM/yyyy 'a las' HH:mm") & " por " & r.UsuarioApertura
+                _estado.ForeColor = Tema.Exito
+                datos.Add(New KeyValuePair(Of String, String)("Fondo inicial", d(r.MontoInicial)))
+                datos.Add(New KeyValuePair(Of String, String)("Ventas", r.Ventas.ToString() & If(r.Anuladas > 0, "  (" & r.Anuladas.ToString() & If(r.Anuladas = 1, " anulada)", " anuladas)"), "")))
+                datos.Add(New KeyValuePair(Of String, String)("Efectivo esperado", "Lo ve el administrador"))
+                _esperado.Text = "—"
+                _esperado.ForeColor = Tema.Tenue
+                _gMovs.DataSource = BD.Consultar(
+                    "SELECT fecha AS 'Hora', tipo AS 'Tipo', concepto AS 'Concepto', IF(tipo = 'Salida', -monto, monto) AS 'Monto', usuario AS 'Usuario' " &
+                    "FROM movimientos_caja WHERE turno_id = @t ORDER BY 1 DESC", "@t", _turno)
+                _gMovs.Columns("Hora").DefaultCellStyle.Format = "HH:mm"
+                _gMovs.Columns("Concepto").FillWeight = 200
+                Ui.ColumnasDinero(_gMovs, "Monto")
+            ElseIf abierta Then
                 Dim r As ResumenTurno = Caja.Resumen(_turno)
                 _estado.Text = "Turno N° " & r.Id.ToString("0000") & " abierto el " & r.Abierto.ToString("dd/MM/yyyy 'a las' HH:mm") & " por " & r.UsuarioApertura
                 _estado.ForeColor = Tema.Exito
@@ -207,6 +225,8 @@ Public Class PantallaCaja
             _gTurnos.Columns("Cierre").DefaultCellStyle.Format = "dd/MM/yy HH:mm"
             _gTurnos.Columns("Turno").FillWeight = 50
             Ui.ColumnasDinero(_gTurnos, "Fondo", "Esperado", "Contado", "Diferencia")
+            _gTurnos.Columns("Esperado").Visible = Not ciego
+            _gTurnos.Columns("Diferencia").Visible = Not ciego
             _btnReimprimir.Enabled = _gTurnos.Rows.Count > 0
         Catch ex As Exception
             Util.Advertir(BD.MensajeError(ex), "Caja")
@@ -258,15 +278,27 @@ Public Class PantallaCaja
             Util.Advertir("El monto debe ser mayor que cero.", "Caja")
             Return
         End If
-        If concepto = "" Then concepto = If(tipo = "Entrada", "Entrada de efectivo", "Salida de efectivo")
+        If concepto = "" AndAlso tipo = Caja.Salida Then
+            Util.Advertir("Escriba para qué es la salida de efectivo (por ejemplo, pago a proveedor).", "Caja")
+            Return
+        End If
+        If concepto = "" Then concepto = "Entrada de efectivo"
         Try
-            If tipo = "Salida" Then
-                Dim r As ResumenTurno = Caja.Resumen(_turno)
-                If monto.Value > r.Esperado AndAlso
-                   Not Util.Confirmar("La salida (" & ImpresorTicket.Dinero(monto.Value) & ") es mayor que el efectivo esperado en caja (" &
-                                      ImpresorTicket.Dinero(r.Esperado) & "). ¿Registrarla de todos modos?", "Caja", "Registrar salida") Then Return
+            Dim autorizacion As Autorizacion = Nothing
+            If tipo = Caja.Salida Then
+                If Seguridad.EsAdministrador Then
+                    Dim r As ResumenTurno = Caja.Resumen(_turno)
+                    If monto.Value > r.Esperado AndAlso
+                       Not Util.Confirmar("La salida (" & ImpresorTicket.Dinero(monto.Value) & ") es mayor que el efectivo esperado en caja (" &
+                                          ImpresorTicket.Dinero(r.Esperado) & "). ¿Registrarla de todos modos?", "Caja", "Registrar salida") Then Return
+                Else
+                    Dim cancelado As Boolean
+                    autorizacion = Ui.PedirAutorizacion(Me, Seguridad.AccionSalidaEfectivo,
+                                                        "Salida de " & ImpresorTicket.Dinero(monto.Value) & ": " & concepto, cancelado)
+                    If cancelado Then Return
+                End If
             End If
-            Caja.Movimiento(tipo, monto.Value, concepto)
+            Caja.Movimiento(tipo, monto.Value, concepto, autorizacion)
             Cargar()
         Catch ex As Exception
             Util.Advertir(BD.MensajeError(ex), "Caja")
@@ -282,17 +314,25 @@ Public Class PantallaCaja
             Return
         End Try
         Dim nota As String = ""
+        Dim ciego As Boolean = Not Seguridad.EsAdministrador
         Dim contado As Decimal? = Ui.PedirMonto(Me, "Cerrar caja",
-            "Cuente el efectivo del cajón y escriba el total. Debería haber " & ImpresorTicket.Dinero(r.Esperado) & ".",
+            "Cuente el efectivo del cajón y escriba el total." &
+            If(ciego, " Cuente billete por billete: el sistema compara su conteo con lo esperado al cerrar.",
+                      " Debería haber " & ImpresorTicket.Dinero(r.Esperado) & "."),
             nota, True, "", "Nota del cierre (opcional)")
         If Not contado.HasValue Then Return
 
-        Dim dif As Decimal = contado.Value - r.Esperado
-        Dim texto As String = If(dif = 0, "La caja cuadra exactamente.",
-                                 If(dif > 0, "Hay un SOBRANTE de ", "Hay un FALTANTE de ") & ImpresorTicket.Dinero(Math.Abs(dif)) & ".")
-        If Not Util.Confirmar(texto & vbCrLf & vbCrLf & "¿Cerrar el turno ahora?", "Cerrar caja", "Cerrar caja") Then Return
+        If ciego Then
+            If Not Util.Confirmar("Contó " & ImpresorTicket.Dinero(contado.Value) & " en efectivo. Después de cerrar no se puede cambiar." &
+                                  vbCrLf & vbCrLf & "¿Cerrar el turno ahora?", "Cerrar caja", "Cerrar caja") Then Return
+        Else
+            Dim dif As Decimal = contado.Value - r.Esperado
+            Dim texto As String = If(dif = 0, "La caja cuadra exactamente.",
+                                     If(dif > 0, "Hay un SOBRANTE de ", "Hay un FALTANTE de ") & ImpresorTicket.Dinero(Math.Abs(dif)) & ".")
+            If Not Util.Confirmar(texto & vbCrLf & vbCrLf & "¿Cerrar el turno ahora?", "Cerrar caja", "Cerrar caja") Then Return
+        End If
         Try
-            Dim final As ResumenTurno = Caja.Cerrar(contado.Value, nota)
+            Dim final As ResumenTurno = Caja.Cerrar(contado.Value, nota, If(ciego, CType(Nothing, Decimal?), r.Esperado))
             ' Copia de seguridad al cerrar el día, en segundo plano (si falla, queda en el registro).
             Task.Run(Sub()
                          Try

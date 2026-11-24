@@ -96,16 +96,24 @@ Con [facturación con CAI](#facturación), el campo se llama **RTN**: si el clie
 
 ### Cobrar
 
-1. Marque **Descuento** (F4) si corresponde. El porcentaje se define en Configuración.
+1. Marque **Descuento** (F4) si corresponde. El porcentaje se define en Configuración y es el mismo en todas las cajas. Si usted es empleado, un administrador escribe su usuario y contraseña para autorizarlo.
 2. Elija la forma de pago: **Efectivo** (F5), **Tarjeta** (F6) o **Transferencia** (F7).
 3. En efectivo, escriba lo **Recibido**; el sistema calcula el **Cambio**.
 4. Presione **Cobrar** (F12). Si está marcado **Imprimir ticket al cobrar**, sale el ticket.
 
-Si aparece "No se pudo confirmar la venta" (por ejemplo, se cortó la red), presione **Cobrar** otra vez sin miedo: si la venta ya se había guardado, el sistema lo avisa y no la cobra dos veces.
+Después de cobrar, el **cambio** queda a la vista hasta que empieza la venta siguiente.
+
+Si aparece "No se pudo confirmar la venta" (por ejemplo, se cortó la red), **no cambie el carrito** y presione **Cobrar** otra vez cuando vuelva la conexión: si la venta ya se había guardado, el sistema lo avisa y no la cobra dos veces. Mientras no se sepa, el carrito queda bloqueado.
+
+Si un administrador cambió un precio mientras el carrito estaba abierto, el sistema pone el precio nuevo y pide revisar el total antes de cobrar.
+
+Si escanea un producto con el cursor en **Recibido**, el sistema se da cuenta y agrega el producto en lugar de cobrar.
 
 El orden de cálculo es: subtotal → descuento → impuesto sobre lo que queda → total. Cada producto paga su propio tipo de impuesto (general, especial o exento); el descuento se reparte entre ellos. Los montos se redondean como en una calculadora (0,225 → 0,23).
 
-**Reimprimir último** vuelve a imprimir el último ticket y **Vista previa** lo muestra en pantalla.
+**Reimprimir último** vuelve a imprimir su último ticket, marcado como COPIA. **Vista previa** muestra en pantalla cómo queda el ticket del carrito, marcado "VISTA PREVIA — NO ES UN COMPROBANTE".
+
+Si sale de Ventas, cierra sesión o cierra el programa con productos sin cobrar, el sistema pregunta antes de descartarlos.
 
 ### Atajos de teclado
 
@@ -124,9 +132,9 @@ Controla el efectivo de cada turno.
 
 - **Abrir caja:** se indica el fondo inicial (el efectivo con que empieza el cajón).
 - **Registrar entrada de efectivo:** dinero que entra y no es una venta, como cambio en monedas.
-- **Registrar salida de efectivo:** dinero que sale, como un pago a un proveedor. Si la salida es mayor que el efectivo esperado, el sistema pide confirmarla.
+- **Registrar salida de efectivo:** dinero que sale, como un pago a un proveedor. Siempre lleva el motivo. Si usted es empleado, un administrador la autoriza con su usuario y contraseña.
 - **Corte parcial (sin cerrar):** imprime cómo va el turno sin cerrarlo.
-- **Cerrar caja y contar dinero:** se escribe el efectivo contado; el sistema muestra la diferencia y cierra el turno.
+- **Cerrar caja y contar dinero:** se escribe el efectivo contado y el sistema cierra el turno. El empleado **no ve el efectivo esperado** (arqueo ciego): cuenta billete por billete y la diferencia sale en el corte. El administrador sí lo ve; si cambia mientras cuenta (otra caja vendió), el sistema pide volver a cerrar.
 
 **Efectivo esperado = fondo inicial + ventas en efectivo + entradas − salidas.** Las ventas con tarjeta o transferencia se muestran aparte y no cuentan para el efectivo. Las ventas anuladas no cuentan.
 

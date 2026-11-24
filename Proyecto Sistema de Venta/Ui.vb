@@ -55,6 +55,28 @@ Public Module Ui
         Return l
     End Function
 
+    ''' <summary>
+    ''' Achica la letra de una etiqueta hasta que el texto quepa entero en su ancho (nunca por debajo
+    ''' de tamanoMinimo). Si aun así no cabe, termina en "…" y el texto completo queda en el globo de ayuda.
+    ''' Para nombres de negocio largos en el menú y en el inicio de sesión.
+    ''' </summary>
+    Public Sub EncajarTexto(l As Label, tamanoMinimo As Single)
+        Dim texto As String = If(l.Text, "")
+        If texto = "" OrElse l.Width <= 0 Then Return
+        Dim tamano As Single = l.Font.Size
+        Dim fuente As Font = l.Font
+        While tamano > tamanoMinimo AndAlso
+              TextRenderer.MeasureText(texto, fuente, New Size(Integer.MaxValue, l.Height), TextFormatFlags.SingleLine Or TextFormatFlags.NoPadding).Width > l.Width
+            tamano -= 0.5F
+            fuente = New Font(l.Font.FontFamily, tamano, l.Font.Style)
+        End While
+        If fuente IsNot l.Font Then l.Font = fuente
+        l.AutoEllipsis = True
+        Dim ayuda As New ToolTip()
+        ayuda.SetToolTip(l, texto)
+        l.AccessibleName = texto
+    End Sub
+
     Public Function Tarjeta() As Panel
         Dim p As New Panel()
         p.Tag = "tarjeta"
@@ -342,6 +364,154 @@ Public Module Ui
     ''' Pide una contraseña nueva dos veces. Devuelve Nothing si se cancela.
     ''' "claveActual" evita que se repita la misma clave.
     ''' </summary>
+    ''' <summary>
+    ''' Pide que un administrador autorice una acción en esta caja con su usuario y contraseña, sin
+    ''' cerrar la sesión del empleado. Si quien usa la caja ya es administrador, no pregunta nada y
+    ''' devuelve Nothing (la acción se registra a su nombre). Devuelve Nothing también si se cancela:
+    ''' en ese caso, cancelado queda en True.
+    ''' </summary>
+    Public Function PedirAutorizacion(propietario As IWin32Window, accion As String, detalle As String, ByRef cancelado As Boolean) As Autorizacion
+        cancelado = False
+        If Seguridad.EsAdministrador Then Return Nothing
+        Using f As New Form()
+            f.SuspendLayout()
+            f.Text = "Autorización de un administrador"
+            f.FormBorderStyle = FormBorderStyle.FixedDialog
+            f.MaximizeBox = False : f.MinimizeBox = False : f.ShowIcon = False : f.ShowInTaskbar = False
+            f.StartPosition = FormStartPosition.CenterParent
+            f.BackColor = Color.White
+            f.Font = New Font("Segoe UI", 10.0F)
+            f.ClientSize = New Size(420, 300)
+            f.Padding = New Padding(20, 16, 20, 16)
+
+            Dim lbl As Label = Etiqueta("Para " & accion & " hace falta que un administrador escriba su usuario y contraseña." &
+                                        If(String.IsNullOrEmpty(detalle), "", vbCrLf & detalle), False, 10.0F)
+            lbl.Dock = DockStyle.Top : lbl.Height = 64
+            Dim lbl1 As Label = Etiqueta("Usuario del administrador", True, 9.0F)
+            lbl1.Dock = DockStyle.Top : lbl1.Height = 26 : lbl1.TextAlign = ContentAlignment.BottomLeft
+            Dim txt1 As New TextBox() With {.Dock = DockStyle.Top, .MaxLength = 80, .AccessibleName = "Usuario del administrador"}
+            Dim lbl2 As Label = Etiqueta("Contraseña", True, 9.0F)
+            lbl2.Dock = DockStyle.Top : lbl2.Height = 30 : lbl2.TextAlign = ContentAlignment.BottomLeft
+            Dim txt2 As New TextBox() With {.Dock = DockStyle.Top, .UseSystemPasswordChar = True, .MaxLength = 100,
+                                            .AccessibleName = "Contraseña del administrador"}
+            Dim lblError As Label = Etiqueta("", False, 9.0F)
+            lblError.ForeColor = Tema.Peligro
+            lblError.Dock = DockStyle.Top : lblError.Height = 30 : lblError.TextAlign = ContentAlignment.MiddleLeft
+
+            Dim ok As Button = Boton("Autorizar", EstiloBoton.Primario, 0, 110)
+            Dim cancelar As Button = Boton("Cancelar", EstiloBoton.Secundario, 0, 110)
+            cancelar.DialogResult = System.Windows.Forms.DialogResult.Cancel
+            Dim botones As New FlowLayoutPanel()
+            botones.Dock = DockStyle.Bottom : botones.Height = 38
+            botones.FlowDirection = FlowDirection.RightToLeft
+            botones.Controls.Add(ok) : botones.Controls.Add(cancelar)
+            f.AcceptButton = ok : f.CancelButton = cancelar
+            txt1.TabIndex = 0 : txt2.TabIndex = 1 : botones.TabIndex = 2
+            ok.TabIndex = 0 : cancelar.TabIndex = 1
+            For Each l As Label In {lbl, lbl1, lbl2, lblError}
+                l.TabStop = False
+            Next
+
+            Dim resultado As Autorizacion = Nothing
+            AddHandler ok.Click, Sub(s As Object, e As EventArgs)
+                                     Try
+                                         resultado = Seguridad.Autorizar(txt1.Text, txt2.Text, accion)
+                                         f.DialogResult = System.Windows.Forms.DialogResult.OK
+                                     Catch ex As Exception When TypeOf ex Is UnauthorizedAccessException OrElse TypeOf ex Is MySql.Data.MySqlClient.MySqlException
+                                         lblError.Text = BD.MensajeError(ex)
+                                         txt2.Clear()
+                                         txt2.Focus()
+                                     End Try
+                                 End Sub
+
+            f.Controls.Add(botones)
+            f.Controls.Add(lblError)
+            f.Controls.Add(txt2)
+            f.Controls.Add(lbl2)
+            f.Controls.Add(txt1)
+            f.Controls.Add(lbl1)
+            f.Controls.Add(lbl)
+            f.AutoScaleDimensions = New SizeF(96.0F, 96.0F)
+            f.AutoScaleMode = AutoScaleMode.Dpi
+            f.ResumeLayout(False)
+            Tema.Aplicar(f)
+            AddHandler f.Shown, Sub(s As Object, e As EventArgs) txt1.Focus()
+
+            If f.ShowDialog(propietario) <> System.Windows.Forms.DialogResult.OK Then
+                cancelado = True
+                Return Nothing
+            End If
+            Return resultado
+        End Using
+    End Function
+
+    ''' <summary>
+    ''' Muestra una lista para elegir una fila (doble clic o Enter). Devuelve la fila elegida, o
+    ''' Nothing si se cancela. Se usa cuando una búsqueda encuentra varias coincidencias.
+    ''' </summary>
+    Public Function ElegirFila(propietario As IWin32Window, titulo As String, mensaje As String, tabla As DataTable) As DataRow
+        Using f As New Form()
+            f.SuspendLayout()
+            f.Text = titulo
+            f.FormBorderStyle = FormBorderStyle.Sizable
+            f.MaximizeBox = False : f.MinimizeBox = False : f.ShowIcon = False : f.ShowInTaskbar = False
+            f.StartPosition = FormStartPosition.CenterParent
+            f.BackColor = Color.White
+            f.Font = New Font("Segoe UI", 10.0F)
+            f.ClientSize = New Size(640, 420)
+            f.MinimumSize = New Size(420, 300)
+            f.Padding = New Padding(16, 12, 16, 12)
+
+            Dim lbl As Label = Etiqueta(mensaje & " Elija uno con doble clic o Enter.", False, 10.0F)
+            lbl.Dock = DockStyle.Top : lbl.Height = 44 : lbl.TabStop = False
+            Dim g As DataGridView = Grilla()
+            g.Dock = DockStyle.Fill
+            g.DataSource = tabla
+            g.AccessibleName = "Resultados"
+
+            Dim ok As Button = Boton("Elegir", EstiloBoton.Primario, 0, 110)
+            Dim cancelar As Button = Boton("Cancelar", EstiloBoton.Secundario, 0, 110)
+            cancelar.DialogResult = System.Windows.Forms.DialogResult.Cancel
+            Dim botones As New FlowLayoutPanel()
+            botones.Dock = DockStyle.Bottom : botones.Height = 44
+            botones.FlowDirection = FlowDirection.RightToLeft
+            botones.Padding = New Padding(0, 6, 0, 0)
+            botones.Controls.Add(ok) : botones.Controls.Add(cancelar)
+            f.CancelButton = cancelar
+
+            Dim elegida As DataRow = Nothing
+            Dim elegir As Action = Sub()
+                                       If g.CurrentRow Is Nothing Then Return
+                                       Dim v As DataRowView = TryCast(g.CurrentRow.DataBoundItem, DataRowView)
+                                       If v Is Nothing Then Return
+                                       elegida = v.Row
+                                       f.DialogResult = System.Windows.Forms.DialogResult.OK
+                                   End Sub
+            AddHandler ok.Click, Sub(s As Object, e As EventArgs) elegir()
+            AddHandler g.CellDoubleClick, Sub(s As Object, e As DataGridViewCellEventArgs)
+                                              If e.RowIndex >= 0 Then elegir()
+                                          End Sub
+            AddHandler g.KeyDown, Sub(s As Object, e As KeyEventArgs)
+                                      If e.KeyCode = Keys.Enter Then
+                                          e.SuppressKeyPress = True
+                                          elegir()
+                                      End If
+                                  End Sub
+
+            f.Controls.Add(g)
+            f.Controls.Add(botones)
+            f.Controls.Add(lbl)
+            f.AutoScaleDimensions = New SizeF(96.0F, 96.0F)
+            f.AutoScaleMode = AutoScaleMode.Dpi
+            f.ResumeLayout(False)
+            Tema.Aplicar(f)
+            AddHandler f.Shown, Sub(s As Object, e As EventArgs) g.Focus()
+
+            If f.ShowDialog(propietario) <> System.Windows.Forms.DialogResult.OK Then Return Nothing
+            Return elegida
+        End Using
+    End Function
+
     Public Function PedirClaveNueva(propietario As IWin32Window, usuario As String, claveActual As String) As String
         Using f As New Form()
             f.SuspendLayout()

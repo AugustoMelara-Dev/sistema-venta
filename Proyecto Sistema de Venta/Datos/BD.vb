@@ -201,8 +201,29 @@ Public Module BD
                 cmd.ExecuteNonQuery()
             End Using
             cn.ChangeDatabase(nombreBd)
-            EjecutarScript(cn, LeerRecurso("esquema.sql"))
-            Migrar(cn, nombreBd)
+            ' Una sola caja migra a la vez: dos programas que abren juntos después de actualizar
+            ' no agregan la misma columna dos veces ni se pisan.
+            ' El nombre de un candado tiene como máximo 64 caracteres.
+            Dim candado As String = "migrar_" & If(nombreBd.Length > 50, nombreBd.Substring(0, 50), nombreBd)
+            Using cmd As New MySqlCommand("SELECT GET_LOCK(@l, 60)", cn)
+                cmd.Parameters.AddWithValue("@l", candado)
+                If Convert.ToInt64(If(cmd.ExecuteScalar(), 0L)) <> 1 Then
+                    Throw New InvalidOperationException("Otra computadora está actualizando la base de datos. Espere un minuto y vuelva a abrir el programa.")
+                End If
+            End Using
+            Try
+                EjecutarScript(cn, LeerRecurso("esquema.sql"))
+                ' Un programa viejo no toca una base que ya actualizó uno más nuevo.
+                Dim guardada As Integer = VersionGuardada(cn, Nothing)
+                If guardada > VersionEsquema Then Throw New InvalidOperationException(MensajeVersionVieja)
+                Migrar(cn, nombreBd)
+                CompletarAjustes(cn)
+            Finally
+                Using cmd As New MySqlCommand("SELECT RELEASE_LOCK(@l)", cn)
+                    cmd.Parameters.AddWithValue("@l", candado)
+                    cmd.ExecuteScalar()
+                End Using
+            End Try
 
             ' "Consumidor final" se usa en cada venta sin cliente: siempre tiene que existir.
             Using cmd As New MySqlCommand(
@@ -285,6 +306,81 @@ Public Module BD
         ' Para que cada caja bloquee solo la autorización de su punto de emisión al facturar.
         AsegurarIndice(cn, nombreBd, "fiscal_autorizaciones", "ix_fiscal_aut_punto",
                        "KEY `ix_fiscal_aut_punto` (`tipo_documento`, `establecimiento`, `punto_emision`, `activa`)")
+        ' Versión 2: la venta se revisa en el servidor.
+        ' Huella del contenido del cobro: un reintento con el carrito cambiado no pasa por el mismo.
+        AsegurarColumna(cn, nombreBd, "ventas", "huella", "CHAR(64) NULL")
+        AsegurarColumna(cn, nombreBd, "ventas", "descuento_porc", "DECIMAL(5,2) NOT NULL DEFAULT 0")
+        AsegurarColumna(cn, nombreBd, "ventas", "descuento_autorizado_por", "VARCHAR(80) NOT NULL DEFAULT ''")
+        AsegurarColumna(cn, nombreBd, "ventas", "cliente_documento", "VARCHAR(30) NOT NULL DEFAULT ''")
+        AsegurarColumna(cn, nombreBd, "ventas", "impresiones", "INT NOT NULL DEFAULT 0")
+        AsegurarColumna(cn, nombreBd, "movimientos_caja", "autorizado_por", "VARCHAR(80) NOT NULL DEFAULT ''")
+        ' El corte de caja y los reportes filtran por turno, estado y forma de pago; el historial
+        ' de un producto, por código.
+        AsegurarIndice(cn, nombreBd, "ventas", "ix_ventas_turno", "KEY `ix_ventas_turno` (`turno_id`, `estado`, `metodo_pago`)")
+        AsegurarIndice(cn, nombreBd, "detalle_venta", "ix_detalle_producto", "KEY `ix_detalle_producto` (`producto_codigo`, `venta_id`)")
+        ' Bitácora: quién hizo (y quién autorizó) lo delicado: descuentos, salidas de efectivo,
+        ' líneas quitadas, carritos descartados y reimpresiones.
+        Using cmd As New MySqlCommand(
+            "CREATE TABLE IF NOT EXISTS bitacora (" &
+            "  id INT AUTO_INCREMENT PRIMARY KEY," &
+            "  fecha DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP," &
+            "  usuario VARCHAR(80) NOT NULL DEFAULT ''," &
+            "  accion VARCHAR(40) NOT NULL," &
+            "  detalle VARCHAR(500) NOT NULL DEFAULT ''," &
+            "  autorizado_por VARCHAR(80) NOT NULL DEFAULT ''," &
+            "  equipo VARCHAR(80) NOT NULL DEFAULT ''," &
+            "  KEY ix_bitacora_fecha (fecha)" &
+            ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci", cn)
+            cmd.ExecuteNonQuery()
+        End Using
+    End Sub
+
+    ''' <summary>
+    ''' Versión de las reglas de la base. Sube cuando un cambio hace que un programa más viejo
+    ''' guarde datos mal (por ejemplo, ventas sin revisar en el servidor).
+    ''' </summary>
+    Public Const VersionEsquema As Integer = 2
+
+    Private Const MensajeVersionVieja As String =
+        "Este programa es más viejo que la base de datos (otra computadora ya se actualizó). Instale la versión nueva en esta computadora."
+
+    Private Function VersionGuardada(cn As MySqlConnection, tx As MySqlTransaction) As Integer
+        Using cmd As New MySqlCommand("SELECT valor FROM ajustes WHERE clave = 'esquema.version'", cn, tx)
+            Dim r As Object = cmd.ExecuteScalar()
+            Dim n As Integer
+            If r Is Nothing OrElse r Is DBNull.Value OrElse Not Integer.TryParse(Convert.ToString(r), n) Then Return 0
+            Return n
+        End Using
+    End Function
+
+    ''' <summary>Falla si la base es de una versión más nueva que este programa (dentro de una transacción).</summary>
+    Public Sub ExigirVersionEn(cn As MySqlConnection, tx As MySqlTransaction)
+        If VersionGuardada(cn, tx) > VersionEsquema Then Throw New InvalidOperationException(MensajeVersionVieja)
+    End Sub
+
+    ''' <summary>
+    ''' Pone los ajustes que tienen que existir (impuesto sin factura y descuento, que antes iban en
+    ''' el config.ini de cada caja) y anota la versión de la base. También se llama después de
+    ''' restaurar una copia vieja.
+    ''' </summary>
+    Public Sub CompletarAjustes(cn As MySqlConnection)
+        Dim inv As Globalization.CultureInfo = Globalization.CultureInfo.InvariantCulture
+        For Each par In New Dictionary(Of String, String) From {
+                {"venta.impuesto", AppConfig.ImpuestoPorc.ToString(inv)},
+                {"venta.descuento", AppConfig.DescuentoPorc.ToString(inv)}}
+            Using cmd As New MySqlCommand("INSERT IGNORE INTO ajustes (clave, valor) VALUES (@c, @v)", cn)
+                cmd.Parameters.AddWithValue("@c", par.Key)
+                cmd.Parameters.AddWithValue("@v", par.Value)
+                cmd.ExecuteNonQuery()
+            End Using
+        Next
+        Using cmd As New MySqlCommand(
+            "INSERT INTO ajustes (clave, valor) VALUES ('esquema.version', @v) " &
+            "ON DUPLICATE KEY UPDATE valor = IF(CAST(valor AS UNSIGNED) > @n, valor, VALUES(valor))", cn)
+            cmd.Parameters.AddWithValue("@v", VersionEsquema.ToString(inv))
+            cmd.Parameters.AddWithValue("@n", VersionEsquema)
+            cmd.ExecuteNonQuery()
+        End Using
     End Sub
 
     Private Sub QuitarLlaveForanea(cn As MySqlConnection, nombreBd As String, tabla As String, llave As String)

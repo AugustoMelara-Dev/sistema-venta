@@ -4,6 +4,34 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 
 ## [Sin publicar]
 
+### Seguridad del cobro (lote 1 del plan completo)
+
+- **El servidor revisa y recalcula cada venta.** Dentro de la misma transacción vuelve a leer el precio y el tipo de impuesto de cada producto (bloqueándolo), toma el descuento y las tasas de la tabla `ajustes` y recalcula subtotal, descuento, impuesto, total y cambio. Si algo no coincide con lo que mostró la caja, la venta se rechaza sin guardar nada. Si cambió un precio, la caja pone los precios nuevos en el carrito y pide cobrar de nuevo.
+- Se rechazan ventas sin productos, con cantidades en cero o negativas, con un producto repetido, con una forma de pago desconocida o con efectivo que no alcanza.
+- **Descuentos y salidas de efectivo con autorización.** Un empleado solo da el descuento o saca efectivo si un administrador escribe su usuario y contraseña en esa caja (sin cerrar la sesión). La autorización vale para una sola acción, durante 10 minutos. Quién autorizó queda en la venta (`descuento_autorizado_por`) o en el movimiento (`autorizado_por`). Una salida exige concepto y el tipo de movimiento se valida.
+- **Bitácora** (`bitacora`): descuentos autorizados, salidas de efectivo, productos quitados del carrito, ventas descartadas, reimpresiones y restauraciones, con usuario, equipo y quién autorizó. Restaurar una copia no la borra.
+- **Arqueo ciego.** Un empleado no ve el efectivo esperado en Caja ni en Inicio: cuenta lo que hay y el sistema compara al cerrar. Si a un administrador se le mostró el esperado y cambió mientras contaba, el cierre se rechaza para que vuelva a contar.
+- **Un usuario desactivado deja de vender** al momento, aunque tenga la sesión abierta.
+- **Mismo cobro con otro carrito.** Si tras un fallo se cambia el carrito y se vuelve a cobrar, ya no se da por guardada la venta anterior como si fuera la misma: se avisa con el ticket y el total que de verdad quedaron (huella SHA-256 del cobro en `ventas.huella`).
+- **Carrito bloqueado tras un fallo de conexión** hasta saber si la venta se guardó. Al averiguarlo, se desbloquea o se termina el cobro.
+- El cliente sale de la base cuando hay código (nombre, RTN y DNI); un código que no existe se rechaza. Un RTN exige nombre. El DNI se guarda en la venta (`cliente_documento`).
+- Si otra caja activa o apaga la facturación fiscal, la venta se rechaza y se pide volver a abrir Ventas.
+- Autorizar con la contraseña de un administrador cuenta como intento fallido: a los 5, ese usuario queda bloqueado 5 minutos, igual que al iniciar sesión.
+
+### Agregado
+
+- El impuesto sin factura y el descuento pasan del `config.ini` de cada caja a la tabla `ajustes` (`venta.impuesto`, `venta.descuento`): todas las cajas cobran igual. Al actualizar se copian los valores de la primera caja que abre el programa nuevo.
+- **Versión de la base** (`ajustes.esquema.version`). Un programa más viejo que la base no vende ni migra y pide instalar la versión nueva. Las migraciones de varias cajas a la vez se hacen de a una (`GET_LOCK`).
+- El ticket **reimpreso** sale como COPIA y se cuenta en `ventas.impresiones`. "Reimprimir último" reimprime el último ticket de quien usa la caja, no el último de todas las cajas.
+- La **vista previa** del carrito dice "VISTA PREVIA — NO ES UN COMPROBANTE" y ya no muestra el número que tendría la venta.
+- Buscar un cliente por nombre muestra una lista cuando hay varios (antes tomaba el primero). También busca por RTN y DNI.
+- El **cambio** queda a la vista y en grande hasta empezar la venta siguiente.
+- Pregunta antes de perder un carrito sin cobrar al cambiar de pantalla, cerrar sesión o salir.
+- Un código escaneado por error en "Efectivo recibido" ya no cobra: se reconoce la ráfaga del lector y se agrega el producto. Un efectivo absurdo (más de 20 veces el total) pide confirmación.
+- Manejador global de errores: un error que ninguna pantalla atrapó queda en el registro, muestra un aviso entendible y el programa sigue abierto.
+- Índices `ix_ventas_turno` y `ix_detalle_producto` para el corte de caja y el historial de productos.
+- 23 pruebas nuevas (142 en total).
+
 ### Cambiado
 
 - Las ventas llevan la **fecha y hora del servidor**, no la de la computadora de la caja. Inicio avisa si el reloj de Windows difiere 2 minutos o más del servidor.
@@ -13,6 +41,14 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 
 ### Corregido
 
+- El descuento repartido entre tipos de impuesto podía dejar una parte negativa con montos de centavos. Ahora se reparte por resto mayor y cada parte queda entre cero y su importe.
+- Restaurar una copia volvía a activar una autorización de CAI que se había desactivado después de la copia.
+- Eliminar un producto revisaba su historial fuera de la transacción: una venta en otra caja en ese momento podía quedar apuntando a un producto borrado.
+- Dos administradores que registraban a la vez un rango de CAI para el mismo punto de emisión podían pasar los dos la revisión.
+- `config.ini` se escribe completo en un temporal y se reemplaza de una vez: un corte de luz ya no lo deja a medias.
+- "Probar conexión" cambiaba la conexión del programa aunque no se guardara.
+- Un nombre de negocio largo se cortaba en el menú y en el inicio de sesión; ahora se achica la letra y el nombre completo aparece al pasar el mouse.
+- Los clientes de ejemplo tenían RTN de 8 dígitos; con facturación activa, el RTN de un cliente debe tener 14.
 - Si otra computadora cerraba la caja justo antes de cobrar, la venta se guardaba sin turno y no aparecía en ningún corte. Ahora se rechaza y se pide abrir la caja.
 - Editar un producto mientras se vendía devolvía al stock las unidades vendidas (con un "Ajuste" falso en el kardex).
 - El ajuste por conteo usaba el stock leído antes de contar. Si cambió mientras se contaba, ahora se avisa y no se ajusta.

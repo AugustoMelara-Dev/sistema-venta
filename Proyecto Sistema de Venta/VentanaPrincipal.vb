@@ -50,6 +50,7 @@ Public Class VentanaPrincipal
         AcomodarMenu()
 
         Tema.Aplicar(Me)
+        Ui.EncajarTexto(lblMarca, 9.0F)
         Tema.PonerIcono(btnCerrarSesion, Tema.IcoSalir)
 
         ' El administrador empieza en el panel de inicio; el cajero directo en Ventas.
@@ -112,6 +113,10 @@ Public Class VentanaPrincipal
 
     ''' <summary>Muestra una pantalla en el área de trabajo, libera la anterior y marca su botón en el menú.</summary>
     Private Sub Abrir(boton As Button, pantalla As Form)
+        If Not PuedeDejarPantalla() Then
+            pantalla.Dispose()
+            Return
+        End If
         If _actual IsNot Nothing Then
             PanelContenedor.Controls.Remove(_actual)
             _actual.Dispose()
@@ -149,6 +154,24 @@ Public Class VentanaPrincipal
         partes.Add(If(AppConfig.ImpresoraNombre = "", "Sin impresora de tickets", "Impresora lista"))
         If ServidorEscaner.Activo Then partes.Add("Lector con celular encendido")
         lblEstado.Text = String.Join("     ·     ", partes)
+    End Sub
+
+    ''' <summary>
+    ''' Antes de cambiar de pantalla, cerrar sesión o salir: si en Ventas hay productos sin cobrar,
+    ''' pregunta antes de perderlos.
+    ''' </summary>
+    Private Function PuedeDejarPantalla() As Boolean
+        Dim pv As PuntoDeVenta = TryCast(_actual, PuntoDeVenta)
+        If pv Is Nothing OrElse Not pv.TieneVentaEnCurso Then Return True
+        Return pv.ConfirmarDescartar()
+    End Function
+
+    Private Sub VentanaPrincipal_FormClosing(sender As Object, e As FormClosingEventArgs) Handles MyBase.FormClosing
+        If e.CloseReason = CloseReason.WindowsShutDown OrElse e.CloseReason = CloseReason.TaskManagerClosing Then Return
+        If Not PuedeDejarPantalla() Then
+            e.Cancel = True
+            _cerrandoSesion = False
+        End If
     End Sub
 
     Private Sub VentanaPrincipal_FormClosed(sender As Object, e As FormClosedEventArgs) Handles MyBase.FormClosed

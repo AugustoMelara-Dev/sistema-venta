@@ -156,6 +156,11 @@ En la interfaz se llama **Categoría**. Los productos guardan el **nombre** de l
 | `impuesto_especial_porc` | DECIMAL(5,2) | Tasa especial aplicada (migración) |
 | `base_general`, `base_especial`, `base_exenta`, `isv_general`, `isv_especial` | DECIMAL(12,2), nulos | Desglose del impuesto por tipo, ya con el descuento. Nulos en ventas de versiones anteriores (migración) |
 | `uid` | VARCHAR(36), nulo | Identificador único que genera la caja para cada venta. Índice único `ux_ventas_uid`: un reintento del mismo cobro no crea otra venta (migración) |
+| `huella` | CHAR(64), nulo | SHA-256 del contenido del cobro (productos, cantidades, precios, descuento, forma de pago, cliente y total). Con el mismo `uid` y otra huella, el reintento se rechaza (migración) |
+| `descuento_porc` | DECIMAL(5,2) | Porcentaje de descuento aplicado (migración) |
+| `descuento_autorizado_por` | VARCHAR(80) | Administrador que dio o autorizó el descuento (migración) |
+| `cliente_documento` | VARCHAR(30) | DNI u otro documento del cliente (migración) |
+| `impresiones` | INT | Veces que se imprimió; desde la segunda sale como COPIA (migración) |
 
 ### `detalle_venta`
 
@@ -191,7 +196,8 @@ Entradas y salidas de efectivo que no son ventas.
 | `fecha` | DATETIME | |
 | `tipo` | VARCHAR(10) | `Entrada` o `Salida` |
 | `monto` | DECIMAL(12,2) | Siempre positivo; el tipo da el signo |
-| `concepto`, `usuario` | VARCHAR | |
+| `concepto`, `usuario` | VARCHAR | Una salida siempre lleva concepto |
+| `autorizado_por` | VARCHAR(80) | Administrador que autorizó la salida (migración) |
 
 ### `movimientos_inventario` (kardex)
 
@@ -209,7 +215,26 @@ Cada cambio de stock, con el saldo que dejó.
 
 ### `ajustes`
 
-Ajustes comunes a todas las cajas, como clave y valor: `fiscal.pais` (`HN` o vacío), `impuesto.general` e `impuesto.especial`. Se cambian en **Facturación**.
+Ajustes comunes a todas las cajas, como clave y valor:
+
+| Clave | Qué es | Dónde se cambia |
+| --- | --- | --- |
+| `fiscal.pais` | `HN` o vacío (sin facturación fiscal) | Facturación |
+| `impuesto.general`, `impuesto.especial` | Tasas con facturación fiscal | Facturación |
+| `venta.impuesto` | Impuesto sin facturación fiscal | Configuración |
+| `venta.descuento` | Porcentaje del descuento de Ventas | Configuración |
+| `esquema.version` | Versión de la base (ver Migraciones) | La pone el programa |
+
+### `bitacora`
+
+| Columna | Tipo | Notas |
+| --- | --- | --- |
+| `fecha` | DATETIME | Índice `ix_bitacora_fecha` |
+| `usuario` | VARCHAR(80) | Usuario de la sesión |
+| `accion` | VARCHAR(40) | `Descuento`, `Salida de efectivo`, `Producto quitado`, `Venta descartada`, `Reimpresión`, `Restauración` |
+| `detalle` | VARCHAR(500) | |
+| `autorizado_por` | VARCHAR(80) | Administrador que autorizó, si fue otro |
+| `equipo` | VARCHAR(80) | Nombre de la computadora |
 
 ### `fiscal_autorizaciones`
 
@@ -259,12 +284,15 @@ Al iniciar, `BD.AsegurarEsquema`:
 
 | Tabla | Columnas agregadas por migración |
 | --- | --- |
-| `ventas` | `metodo_pago`, `estado`, `turno_id`, `anulada_por`, `anulada_fecha`, `anulada_motivo`, `uid` (con índice único `ux_ventas_uid`), `anulada_turno_id`, `impuesto_especial_porc`, `base_general`, `base_especial`, `base_exenta`, `isv_general`, `isv_especial` |
+| `ventas` | `metodo_pago`, `estado`, `turno_id`, `anulada_por`, `anulada_fecha`, `anulada_motivo`, `uid` (con índice único `ux_ventas_uid`), `anulada_turno_id`, `impuesto_especial_porc`, `base_general`, `base_especial`, `base_exenta`, `isv_general`, `isv_especial`, `huella`, `descuento_porc`, `descuento_autorizado_por`, `cliente_documento`, `impresiones` |
+| `movimientos_caja` | `autorizado_por` |
 | `detalle_venta` | `impuesto` |
 | `productos` | `costo`, `impuesto`, `activo` |
 | `usuarios` | `cambiar_clave`, `intentos_fallidos`, `bloqueado_hasta` |
 
 Los índices nuevos se agregan consultando `information_schema.STATISTICS`. Las migraciones solo agregan; nunca borran ni renombran columnas.
+
+La migración corre bajo un candado de MySQL (`GET_LOCK`): si varias cajas abren a la vez el programa nuevo, migran de a una. Al terminar se anota `esquema.version` en `ajustes` (hoy, 2). Un programa con una versión menor que la de la base no migra ni vende, y pide instalar la versión nueva. También se crean `venta.impuesto` y `venta.descuento` con los valores del `config.ini` de la primera caja que migra.
 
 ## Copias de seguridad
 

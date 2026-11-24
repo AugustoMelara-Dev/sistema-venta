@@ -36,6 +36,129 @@ Public Module Seguridad
         End If
     End Sub
 
+    ''' <summary>
+    ''' Falla si el usuario de la sesión ya no existe o fue desactivado (se revisa en la base, dentro
+    ''' de la transacción). Así un empleado desactivado no sigue vendiendo con la sesión abierta.
+    ''' </summary>
+    Friend Sub ExigirUsuarioActivoEn(cn As MySqlConnection, tx As MySqlTransaction)
+        Dim t As DataTable = BD.ConsultarEn(cn, tx, "SELECT activo FROM usuarios WHERE nombre = @n", "@n", UsuarioActual)
+        If UsuarioActual = "" OrElse t.Rows.Count = 0 OrElse Not Convert.ToBoolean(t.Rows(0)("activo")) Then
+            Throw New UnauthorizedAccessException("Su usuario ya no está activo. Cierre sesión y pida ayuda a un administrador.")
+        End If
+    End Sub
+
+    ' ---- Autorizaciones de un administrador en la caja de un empleado ----
+
+    Private ReadOnly _autorizaciones As New List(Of Autorizacion)()
+
+    ''' <summary>Intentos fallidos seguidos antes de bloquear un usuario (igual que al iniciar sesión).</summary>
+    Public Const IntentosMaximos As Integer = 5
+    ''' <summary>Minutos que dura el bloqueo.</summary>
+    Public Const MinutosBloqueo As Integer = 5
+
+    ''' <summary>Minutos que dura una autorización sin usarse.</summary>
+    Public Const MinutosAutorizacion As Integer = 10
+
+    ''' <summary>
+    ''' Un administrador autoriza una acción en esta caja escribiendo su usuario y su clave (sin
+    ''' cerrar la sesión del empleado). La clave se revisa en la base y un usuario bloqueado por
+    ''' intentos fallidos no puede autorizar. Devuelve la autorización, que vale para esa acción
+    ''' durante unos minutos y se gasta al usarla.
+    ''' </summary>
+    Public Function Autorizar(usuario As String, clave As String, accion As String) As Autorizacion
+        usuario = If(usuario, "").Trim()
+        Dim t As DataTable = BD.Consultar(
+            "SELECT nombre, clave_hash, tipo, activo, (bloqueado_hasta IS NOT NULL AND bloqueado_hasta > NOW()) AS bloqueado " &
+            "FROM usuarios WHERE nombre = @n", "@n", usuario)
+        ' Un usuario bloqueado por intentos fallidos no puede autorizar (ni seguir probando claves).
+        If t.Rows.Count = 1 AndAlso Convert.ToInt64(t.Rows(0)("bloqueado")) = 1 Then
+            Throw New UnauthorizedAccessException("Ese usuario está bloqueado por intentos fallidos. Espere unos minutos.")
+        End If
+        Dim valido As Boolean = t.Rows.Count = 1 AndAlso VerificarClave(If(clave, ""), Convert.ToString(t.Rows(0)("clave_hash")))
+        If Not valido Then
+            If t.Rows.Count = 1 Then
+                ' Cuenta como intento fallido, igual que al iniciar sesión: al quinto, el usuario
+                ' queda bloqueado unos minutos (así no se puede adivinar la clave desde la caja).
+                BD.Ejecutar("UPDATE usuarios SET " &
+                            "bloqueado_hasta = IF(intentos_fallidos + 1 >= @max, NOW() + INTERVAL @min MINUTE, NULL), " &
+                            "intentos_fallidos = IF(intentos_fallidos + 1 >= @max, 0, intentos_fallidos + 1) WHERE nombre = @n",
+                            "@max", IntentosMaximos, "@min", MinutosBloqueo, "@n", usuario)
+            End If
+            Throw New UnauthorizedAccessException("Usuario o contraseña incorrectos.")
+        End If
+        BD.Ejecutar("UPDATE usuarios SET intentos_fallidos = 0 WHERE nombre = @n", "@n", usuario)
+        Dim f As DataRow = t.Rows(0)
+        If Not Convert.ToBoolean(f("activo")) OrElse
+           Not String.Equals(Convert.ToString(f("tipo")), "Administrador", StringComparison.OrdinalIgnoreCase) Then
+            Throw New UnauthorizedAccessException("Solo un administrador activo puede autorizar " & accion & ".")
+        End If
+        Dim a As New Autorizacion(Convert.ToString(f("nombre")), accion, DateTime.UtcNow.AddMinutes(MinutosAutorizacion))
+        SyncLock _autorizaciones
+            _autorizaciones.RemoveAll(Function(x) x.Vence < DateTime.UtcNow)
+            _autorizaciones.Add(a)
+        End SyncLock
+        Return a
+    End Function
+
+    ''' <summary>
+    ''' Nombre de quien autoriza la acción: el usuario de la sesión si es administrador (revisado
+    ''' en la base); si no, el administrador de una autorización vigente para esa misma acción.
+    ''' Si no hay ninguna de las dos, lanza un error y la acción no se hace.
+    ''' </summary>
+    Public Function QuienAutoriza(accion As String, autorizacion As Autorizacion) As String
+        If autorizacion IsNot Nothing Then
+            SyncLock _autorizaciones
+                If _autorizaciones.Contains(autorizacion) AndAlso autorizacion.Vence >= DateTime.UtcNow AndAlso
+                   String.Equals(autorizacion.Accion, accion, StringComparison.Ordinal) Then
+                    Return autorizacion.Administrador
+                End If
+            End SyncLock
+            Throw New UnauthorizedAccessException("La autorización para " & accion & " ya venció o se usó. Pídala de nuevo.")
+        End If
+        Try
+            ExigirAdministrador(accion)
+        Catch ex As UnauthorizedAccessException
+            Throw New UnauthorizedAccessException("Para " & accion & " hace falta la autorización de un administrador.")
+        End Try
+        Return UsuarioActual
+    End Function
+
+    ''' <summary>Acciones que un empleado solo hace con la autorización de un administrador.</summary>
+    Public Const AccionDescuento As String = "dar descuentos"
+    Public Const AccionSalidaEfectivo As String = "sacar efectivo de la caja"
+    Public Const AccionQuitarLinea As String = "quitar productos ya marcados"
+
+    ' ---- Bitácora ----
+
+    ''' <summary>Anota en la bitácora lo que hizo el usuario de la sesión (y quién lo autorizó).</summary>
+    Public Sub Anotar(accion As String, detalle As String, autorizadoPor As String)
+        Try
+            Using cn As MySqlConnection = BD.Abrir()
+                AnotarEn(cn, Nothing, accion, detalle, autorizadoPor)
+            End Using
+        Catch ex As MySqlException
+            ' La bitácora nunca impide trabajar: si no se pudo anotar, queda en el registro de errores.
+            BD.Registrar(ex)
+        End Try
+    End Sub
+
+    ''' <summary>Igual que Anotar, dentro de una transacción: queda escrito solo si lo demás se guarda.</summary>
+    Public Sub AnotarEn(cn As MySqlConnection, tx As MySqlTransaction, accion As String, detalle As String, autorizadoPor As String)
+        detalle = If(detalle, "")
+        If detalle.Length > 500 Then detalle = detalle.Substring(0, 500)
+        BD.EjecutarEn(cn, tx,
+            "INSERT INTO bitacora (usuario, accion, detalle, autorizado_por, equipo) VALUES (@u, @a, @d, @p, @e)",
+            "@u", UsuarioActual, "@a", accion, "@d", detalle, "@p", If(autorizadoPor, ""), "@e", Environment.MachineName)
+    End Sub
+
+    ''' <summary>Gasta la autorización (después de guardar lo que autorizó): no se puede volver a usar.</summary>
+    Public Sub Gastar(autorizacion As Autorizacion)
+        If autorizacion Is Nothing Then Return
+        SyncLock _autorizaciones
+            _autorizaciones.Remove(autorizacion)
+        End SyncLock
+    End Sub
+
     ''' <summary>Activa o desactiva un usuario. Nunca deja el sistema sin un administrador activo.</summary>
     Public Sub CambiarEstadoUsuario(codigo As String, activo As Boolean)
         ExigirAdministrador("administrar usuarios")
@@ -127,3 +250,16 @@ Public Module Seguridad
     End Function
 
 End Module
+
+''' <summary>Permiso que un administrador dio en la caja de un empleado para una sola acción.</summary>
+Public NotInheritable Class Autorizacion
+    Public ReadOnly Property Administrador As String
+    Public ReadOnly Property Accion As String
+    Friend ReadOnly Property Vence As DateTime
+
+    Friend Sub New(administrador As String, accion As String, vence As DateTime)
+        Me.Administrador = administrador
+        Me.Accion = accion
+        Me.Vence = vence
+    End Sub
+End Class
