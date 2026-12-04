@@ -98,6 +98,7 @@
     </Compile>
     <Compile Include="Datos\AppConfig.vb" />
     <Compile Include="Datos\BD.vb" />
+    <Compile Include="Datos\Bascula.vb" />
     <Compile Include="Datos\Caja.vb" />
     <Compile Include="Datos\Fiscal.vb" />
     <Compile Include="Datos\Inventario.vb" />

@@ -220,6 +220,31 @@ Public Class PruebasTotales
     End Sub
 
     <TestMethod>
+    Public Sub UnaEtiquetaDeBascula_TraeElProductoYElPesoOElPrecio()
+        ' 2 0 00123 01500 2: producto 00123 con 1.500 kg (o 15.00 de precio).
+        Dim peso As LecturaBascula = Bascula.Leer("2000123015002", Bascula.ModoPeso, 5)
+        Assert.AreEqual("00123", peso.Codigo)
+        Assert.AreEqual(1.5D, peso.Valor)
+        Assert.IsFalse(peso.EsPrecio)
+        Dim precio As LecturaBascula = Bascula.Leer("2000123015002", Bascula.ModoPrecio, 5)
+        Assert.AreEqual(15D, precio.Valor)
+        Assert.IsTrue(precio.EsPrecio)
+        ' Con 6 cifras de producto no queda marca: 2 123456 02500 2.
+        Assert.AreEqual("123456", Bascula.Leer("2123456025002", Bascula.ModoPeso, 6).Codigo)
+        Assert.AreEqual("3456", Bascula.Leer("2123456025002", Bascula.ModoPeso, 4).Codigo)
+        ' No son etiquetas: dígito de control malo, no empieza con 2, largo distinto, sin configurar o sin peso.
+        Assert.IsNull(Bascula.Leer("2000123015003", Bascula.ModoPeso, 5))
+        Assert.IsNull(Bascula.Leer("7501234567893", Bascula.ModoPeso, 5))
+        Assert.IsNull(Bascula.Leer("200012301500", Bascula.ModoPeso, 5))
+        Assert.IsNull(Bascula.Leer("2000123015002", Bascula.ModoNinguno, 5))
+        Assert.IsNull(Bascula.Leer("2000000000008", Bascula.ModoPeso, 5))
+        ' Con precio, la cantidad es el precio de la etiqueta entre el precio por kilo.
+        Assert.AreEqual(1.5D, Bascula.CantidadPorPrecio(60D, 40D).Value)
+        Assert.AreEqual(1.235D, Bascula.CantidadPorPrecio(56.19D, 45.5D).Value)
+        Assert.IsFalse(Bascula.CantidadPorPrecio(10D, 0D).HasValue)
+    End Sub
+
+    <TestMethod>
     Public Sub UnaCantidadEscrita_UsaPuntoOComaComoDecimal()
         Dim c As Decimal
         Assert.IsTrue(Cantidades.Leer("1.250", c)) : Assert.AreEqual(1.25D, c)   ' kilo y cuarto, no mil doscientos cincuenta

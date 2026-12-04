@@ -58,6 +58,8 @@ Public Class PuntoDeVenta
             Fiscal.Recargar()
             _descuentoPorc = Fiscal.DescuentoGuardado
             _modoFiscal = Fiscal.PaisEnMemoria
+            _basculaModo = Bascula.Modo()
+            _basculaDigitos = Bascula.DigitosProducto()
         Catch ex As Exception
             BD.Registrar(ex)
         End Try
@@ -658,6 +660,10 @@ Public Class PuntoDeVenta
     ' Agregar productos (teclado, lector USB o celular)
     ' ------------------------------------------------------------------
 
+    ''' <summary>Qué imprimen las etiquetas de la báscula ("" = no se usa) y cuántas cifras son el producto.</summary>
+    Private _basculaModo As String = Bascula.ModoNinguno
+    Private _basculaDigitos As Integer = 5
+
     ''' <summary>Busca el producto por código o código de barras y lo suma al carrito.</summary>
     Private Function AgregarProducto(texto As String, cantidad As Decimal) As ResultadoLectura
         texto = texto.Trim()
@@ -671,6 +677,26 @@ Public Class PuntoDeVenta
         Catch ex As Exception
             Return New ResultadoLectura(False, BD.MensajeError(ex))
         End Try
+        ' Una etiqueta de báscula trae el producto y el peso (o el precio) en el mismo código.
+        Dim etiqueta As LecturaBascula = If(p Is Nothing, Bascula.Leer(texto, _basculaModo, _basculaDigitos), Nothing)
+        If etiqueta IsNot Nothing Then
+            Try
+                p = Bascula.Producto(etiqueta.Codigo)
+            Catch ex As Exception
+                Return New ResultadoLectura(False, BD.MensajeError(ex))
+            End Try
+            If p Is Nothing Then Return New ResultadoLectura(False, "Etiqueta de báscula: no hay un producto con el código " & etiqueta.Codigo & ".")
+            If Not Convert.ToBoolean(p("fraccionable")) Then
+                Return New ResultadoLectura(False, Convert.ToString(p("descripcion")) & " no está marcado ""por peso o medida"" (Productos → Más opciones).")
+            End If
+            If etiqueta.EsPrecio Then
+                Dim c As Decimal? = Bascula.CantidadPorPrecio(etiqueta.Valor, Convert.ToDecimal(p("precio")))
+                If Not c.HasValue Then Return New ResultadoLectura(False, Convert.ToString(p("descripcion")) & " no tiene precio.")
+                cantidad = c.Value
+            Else
+                cantidad = etiqueta.Valor
+            End If
+        End If
         If p Is Nothing Then Return New ResultadoLectura(False, "No existe un producto con el código " & texto)
 
         Dim codigo As String = Convert.ToString(p("codigo"))

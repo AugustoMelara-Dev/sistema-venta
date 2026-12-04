@@ -262,6 +262,8 @@ Ajustes comunes a todas las cajas, como clave y valor:
 | `impuesto.general`, `impuesto.especial` | Tasas con facturación fiscal | Facturación |
 | `venta.impuesto` | Impuesto sin facturación fiscal | Configuración |
 | `venta.descuento` | Porcentaje del descuento de Ventas | Configuración |
+| `bascula.modo` | Qué traen las etiquetas de la báscula: vacío (no se usa), `peso` o `precio` | Configuración → Báscula de etiquetas |
+| `bascula.digitos` | Cifras del código del producto en la etiqueta (4, 5 o 6; por omisión 5) | Configuración → Báscula de etiquetas |
 | `esquema.version` | Versión de la base (ver Migraciones) | La pone el programa |
 | `tienda.id` | Identificador único de esta base (un UUID); va en cada copia para avisar si se restaura la de otro negocio | La pone el programa |
 | `mantenimiento` | Existe solo mientras se restaura una copia: ninguna caja vende hasta que se borra | La pone el programa |

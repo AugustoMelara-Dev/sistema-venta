@@ -1,6 +1,6 @@
 # Pruebas
 
-El proyecto [`Pruebas/`](../Pruebas) usa MSTest y tiene **206 pruebas** en cinco archivos. Corren en cada `push` a `main` en GitHub Actions, contra un MySQL 8.0 real.
+El proyecto [`Pruebas/`](../Pruebas) usa MSTest y tiene **208 pruebas** en cinco archivos. Corren en cada `push` a `main` en GitHub Actions, contra un MySQL 8.0 real.
 
 ## Cómo correrlas
 
@@ -48,6 +48,7 @@ Las pruebas de base de datos usan un MySQL real:
 | `Cambio_EsLaDiferencia` | cambio = recibido − total |
 | `Cambio_NuncaEsNegativo` | si se recibe menos que el total, el cambio es cero |
 | `LosBilletesSugeridos_SonElExactoYLosRedondosSiguientes` | los botones de cobro rápido muestran el exacto y los billetes redondos siguientes, sin repetir |
+| `UnaEtiquetaDeBascula_TraeElProductoYElPesoOElPrecio` | una etiqueta EAN-13 que empieza con 2 da el código del producto y el peso (gramos) o el precio (centavos) según la configuración; con dígito de control malo, otro prefijo o sin configurar no es etiqueta |
 | `UnaCantidadEscrita_UsaPuntoOComaComoDecimal` | "1.250" es 1.25 (no mil doscientos cincuenta), "1,5" es 1.5, más de 3 decimales no vale, y el importe de una línea por peso se redondea al centavo |
 
 ### Contraseñas y caja — `PruebasSeguridadYCaja.vb`
@@ -116,6 +117,7 @@ Las pruebas de base de datos usan un MySQL real:
 | `UnPrecioRebajado_DebeSerMenorYConElPrecioDeListaVerdadero` | un "rebajado" igual al de lista o con un precio de lista inventado se rechaza sin tocar el stock |
 | `UnProductoPorPeso_SeVendeConDecimalesYSeDevuelve` | un producto por peso entra, se vende (1.5 kg) y se devuelve (0.5 kg) con decimales en el stock, el kardex y el total; con stock fraccionado no pasa a "por unidades" |
 | `UnProductoPorUnidad_NoAceptaDecimales` | un producto por unidades no se vende ni entra con decimales, y ninguno acepta más de 3 decimales |
+| `LaBascula_SeConfiguraParaTodasLasCajasYEncuentraElProductoSinCeros` | la configuración de la báscula se guarda en la base, la etiqueta encuentra el producto con o sin los ceros de adelante, y un cajero no la cambia |
 | `UnaCompraPorPeso_SumaDecimalesAlStock` | una compra de 12.5 kg suma al stock; con un producto por unidades, la compra con decimales se rechaza |
 | `UnaCopiaConMuchasFilas_SeEscribeYSeRestauraPorTandas` | 4,500 productos con acentos, `<`, `&`, comillas, saltos de línea y emoji se copian y se restauran de a 2,000 filas sin perder ninguno |
 | `UnaCopiaCortada_NoSeRestaura` | una copia cortada a la mitad (encabezado bueno, filas incompletas) no pasa la comprobación y restaurarla falla sin cambiar la base |
