@@ -926,6 +926,48 @@ Public Class PruebasBaseDeDatos
     End Sub
 
     <TestMethod>
+    Public Sub UnaCopiaConMuchasFilas_SeEscribeYSeRestauraPorTandas()
+        ' 4,500 productos: la copia y la restauración van de a 2,000 filas, así que se cruzan dos cortes.
+        ' Números del 1 al 4500 (sirve en MySQL y en MariaDB).
+        Const Digitos As String = "(SELECT 0 d UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 " &
+                                  "UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9)"
+        BD.Ejecutar("INSERT INTO productos (codigo, descripcion, nombre, genero, precio, stock, stock_minimo, costo) " &
+                    "SELECT CONCAT('T', LPAD(n, 5, '0')), CONCAT('Café <', n, '> & \""x\""', CHAR(10), 'ñ 😀'), '', 'General', n / 100, n, 0, 0 " &
+                    "FROM (SELECT 1 + a.d + 10 * b.d + 100 * c.d + 1000 * e.d AS n FROM " & Digitos & " a, " & Digitos & " b, " & Digitos & " c, " & Digitos & " e) x " &
+                    "WHERE n <= 4500")
+        Dim total As Long = Contar("SELECT COUNT(*) FROM productos")
+        Dim archivo As String = Respaldo.CrearEnCarpeta("prueba-tandas")
+        Assert.IsTrue(Respaldo.Comprobar(archivo) >= total)
+
+        BD.Ejecutar("DELETE FROM productos WHERE codigo LIKE 'T%'")
+        Respaldo.Restaurar(archivo)
+
+        Assert.AreEqual(total, Contar("SELECT COUNT(*) FROM productos"))
+        Assert.AreEqual("Café <2001> & ""x""" & vbLf & "ñ 😀", Convert.ToString(BD.Escalar("SELECT descripcion FROM productos WHERE codigo = 'T02001'")))
+        Assert.AreEqual(45D, Convert.ToDecimal(BD.Escalar("SELECT precio FROM productos WHERE codigo = 'T04500'")))
+    End Sub
+
+    <TestMethod>
+    Public Sub UnaCopiaCortada_NoSeRestaura()
+        Dim archivo As String = Respaldo.CrearEnCarpeta("prueba-cortada")
+        ' Se descomprime, se corta a la mitad y se vuelve a comprimir: el encabezado está bien, el resto no.
+        Dim xml As Byte()
+        Using fs As New IO.FileStream(archivo, IO.FileMode.Open), gz As New IO.Compression.GZipStream(fs, IO.Compression.CompressionMode.Decompress), ms As New IO.MemoryStream()
+            gz.CopyTo(ms)
+            xml = ms.ToArray()
+        End Using
+        Using fs As New IO.FileStream(archivo, IO.FileMode.Create), gz As New IO.Compression.GZipStream(fs, IO.Compression.CompressionMode.Compress)
+            gz.Write(xml, 0, CInt(xml.Length * 0.8))
+        End Using
+        Dim productos As Long = Contar("SELECT COUNT(*) FROM productos")
+        NuevoProducto(1)
+
+        Assert.ThrowsException(Of InvalidOperationException)(Function() Respaldo.Comprobar(archivo))
+        Assert.ThrowsException(Of InvalidOperationException)(Function() Respaldo.Restaurar(archivo))
+        Assert.AreEqual(productos + 1, Contar("SELECT COUNT(*) FROM productos"), "Si la copia falla a la mitad, la base queda como estaba.")
+    End Sub
+
+    <TestMethod>
     Public Sub UnArchivoQueNoEsCopia_NoSeRestaura()
         Dim falso As String = IO.Path.Combine(_carpetaCopias, "falso" & Respaldo.Extension)
         IO.Directory.CreateDirectory(_carpetaCopias)

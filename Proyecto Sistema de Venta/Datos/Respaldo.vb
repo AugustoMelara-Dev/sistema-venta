@@ -4,7 +4,8 @@ Imports MySql.Data.MySqlClient
 
 ''' <summary>
 ''' Copias de seguridad de la base de datos, sin depender de mysqldump ni de XAMPP.
-''' Una copia es un archivo .respaldo (XML comprimido) con todas las tablas y sus datos.
+''' Una copia es un archivo .respaldo (XML comprimido) con todas las tablas y sus datos; se escribe
+''' y se lee de a tandas, así que sirve para bases con millones de filas.
 ''' El programa hace una copia automática al día y otra al cerrar la caja, y conserva
 ''' las últimas N (Configuración → Copias de seguridad).
 ''' </summary>
@@ -31,7 +32,15 @@ Public Module Respaldo
     ''' </summary>
     Private ReadOnly ConservarSiFalta As String() = {"roles_permisos", "cajas"}
 
-    ''' <summary>Guarda una copia completa en el archivo indicado.</summary>
+    ''' <summary>Filas que se leen y se escriben de una vez al copiar o restaurar.</summary>
+    Private Const FilasPorTanda As Integer = 2000
+
+    ''' <summary>
+    ''' Guarda una copia completa en el archivo indicado. Va tabla por tabla y de a
+    ''' <see cref="FilasPorTanda"/> filas: con un millón de ventas no carga la base entera en memoria.
+    ''' El archivo es el mismo XML de siempre (el de DataSet.WriteXml con su esquema): las copias
+    ''' nuevas se restauran también con versiones anteriores del programa.
+    ''' </summary>
     Public Sub Crear(archivo As String)
         Dim ds As New DataSet("respaldo")
         ds.ExtendedProperties("sistema") = Marca
@@ -41,56 +50,215 @@ Public Module Respaldo
         ds.ExtendedProperties("esquema") = BD.VersionEsquema.ToString(Globalization.CultureInfo.InvariantCulture)
         ds.ExtendedProperties("tienda") = TiendaId()
 
-        Using cn As MySqlConnection = BD.Abrir()
-            ' Una sola transacción de lectura: todas las tablas salen del mismo momento.
-            Using cmd As New MySqlCommand("START TRANSACTION WITH CONSISTENT SNAPSHOT", cn)
-                cmd.ExecuteNonQuery()
-            End Using
-            For Each tabla As String In Tablas
-                Using cmd As New MySqlCommand("SELECT * FROM `" & tabla & "`", cn)
-                    Using da As New MySqlDataAdapter(cmd)
-                        Dim t As New DataTable(tabla)
-                        da.Fill(t)
-                        ds.Tables.Add(t)
-                    End Using
-                End Using
-            Next
-            Using cmd As New MySqlCommand("COMMIT", cn)
-                cmd.ExecuteNonQuery()
-            End Using
-        End Using
-
         Dim carpeta As String = Path.GetDirectoryName(archivo)
         If carpeta <> "" AndAlso Not Directory.Exists(carpeta) Then Directory.CreateDirectory(carpeta)
         ' Se escribe en un temporal y luego se renombra: una copia a medias nunca queda con el nombre final.
         Dim temporal As String = archivo & ".tmp"
-        Using fs As New FileStream(temporal, FileMode.Create, FileAccess.Write)
-            Using gz As New GZipStream(fs, CompressionLevel.Optimal)
-                ds.WriteXml(gz, XmlWriteMode.WriteSchema)
+        Try
+            Using cn As MySqlConnection = BD.Abrir()
+                ' Una sola transacción de lectura: todas las tablas salen del mismo momento.
+                Using cmd As New MySqlCommand("START TRANSACTION WITH CONSISTENT SNAPSHOT", cn)
+                    cmd.ExecuteNonQuery()
+                End Using
+                ' Primero la forma de cada tabla (columnas y tipos, sin filas): es el esquema del archivo.
+                For Each tabla As String In Tablas
+                    Using da As New MySqlDataAdapter("SELECT * FROM `" & tabla & "` LIMIT 0", cn)
+                        Dim t As New DataTable(tabla)
+                        da.Fill(t)
+                        ds.Tables.Add(t)
+                    End Using
+                Next
+
+                ' Sin tocar los saltos de línea de los datos y sin declaración: igual que DataSet.WriteXml.
+                Dim ajustes As New Xml.XmlWriterSettings() With {
+                    .Encoding = New Text.UTF8Encoding(False), .Indent = False,
+                    .NewLineHandling = Xml.NewLineHandling.None, .OmitXmlDeclaration = True}
+                Using fs As New FileStream(temporal, FileMode.Create, FileAccess.Write)
+                    Using gz As New GZipStream(fs, CompressionLevel.Optimal)
+                        Using w As Xml.XmlWriter = Xml.XmlWriter.Create(gz, ajustes)
+                            w.WriteStartElement(ds.DataSetName)
+                            w.WriteRaw(SinDeclaracion(ds.GetXmlSchema()))
+                            For Each t As DataTable In ds.Tables
+                                Using cmd As New MySqlCommand("SELECT * FROM `" & t.TableName & "`", cn)
+                                    cmd.CommandTimeout = 0
+                                    Using r As MySqlDataReader = cmd.ExecuteReader()
+                                        Dim valores(r.FieldCount - 1) As Object
+                                        t.BeginLoadData()
+                                        While r.Read()
+                                            r.GetValues(valores)
+                                            t.LoadDataRow(valores, True)
+                                            If t.Rows.Count >= FilasPorTanda Then EscribirFilas(w, ds, t)
+                                        End While
+                                        EscribirFilas(w, ds, t)
+                                        t.EndLoadData()
+                                    End Using
+                                End Using
+                            Next
+                            w.WriteEndElement()
+                        End Using
+                    End Using
+                End Using
+
+                Using cmd As New MySqlCommand("COMMIT", cn)
+                    cmd.ExecuteNonQuery()
+                End Using
             End Using
-        End Using
-        If File.Exists(archivo) Then File.Delete(archivo)
-        File.Move(temporal, archivo)
+            If File.Exists(archivo) Then File.Delete(archivo)
+            File.Move(temporal, archivo)
+        Catch
+            Try
+                If File.Exists(temporal) Then File.Delete(temporal)
+            Catch
+            End Try
+            Throw
+        End Try
     End Sub
 
-    ''' <summary>Lee un archivo de copia y comprueba que sea de este sistema.</summary>
+    ''' <summary>
+    ''' Escribe las filas que tiene ahora la tabla con el mismo formato que DataSet.WriteXml
+    ''' (las demás tablas están vacías) y la vacía.
+    ''' </summary>
+    Private Sub EscribirFilas(w As Xml.XmlWriter, ds As DataSet, t As DataTable)
+        If t.Rows.Count = 0 Then Return
+        Dim xml As String = ds.GetXml()
+        Dim desde As Integer = xml.IndexOf(">"c) + 1                    ' después de <respaldo>
+        Dim hasta As Integer = xml.LastIndexOf("</", StringComparison.Ordinal)
+        w.WriteRaw(xml.Substring(desde, hasta - desde))
+        t.Clear()
+    End Sub
+
+    Private Function SinDeclaracion(xml As String) As String
+        If xml.StartsWith("<?xml", StringComparison.Ordinal) Then Return xml.Substring(xml.IndexOf("?>", StringComparison.Ordinal) + 2)
+        Return xml
+    End Function
+
+    Private Function LectorXml(gz As Stream) As Xml.XmlReader
+        Return Xml.XmlReader.Create(gz, New Xml.XmlReaderSettings() With {
+            .IgnoreWhitespace = True, .IgnoreComments = True, .DtdProcessing = Xml.DtdProcessing.Prohibit, .XmlResolver = Nothing})
+    End Function
+
+    Private Function EsEsquema(r As Xml.XmlReader) As Boolean
+        Return r.NodeType = Xml.XmlNodeType.Element AndAlso r.LocalName = "schema" AndAlso r.NamespaceURI = "http://www.w3.org/2001/XMLSchema"
+    End Function
+
+    Private Function Danado() As InvalidOperationException
+        Return New InvalidOperationException("El archivo no es una copia de seguridad de este sistema o está dañado.")
+    End Function
+
+    ''' <summary>
+    ''' Lee el encabezado de un archivo de copia (fecha, versión, negocio y las tablas que trae,
+    ''' sin sus filas) y comprueba que sea de este sistema. Es rápido aunque la copia sea enorme.
+    ''' </summary>
     Public Function Leer(archivo As String) As DataSet
         Dim ds As New DataSet()
         Try
             Using fs As New FileStream(archivo, FileMode.Open, FileAccess.Read)
                 Using gz As New GZipStream(fs, CompressionMode.Decompress)
-                    ds.ReadXml(gz, XmlReadMode.ReadSchema)
+                    Using r As Xml.XmlReader = LectorXml(gz)
+                        r.MoveToContent()
+                        r.Read()
+                        While Not r.EOF AndAlso r.NodeType <> Xml.XmlNodeType.Element
+                            r.Read()
+                        End While
+                        If Not EsEsquema(r) Then Throw Danado()
+                        Using esquema As Xml.XmlReader = r.ReadSubtree()
+                            ds.ReadXmlSchema(esquema)
+                        End Using
+                    End Using
                 End Using
             End Using
-        Catch ex As Exception When TypeOf ex Is InvalidDataException OrElse TypeOf ex Is System.Xml.XmlException
-            Throw New InvalidOperationException("El archivo no es una copia de seguridad de este sistema o está dañado.")
+        Catch ex As Exception When TypeOf ex Is InvalidDataException OrElse TypeOf ex Is Xml.XmlException OrElse
+                                   TypeOf ex Is Xml.Schema.XmlSchemaException OrElse TypeOf ex Is ArgumentException
+            Throw Danado()
         End Try
         If Not String.Equals(Convert.ToString(ds.ExtendedProperties("sistema")), Marca, StringComparison.Ordinal) OrElse
            Not ds.Tables.Contains("usuarios") OrElse Not ds.Tables.Contains("ventas") Then
-            Throw New InvalidOperationException("El archivo no es una copia de seguridad de este sistema o está dañado.")
+            Throw Danado()
         End If
         Return ds
     End Function
+
+    ''' <summary>
+    ''' Lee la copia entera para comprobar que el archivo está completo (un archivo cortado o
+    ''' dañado falla al descomprimir o al leer el XML). Devuelve cuántas filas trae.
+    ''' </summary>
+    Public Function Comprobar(archivo As String) As Long
+        Dim esquema As DataSet = Leer(archivo)
+        Dim filas As Long = 0
+        Try
+            Using fs As New FileStream(archivo, FileMode.Open, FileAccess.Read)
+                Using gz As New GZipStream(fs, CompressionMode.Decompress)
+                    Using r As Xml.XmlReader = LectorXml(gz)
+                        r.MoveToContent()
+                        r.Read()
+                        While Not r.EOF
+                            If r.NodeType = Xml.XmlNodeType.EndElement AndAlso r.Depth = 0 Then Return filas
+                            If r.NodeType <> Xml.XmlNodeType.Element Then
+                                r.Read()
+                            Else
+                                If Not EsEsquema(r) AndAlso esquema.Tables.Contains(r.LocalName) Then filas += 1
+                                r.Skip()
+                            End If
+                        End While
+                    End Using
+                End Using
+            End Using
+        Catch ex As Exception When TypeOf ex Is InvalidDataException OrElse TypeOf ex Is Xml.XmlException
+            Throw Danado()
+        End Try
+        Throw Danado()                                          ' terminó sin cerrar: está cortado
+    End Function
+
+    ''' <summary>
+    ''' Recorre las filas de la copia de a <see cref="FilasPorTanda"/>: por cada tanda llama a
+    ''' cargar con la tabla del encabezado llena (después la vacía). Así restaurar no carga el archivo entero.
+    ''' </summary>
+    Private Sub RecorrerFilas(archivo As String, esquema As DataSet, cargar As Action(Of DataTable))
+        Dim actual As String = Nothing
+        Dim tanda As New Text.StringBuilder()
+        Dim n As Integer = 0
+        Dim vaciar As Action =
+            Sub()
+                If n = 0 Then Return
+                Dim t As DataTable = esquema.Tables(actual)
+                t.BeginLoadData()
+                Using sr As New StringReader("<" & esquema.DataSetName & ">" & tanda.ToString() & "</" & esquema.DataSetName & ">")
+                    esquema.ReadXml(sr, XmlReadMode.IgnoreSchema)
+                End Using
+                t.EndLoadData()
+                cargar(t)
+                t.Clear()
+                tanda.Clear()
+                n = 0
+            End Sub
+        Try
+            Using fs As New FileStream(archivo, FileMode.Open, FileAccess.Read)
+                Using gz As New GZipStream(fs, CompressionMode.Decompress)
+                    Using r As Xml.XmlReader = LectorXml(gz)
+                        r.MoveToContent()
+                        r.Read()
+                        While Not r.EOF
+                            If r.NodeType = Xml.XmlNodeType.EndElement AndAlso r.Depth = 0 Then Exit While
+                            If r.NodeType <> Xml.XmlNodeType.Element Then
+                                r.Read()
+                            ElseIf EsEsquema(r) OrElse Not esquema.Tables.Contains(r.LocalName) Then
+                                r.Skip()
+                            Else
+                                If actual IsNot Nothing AndAlso Not String.Equals(actual, r.LocalName, StringComparison.Ordinal) Then vaciar()
+                                actual = r.LocalName
+                                tanda.Append(r.ReadOuterXml())
+                                n += 1
+                                If n >= FilasPorTanda Then vaciar()
+                            End If
+                        End While
+                    End Using
+                End Using
+            End Using
+            vaciar()
+        Catch ex As Exception When TypeOf ex Is InvalidDataException OrElse TypeOf ex Is Xml.XmlException
+            Throw Danado()
+        End Try
+    End Sub
 
     ''' <summary>Fecha en que se hizo una copia (la que guarda el propio archivo).</summary>
     Public Function FechaDe(ds As DataSet) As DateTime
@@ -194,12 +362,19 @@ Public Module Respaldo
                         For i As Integer = Tablas.Length - 1 To 0 Step -1
                             If Tablas(i) = "bitacora" Then Continue For
                             If ConservarSiFalta.Contains(Tablas(i)) AndAlso Not ds.Tables.Contains(Tablas(i)) Then Continue For
-                            BD.EjecutarEn(cn, tx, "DELETE FROM `" & Tablas(i) & "`")
+                            ' Sin límite de tiempo: borrar un millón de ventas tarda más de los 30 s de siempre.
+                            Using cmd As New MySqlCommand("DELETE FROM `" & Tablas(i) & "`", cn, tx) With {.CommandTimeout = 0}
+                                cmd.ExecuteNonQuery()
+                            End Using
                         Next
-                        For Each tabla As String In Tablas
-                            If tabla = "bitacora" Then Continue For
-                            If ds.Tables.Contains(tabla) Then CargarTabla(cn, tx, ds.Tables(tabla))
-                        Next
+                        ' Las filas se leen del archivo de a poco, en el orden en que están.
+                        Dim columnas As New Dictionary(Of String, List(Of DataColumn))(StringComparer.OrdinalIgnoreCase)
+                        RecorrerFilas(archivo, ds,
+                            Sub(t As DataTable)
+                                If t.TableName = "bitacora" OrElse Not Tablas.Contains(t.TableName) Then Return
+                                If Not columnas.ContainsKey(t.TableName) Then columnas(t.TableName) = ColumnasQueExisten(cn, tx, t)
+                                CargarTabla(cn, tx, t, columnas(t.TableName))
+                            End Sub)
                         Seguridad.AnotarEn(cn, tx, "Restauración", "Copia del " & FechaDe(ds).ToString("g") & " (" & Path.GetFileName(archivo) & ")", "")
                         ConservarNumeracion(cn, tx, autorizaciones)
                         ConservarFacturas(cn, tx, facturas)
@@ -207,7 +382,11 @@ Public Module Respaldo
                         ' Una copia vieja puede no tener los ajustes nuevos ni la versión de la base.
                         BD.CompletarAjustes(cn)
                     Catch
-                        tx.Rollback()
+                        ' Si la conexión se cortó, el servidor ya deshizo todo; el error que importa es el primero.
+                        Try
+                            tx.Rollback()
+                        Catch
+                        End Try
                         Throw
                     End Try
                 End Using
@@ -230,11 +409,10 @@ Public Module Respaldo
     End Sub
 
     ''' <summary>
-    ''' Inserta las filas de una tabla de la copia. Solo usa las columnas que existen hoy en la
-    ''' base (una copia de una versión anterior puede no tener las columnas nuevas, y está bien).
+    ''' Columnas de la tabla de la copia que existen hoy en la base (una copia de una versión
+    ''' anterior puede no tener las columnas nuevas, y está bien).
     ''' </summary>
-    Private Sub CargarTabla(cn As MySqlConnection, tx As MySqlTransaction, t As DataTable)
-        If t.Rows.Count = 0 Then Return
+    Private Function ColumnasQueExisten(cn As MySqlConnection, tx As MySqlTransaction, t As DataTable) As List(Of DataColumn)
         Dim existentes As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
         Using cmd As New MySqlCommand(
             "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = @t", cn, tx)
@@ -249,23 +427,40 @@ Public Module Respaldo
         For Each c As DataColumn In t.Columns
             If existentes.Contains(c.ColumnName) Then columnas.Add(c)
         Next
-        If columnas.Count = 0 Then Return
+        Return columnas
+    End Function
 
+    ''' <summary>Filas por cada INSERT al restaurar (uno por fila era muy lento con millones).</summary>
+    Private Const FilasPorInsert As Integer = 200
+
+    ''' <summary>Inserta las filas de una tanda de la copia, solo en las columnas indicadas.</summary>
+    Private Sub CargarTabla(cn As MySqlConnection, tx As MySqlTransaction, t As DataTable, columnas As List(Of DataColumn))
+        If t.Rows.Count = 0 OrElse columnas.Count = 0 Then Return
         ' Los nombres de tabla y columna vienen de la base (information_schema), no del archivo.
-        Dim sql As String = "INSERT INTO `" & t.TableName & "` (" &
-            String.Join(", ", columnas.Select(Function(c) "`" & c.ColumnName & "`")) & ") VALUES (" &
-            String.Join(", ", columnas.Select(Function(c, i) "@p" & i.ToString())) & ")"
-        Using cmd As New MySqlCommand(sql, cn, tx)
-            For i As Integer = 0 To columnas.Count - 1
-                cmd.Parameters.Add(New MySqlParameter() With {.ParameterName = "@p" & i.ToString()})  ' sin tipo fijo: se toma de cada valor
-            Next
-            For Each fila As DataRow In t.Rows
-                For i As Integer = 0 To columnas.Count - 1
-                    cmd.Parameters(i).Value = fila(columnas(i))
+        Dim inicio As String = "INSERT INTO `" & t.TableName & "` (" &
+            String.Join(", ", columnas.Select(Function(c) "`" & c.ColumnName & "`")) & ") VALUES "
+        Dim desde As Integer = 0
+        While desde < t.Rows.Count
+            Dim cuantas As Integer = Math.Min(FilasPorInsert, t.Rows.Count - desde)
+            Dim sql As New Text.StringBuilder(inicio)
+            Using cmd As New MySqlCommand() With {.Connection = cn, .Transaction = tx, .CommandTimeout = 0}
+                For f As Integer = 0 To cuantas - 1
+                    If f > 0 Then sql.Append(", ")
+                    sql.Append("(")
+                    For i As Integer = 0 To columnas.Count - 1
+                        Dim nombre As String = "@p" & f.ToString() & "_" & i.ToString()
+                        If i > 0 Then sql.Append(", ")
+                        sql.Append(nombre)
+                        ' Sin tipo fijo: se toma de cada valor.
+                        cmd.Parameters.Add(New MySqlParameter() With {.ParameterName = nombre, .Value = t.Rows(desde + f)(columnas(i))})
+                    Next
+                    sql.Append(")")
                 Next
+                cmd.CommandText = sql.ToString()
                 cmd.ExecuteNonQuery()
-            Next
-        End Using
+            End Using
+            desde += cuantas
+        End While
     End Sub
 
     ''' <summary>
@@ -366,8 +561,8 @@ Public Module Respaldo
     Public Function CrearEnCarpeta(motivo As String) As String
         Dim archivo As String = Path.Combine(AppConfig.RespaldoCarpeta, NombreArchivo(motivo))
         Crear(archivo)
-        ' Se vuelve a leer: una copia que no se puede leer no sirve, y es mejor saberlo hoy.
-        Leer(archivo)
+        ' Se vuelve a leer entera: una copia que no se puede leer no sirve, y es mejor saberlo hoy.
+        Comprobar(archivo)
         Limpiar(AppConfig.RespaldoCarpeta)
         CopiarASegunda(archivo)
         Return archivo

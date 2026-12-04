@@ -1,6 +1,6 @@
 # Pruebas
 
-El proyecto [`Pruebas/`](../Pruebas) usa MSTest y tiene **197 pruebas** en cinco archivos. Corren en cada `push` a `main` en GitHub Actions, contra un MySQL 8.0 real.
+El proyecto [`Pruebas/`](../Pruebas) usa MSTest y tiene **199 pruebas** en cinco archivos. Corren en cada `push` a `main` en GitHub Actions, contra un MySQL 8.0 real.
 
 ## Cómo correrlas
 
@@ -110,6 +110,8 @@ Las pruebas de base de datos usan un MySQL real:
 | `AnularDespuesDelCierre_NoCambiaElCorteYDevuelveDelTurnoAbierto` | anular una venta en efectivo de un turno cerrado no cambia su corte y registra la devolución como salida del turno abierto |
 | `AnularConTarjetaDespuesDelCierre_NoMueveEfectivo` | anular con tarjeta tras el cierre no crea salidas de efectivo |
 | `UnaCopia_SeRestauraTalCual` | hacer una copia, cambiar datos y restaurar deja todo como estaba |
+| `UnaCopiaConMuchasFilas_SeEscribeYSeRestauraPorTandas` | 4,500 productos con acentos, `<`, `&`, comillas, saltos de línea y emoji se copian y se restauran de a 2,000 filas sin perder ninguno |
+| `UnaCopiaCortada_NoSeRestaura` | una copia cortada a la mitad (encabezado bueno, filas incompletas) no pasa la comprobación y restaurarla falla sin cambiar la base |
 | `UnArchivoQueNoEsCopia_NoSeRestaura` | un archivo que no es una copia del sistema se rechaza sin tocar los datos |
 | `UnEmpleado_NoPuedeRestaurar` | un empleado no puede restaurar copias |
 | `LasCopiasViejasSeBorran` | solo se conservan las últimas N copias |

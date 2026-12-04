@@ -14,7 +14,9 @@ Probado con una base de prueba de 1 millón de ventas y 100,000 productos.
 - **Historial de ventas** muestra hasta 5,000 ventas del período y avisa si hay más; la cantidad y los totales por forma de pago cuentan todas. **Exportar** a CSV escribe fila por fila, sin cargar el período entero en memoria.
 - Versión de la base 9: índices nuevos para el historial, los totales por forma de pago, el último ticket por cajero, la búsqueda de productos y clientes y los movimientos de caja por fecha.
 - Medido con un millón de ventas: buscar por código de barras 3 ms, buscar un producto por nombre 38 ms, ventas de 30 días 0.17 s, totales por forma de pago 1 s.
-- Pendiente: la copia de seguridad todavía arma toda la base en memoria. Con un millón de ventas tarda unos 3 minutos y usa 1.4 GB. Las copias automáticas corren en segundo plano, así que no detienen la caja.
+- **Copias de seguridad por partes**: se escriben tabla por tabla, de a 2,000 filas, con el mismo formato de archivo de antes (las copias viejas se siguen restaurando, y las nuevas también con versiones anteriores). Con un millón de ventas pasó de 3 minutos y 1.4 GB de memoria a unos 90 segundos y 108 MB.
+- Después de cada copia se lee el archivo entero para comprobar que no quedó cortado (34 segundos con un millón de ventas, sin cargarlo en memoria). Restaurar lee el archivo de a partes, inserta 200 filas por sentencia y ya no se corta por tiempo al borrar tablas grandes: restaurar un millón de ventas tarda unos 22 minutos con menos de 100 MB de memoria (antes no terminaba). Antes de confirmar, la pantalla de restaurar lee solo el encabezado de la copia, y lo hace al instante.
+- 2 pruebas nuevas (199 en total): una copia de 4,500 productos con caracteres especiales se restaura entera, y una copia cortada no se restaura.
 
 ### Cotizaciones, apartados y cuentas por pagar (lote 6 del plan completo, tercera parte)
 
