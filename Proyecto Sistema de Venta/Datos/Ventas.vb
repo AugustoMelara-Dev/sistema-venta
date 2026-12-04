@@ -105,6 +105,9 @@ Public Module Ventas
         Next
         sb.Append("d=").Append(t.DescuentoPorc.ToString("0.00##", inv))
         sb.Append(";m=").Append(If(t.MetodoPago, "").ToLowerInvariant())
+        For Each p As PagoVenta In t.Pagos
+            sb.Append(";p=").Append(If(p.Metodo, "").ToLowerInvariant()).Append("|"c).Append(p.Monto.ToString("0.00", inv)).Append("|"c).Append(If(p.Referencia, "").Trim())
+        Next
         sb.Append(";c=").Append(If(clienteCodigo, "").Trim().ToUpperInvariant())
         sb.Append(";t=").Append(t.Total.ToString("0.00", inv))
         Using sha As Security.Cryptography.SHA256 = Security.Cryptography.SHA256.Create()
@@ -158,8 +161,19 @@ Public Module Ventas
             If l.Precio < 0D Then Throw New ArgumentException("El precio de """ & l.Descripcion & """ no puede ser negativo.")
             If Not codigos.Add(l.Codigo) Then Throw New ArgumentException("""" & l.Descripcion & """ está dos veces en la venta. Junte las cantidades en una sola línea.")
         Next
-        If Not MetodosPago.Any(Function(m) String.Equals(m, t.MetodoPago, StringComparison.OrdinalIgnoreCase)) Then
-            Throw New ArgumentException("Forma de pago desconocida: " & t.MetodoPago)
+        If t.Pagos Is Nothing Then t.Pagos = New List(Of PagoVenta)()
+        If t.Pagos.Count = 0 Then
+            If Not MetodosPago.Any(Function(m) String.Equals(m, t.MetodoPago, StringComparison.OrdinalIgnoreCase)) Then
+                Throw New ArgumentException("Forma de pago desconocida: " & t.MetodoPago)
+            End If
+        Else
+            For Each p As PagoVenta In t.Pagos
+                If p Is Nothing OrElse Not MetodosPago.Any(Function(m) String.Equals(m, p.Metodo, StringComparison.OrdinalIgnoreCase)) Then
+                    Throw New ArgumentException("Forma de pago desconocida: " & If(p Is Nothing, "", p.Metodo))
+                End If
+                If p.Monto <= 0D Then Throw New ArgumentException("Cada forma de pago debe tener un monto mayor que cero.")
+                If If(p.Referencia, "").Trim().Length > 60 Then Throw New ArgumentException("La referencia del pago es muy larga (máximo 60 caracteres).")
+            Next
         End If
         If t.DescuentoPorc < 0D OrElse t.DescuentoPorc > 100D Then Throw New ArgumentException("El descuento debe estar entre 0 y 100 %.")
     End Sub
@@ -258,6 +272,11 @@ Public Module Ventas
                         numero = CInt(cmd.LastInsertedId)
                     End Using
 
+                    For Each p As PagoVenta In t.Pagos
+                        BD.EjecutarEn(cn, tx, "INSERT INTO pagos (venta_id, metodo, monto, referencia) VALUES (@v, @m, @n, @r)",
+                                      "@v", numero, "@m", p.Metodo, "@n", p.Monto, "@r", p.Referencia)
+                    Next
+
                     For Each l As LineaVenta In t.Lineas
                         BD.EjecutarEn(cn, tx,
                             "INSERT INTO detalle_venta (venta_id, producto_codigo, descripcion, cantidad, precio, importe, impuesto) VALUES (@v, @c, @d, @n, @p, @i, @imp)",
@@ -350,13 +369,62 @@ Public Module Ventas
             End If
         End If
 
-        If String.Equals(t.MetodoPago, "Efectivo", StringComparison.OrdinalIgnoreCase) Then
-            If t.Recibido < t.Total Then Throw New InvalidOperationException("El efectivo recibido no alcanza para el total.")
-            t.Cambio = TotalesVenta.Cambio(t.Recibido, t.Total)
+        AplicarPagos(t)
+    End Sub
+
+    ''' <summary>Forma de pago de una venta pagada con varias.</summary>
+    Public Const MetodoMixto As String = "Mixto"
+
+    ''' <summary>
+    ''' Reparte el total de la venta entre sus formas de pago. Lo que no es efectivo se aplica tal
+    ''' cual (no puede pasar del total: con tarjeta no se da cambio) y el efectivo cubre el resto; lo
+    ''' que sobra de efectivo es el cambio. Deja en Pagos lo que se aplicó a la venta (la suma es el
+    ''' total), en Recibido lo que entregó el cliente y en MetodoPago la forma, o "Mixto".
+    ''' </summary>
+    Friend Sub AplicarPagos(t As DatosTicket)
+        Dim entrada As New List(Of PagoVenta)()
+        If t.Pagos Is Nothing OrElse t.Pagos.Count = 0 Then
+            Dim efectivo As Boolean = String.Equals(t.MetodoPago, "Efectivo", StringComparison.OrdinalIgnoreCase)
+            entrada.Add(New PagoVenta(t.MetodoPago, If(efectivo, t.Recibido, t.Total)))
         Else
-            t.Recibido = t.Total
-            t.Cambio = 0D
+            entrada.AddRange(t.Pagos)
         End If
+        ' Nombres como en la lista (Efectivo, Tarjeta, Transferencia), y el efectivo en una sola parte.
+        Dim otros As New List(Of PagoVenta)()
+        Dim efectivoRecibido As Decimal = 0D
+        Dim hayEfectivo As Boolean = False
+        For Each p As PagoVenta In entrada
+            Dim metodo As String = MetodosPago.First(Function(m) String.Equals(m, p.Metodo, StringComparison.OrdinalIgnoreCase))
+            If metodo = "Efectivo" Then
+                efectivoRecibido += p.Monto
+                hayEfectivo = True
+            Else
+                otros.Add(New PagoVenta(metodo, Math.Round(p.Monto, 2, MidpointRounding.AwayFromZero), If(p.Referencia, "").Trim()))
+            End If
+        Next
+        Dim sinEfectivo As Decimal = otros.Sum(Function(p) p.Monto)
+        If sinEfectivo > t.Total Then
+            Throw New InvalidOperationException("Con tarjeta o transferencia no se puede pagar más que el total (" & ImpresorTicket.Dinero(t.Total) & ").")
+        End If
+        Dim faltaEnEfectivo As Decimal = t.Total - sinEfectivo
+        If faltaEnEfectivo > 0D AndAlso Not hayEfectivo Then
+            Throw New InvalidOperationException("Las formas de pago no cubren el total: faltan " & ImpresorTicket.Dinero(faltaEnEfectivo) & ".")
+        End If
+        If efectivoRecibido < faltaEnEfectivo Then
+            Throw New InvalidOperationException(If(otros.Count = 0, "El efectivo recibido no alcanza para el total.",
+                "El efectivo recibido no alcanza: faltan " & ImpresorTicket.Dinero(faltaEnEfectivo - efectivoRecibido) & "."))
+        End If
+        If hayEfectivo AndAlso faltaEnEfectivo = 0D AndAlso otros.Count > 0 Then
+            Throw New InvalidOperationException("La tarjeta o transferencia ya cubre el total: quite el efectivo.")
+        End If
+
+        Dim aplicados As New List(Of PagoVenta)()
+        If hayEfectivo Then aplicados.Add(New PagoVenta("Efectivo", faltaEnEfectivo))
+        aplicados.AddRange(otros)
+        t.Pagos = aplicados
+        t.Cambio = If(hayEfectivo, TotalesVenta.Cambio(efectivoRecibido, faltaEnEfectivo), 0D)
+        t.Recibido = sinEfectivo + If(hayEfectivo, efectivoRecibido, 0D)
+        t.MetodoPago = If(aplicados.Count = 1, aplicados(0).Metodo, MetodoMixto)
     End Sub
 
     ''' <summary>
@@ -406,19 +474,19 @@ Public Module Ventas
                     ' Turno abierto bloqueado (compartido), igual que al vender: el cierre espera.
                     Dim turnoAbierto As Integer = Caja.TurnoAbiertoEn(cn, tx, False)
                     Dim turnoVenta As Integer = 0
-                    Dim metodo As String = ""
                     Dim total As Decimal = 0D
-                    Using cmd As New MySqlCommand("SELECT IFNULL(turno_id, 0), metodo_pago, total, estado FROM ventas WHERE id = @id FOR UPDATE", cn, tx)
+                    Using cmd As New MySqlCommand("SELECT IFNULL(turno_id, 0), total, estado FROM ventas WHERE id = @id FOR UPDATE", cn, tx)
                         cmd.Parameters.AddWithValue("@id", numero)
                         Using r As MySqlDataReader = cmd.ExecuteReader()
-                            If Not r.Read() OrElse String.Equals(r.GetString(3), "Anulada", StringComparison.OrdinalIgnoreCase) Then
+                            If Not r.Read() OrElse String.Equals(r.GetString(2), "Anulada", StringComparison.OrdinalIgnoreCase) Then
                                 Throw New InvalidOperationException("La venta no existe o ya estaba anulada.")
                             End If
                             turnoVenta = Convert.ToInt32(r.GetValue(0))
-                            metodo = r.GetString(1)
-                            total = r.GetDecimal(2)
+                            total = r.GetDecimal(1)
                         End Using
                     End Using
+                    ' Lo que se pagó en efectivo (en una venta mixta, solo esa parte) es lo que sale del cajón.
+                    Dim enEfectivo As Decimal = EfectivoDeVentaEn(cn, tx, numero)
 
                     ' Una venta con devoluciones ya no se anula: lo que queda se devuelve.
                     If Convert.ToInt64(BD.ConsultarEn(cn, tx, "SELECT COALESCE(SUM(devuelto), 0) AS n FROM detalle_venta WHERE venta_id = @id",
@@ -434,8 +502,7 @@ Public Module Ventas
                     End If
 
                     Dim devolverDeOtroTurno As Boolean =
-                        turnoVenta > 0 AndAlso turnoVenta <> turnoAbierto AndAlso
-                        String.Equals(metodo, "Efectivo", StringComparison.OrdinalIgnoreCase) AndAlso total > 0D
+                        turnoVenta > 0 AndAlso turnoVenta <> turnoAbierto AndAlso enEfectivo > 0D
                     If devolverDeOtroTurno AndAlso turnoAbierto = 0 Then
                         Throw New InvalidOperationException("Esta venta en efectivo es de un turno ya cerrado. Abra la caja para registrar el dinero que devuelve.")
                     End If
@@ -450,7 +517,7 @@ Public Module Ventas
                     If devolverDeOtroTurno Then
                         BD.EjecutarEn(cn, tx,
                             "INSERT INTO movimientos_caja (turno_id, fecha, tipo, monto, concepto, usuario) VALUES (@t, NOW(), 'Salida', @m, @c, @u)",
-                            "@t", turnoAbierto, "@m", total, "@c", "Devolución ticket " & numero.ToString("000000"), "@u", Seguridad.UsuarioActual)
+                            "@t", turnoAbierto, "@m", enEfectivo, "@c", "Devolución ticket " & numero.ToString("000000"), "@u", Seguridad.UsuarioActual)
                     End If
 
                     Dim lineas As New List(Of KeyValuePair(Of String, Integer))()
@@ -479,6 +546,21 @@ Public Module Ventas
             End Using
         End Using
     End Sub
+
+    ''' <summary>Parte de una venta que se pagó en efectivo (lo aplicado, sin el cambio).</summary>
+    Friend Function EfectivoDeVentaEn(cn As MySqlConnection, tx As MySqlTransaction, numero As Integer) As Decimal
+        Return Convert.ToDecimal(BD.ConsultarEn(cn, tx,
+            "SELECT COALESCE(SUM(monto), 0) AS n FROM pagos WHERE venta_id = @id AND metodo = 'Efectivo'", "@id", numero).Rows(0)("n"))
+    End Function
+
+    ''' <summary>Formas de pago de una venta guardada.</summary>
+    Public Function PagosDe(numero As Integer) As List(Of PagoVenta)
+        Dim l As New List(Of PagoVenta)()
+        For Each f As DataRow In BD.Consultar("SELECT metodo, monto, referencia FROM pagos WHERE venta_id = @id ORDER BY id", "@id", numero).Rows
+            l.Add(New PagoVenta(Convert.ToString(f("metodo")), Convert.ToDecimal(f("monto")), Convert.ToString(f("referencia"))))
+        Next
+        Return l
+    End Function
 
     ''' <summary>Hora actual del servidor de datos.</summary>
     Friend Function HoraDelServidor(cn As MySqlConnection, tx As MySqlTransaction) As DateTime
@@ -522,6 +604,7 @@ Public Module Ventas
             t.ImpuestoEspecial = Convert.ToDecimal(f("isv_especial"))
         End If
         t.Fiscal = Fiscal.Cargar(numero)
+        t.Pagos = PagosDe(numero)
 
         For Each d As DataRow In BD.Consultar("SELECT * FROM detalle_venta WHERE venta_id = @id ORDER BY id", "@id", numero).Rows
             Dim l As New LineaVenta()

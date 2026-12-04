@@ -26,6 +26,8 @@ Public Class PuntoDeVenta
     Private _ventaUid As String = Guid.NewGuid().ToString()
     Private _metodo As String = "Efectivo"
     Private _botonesPago() As Button
+    ''' <summary>Partes del pago mixto que se está cobrando (Nothing = una sola forma de pago).</summary>
+    Private _pagosMixtos As List(Of PagoVenta)
     ' Descuento y modo de facturación con que se abrió la pantalla (iguales en todas las cajas).
     ' Si otra caja los cambia, el servidor rechaza el cobro y pide volver a abrir Ventas.
     Private _descuentoPorc As Decimal
@@ -76,12 +78,81 @@ Public Class PuntoDeVenta
         CrearSelectorPago()
         AcomodarTotales()
         CrearAvisoCarritoVacio()
+        CrearBotonEspera()
         TxtDescuento.AccessibleName = "Monto del descuento"
         LectorCodigos.Registrar(Me, AddressOf CodigoDesdeCelular)
         ActualizarEstadoLector()
         MostrarNumeroFactura()
         Recalcular()
         TxtCodigoP.Select()
+    End Sub
+
+    Private _btnEspera As Button
+
+    ''' <summary>"En espera" junto a "Nueva venta", con el mismo aspecto.</summary>
+    Private Sub CrearBotonEspera()
+        _btnEspera = New Button() With {.Text = "En espera (F9)", .FlatStyle = buttonNuevo.FlatStyle, .Font = buttonNuevo.Font,
+                                        .UseVisualStyleBackColor = False, .BackColor = buttonNuevo.BackColor, .ForeColor = buttonNuevo.ForeColor,
+                                        .Anchor = buttonNuevo.Anchor, .TabIndex = buttonNuevo.TabIndex + 1,
+                                        .AccessibleName = "Dejar la venta en espera o retomar una"}
+        _btnEspera.FlatAppearance.BorderColor = buttonNuevo.FlatAppearance.BorderColor
+        _btnEspera.SetBounds(buttonNuevo.Right + (buttonNuevo.Left - btneliminar.Right), buttonNuevo.Top, buttonNuevo.Width + buttonNuevo.Width \ 5, buttonNuevo.Height)
+        buttonNuevo.Parent.Controls.Add(_btnEspera)
+        AddHandler _btnEspera.Click, Sub(s As Object, ev As EventArgs) Espera()
+        Dim tip As New ToolTip()
+        tip.SetToolTip(_btnEspera, "Con productos: deja la venta en espera y atiende al siguiente. Sin productos: retoma una venta en espera.")
+        Tema.Aplicar(_btnEspera)
+    End Sub
+
+    ''' <summary>
+    ''' Con productos en el carrito, lo deja en espera (el cliente fue a buscar algo) y limpia la
+    ''' venta. Con el carrito vacío, muestra las ventas en espera para retomar una.
+    ''' </summary>
+    Private Sub Espera()
+        DataGridView1.EndEdit()
+        If CarritoBloqueado() Then Return
+        Try
+            If _carrito.Rows.Count > 0 Then
+                Dim nota As String = InputBox("Nombre o seña para reconocer esta venta (opcional):", "Dejar en espera").Trim()
+                Dim lineas As New List(Of KeyValuePair(Of String, Integer))()
+                For Each f As DataRow In _carrito.Rows
+                    lineas.Add(New KeyValuePair(Of String, Integer)(Convert.ToString(f("Codigo")), Convert.ToInt32(f("Cantidad"))))
+                Next
+                Dim n As Integer = VentasEnEspera.Guardar(lineas, TxtCodigoDC.Text, nota, _total)
+                LimpiarVenta()
+                Avisar("Venta en espera N° " & n & If(nota <> "", " (" & nota & ")", "") & ". Para retomarla, con el carrito vacío presione F9.", True)
+                Return
+            End If
+            Dim lista As DataTable = VentasEnEspera.Lista()
+            If lista.Rows.Count = 0 Then
+                Avisar("No hay ventas en espera.", False)
+                Return
+            End If
+            Dim elegida As DataRow = Ui.ElegirFila(Me, "Ventas en espera", "Elija la venta que quiere retomar.", lista)
+            If elegida Is Nothing Then Return
+            Dim v As VentaEnEspera = VentasEnEspera.Retomar(Convert.ToInt32(elegida(0)))
+            If v Is Nothing Then
+                Avisar("Esa venta ya la retomó otra caja.", False)
+                Return
+            End If
+            Dim problemas As New List(Of String)()
+            For Each l In v.Lineas
+                Dim r As ResultadoLectura = AgregarProducto(l.Key, l.Value)
+                If Not r.Ok Then problemas.Add(r.Mensaje)
+            Next
+            If v.ClienteCodigo <> "" Then
+                TxtCodigoDC.Text = v.ClienteCodigo
+                BtnBuscar.PerformClick()
+            End If
+            If problemas.Count > 0 Then
+                MessageBox.Show("Se retomó la venta, pero:" & vbCrLf & String.Join(vbCrLf, problemas), "Venta en espera",
+                                MessageBoxButtons.OK, MessageBoxIcon.Warning)
+            End If
+            Avisar("Venta en espera N° " & v.Id & " retomada.", problemas.Count = 0)
+        Catch ex As Exception
+            Avisar(BD.MensajeError(ex), False)
+        End Try
+        TxtCodigoP.Focus()
     End Sub
 
     Private Sub PuntoDeVenta_Disposed(sender As Object, e As EventArgs) Handles Me.Disposed
@@ -189,9 +260,9 @@ Public Class PuntoDeVenta
         titulo.SetBounds(Label17.Left, inicio, px(200), px(20))
         PanelTotales.Controls.Add(titulo)
 
-        Dim nombres As String() = Ventas.MetodosPago
-        Dim cortos As String() = {"Efectivo", "Tarjeta", "Transfer."}
-        Dim teclas As String() = {"F5", "F6", "F7"}
+        Dim nombres As String() = Ventas.MetodosPago.Concat({Ventas.MetodoMixto}).ToArray()
+        Dim cortos As String() = {"Efectivo", "Tarjeta", "Transf.", "Mixto"}
+        Dim teclas As String() = {"F5", "F6", "F7", "F8"}
         Dim ancho As Integer = (btnCobrar.Width - px(6) * (nombres.Length - 1)) \ nombres.Length
         _botonesPago = New Button(nombres.Length - 1) {}
         Dim tip As New ToolTip()
@@ -207,10 +278,14 @@ Public Class PuntoDeVenta
             b.SetBounds(btnCobrar.Left + i * (ancho + px(6)), inicio + px(22), ancho, px(32))
             Dim metodo As String = nombres(i)
             AddHandler b.Click, Sub(snd As Object, ev As EventArgs)
+                                    If metodo = Ventas.MetodoMixto Then
+                                        PagarMixto()
+                                        Return
+                                    End If
                                     ElegirPago(metodo)
                                     If metodo = "Efectivo" Then txtr.Focus() Else TxtCodigoP.Focus()
                                 End Sub
-            tip.SetToolTip(b, nombres(i) & " (" & teclas(i) & ")")
+            tip.SetToolTip(b, If(nombres(i) = Ventas.MetodoMixto, "Pagar con varias formas (F8)", nombres(i) & " (" & teclas(i) & ")"))
             PanelTotales.Controls.Add(b)
             _botonesPago(i) = b
         Next
@@ -225,8 +300,24 @@ Public Class PuntoDeVenta
                             Math.Max(margen * 3, PanelTotales.ClientSize.Height - btnimprimirticket.Bottom - margen * 2))
     End Sub
 
+    ''' <summary>Cobra con varias formas de pago (parte con tarjeta, parte en efectivo…).</summary>
+    Private Sub PagarMixto()
+        DataGridView1.EndEdit()
+        If _carrito.Rows.Count = 0 Then
+            Avisar("Agregue al menos un producto antes de cobrar.", False)
+            TxtCodigoP.Focus()
+            Return
+        End If
+        Dim pagos As List(Of PagoVenta) = Ui.PedirPagos(Me, _total)
+        If pagos Is Nothing Then Return
+        ElegirPago(Ventas.MetodoMixto)
+        _pagosMixtos = pagos
+        Cobrar()
+    End Sub
+
     Private Sub ElegirPago(metodo As String)
         _metodo = metodo
+        _pagosMixtos = Nothing
         For Each b As Button In _botonesPago
             Dim activo As Boolean = String.Equals(Convert.ToString(b.Tag), metodo, StringComparison.OrdinalIgnoreCase)
             Tema.MarcarElegido(b, activo)
@@ -350,6 +441,15 @@ Public Class PuntoDeVenta
         If texto = "" Then
             TxtCodigoP.Focus()
             Return
+        End If
+        ' "3*código" (o escribir 3* y escanear): agrega 3 de una vez.
+        Dim m As System.Text.RegularExpressions.Match = System.Text.RegularExpressions.Regex.Match(texto, "^(\d{1,4})\s*\*\s*(\S.*)$")
+        If m.Success Then
+            Dim n As Integer = Integer.Parse(m.Groups(1).Value, Globalization.CultureInfo.InvariantCulture)
+            If n >= 1 Then
+                cantidad = n
+                texto = m.Groups(2).Value.Trim()
+            End If
         End If
 
         Dim r As ResultadoLectura = AgregarProducto(texto, cantidad)
@@ -720,6 +820,12 @@ Public Class PuntoDeVenta
         t.Recibido = recibido
         t.Cambio = TotalesVenta.Cambio(recibido, _total)
         t.MetodoPago = _metodo
+        If _pagosMixtos IsNot Nothing Then
+            t.MetodoPago = Ventas.MetodoMixto
+            t.Pagos = _pagosMixtos.Select(Function(p) New PagoVenta(p.Metodo, p.Monto, p.Referencia)).ToList()
+            t.Recibido = t.Pagos.Sum(Function(p) p.Monto)
+            t.Cambio = 0D
+        End If
         t.Uid = _ventaUid
         Return t
     End Function
@@ -732,17 +838,17 @@ Public Class PuntoDeVenta
             Return
         End If
         Dim recibido As Decimal
-        If Not LeerRecibido(recibido) Then
+        If _pagosMixtos Is Nothing AndAlso Not LeerRecibido(recibido) Then
             Avisar("El total recibido no es un número válido.", False)
             txtr.Focus()
             Return
         End If
-        If recibido < _total Then
+        If _pagosMixtos Is Nothing AndAlso recibido < _total Then
             Avisar("La cantidad de efectivo no es suficiente. Faltan " & ImpresorTicket.Dinero(_total - recibido), False)
             txtr.Focus()
             Return
         End If
-        If EsEfectivo() AndAlso DetectorRafaga.MontoAbsurdo(recibido, _total) AndAlso
+        If _pagosMixtos Is Nothing AndAlso EsEfectivo() AndAlso DetectorRafaga.MontoAbsurdo(recibido, _total) AndAlso
            MessageBox.Show("¿De verdad recibió " & ImpresorTicket.Dinero(recibido) & " para un total de " & ImpresorTicket.Dinero(_total) & "?" & vbCrLf &
                            "El cambio sería " & ImpresorTicket.Dinero(recibido - _total) & ".", "Revise el efectivo recibido",
                            MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) <> System.Windows.Forms.DialogResult.Yes Then
@@ -783,6 +889,8 @@ Public Class PuntoDeVenta
         Catch ex As Exception When TypeOf ex Is InvalidOperationException OrElse TypeOf ex Is ArgumentException OrElse TypeOf ex Is UnauthorizedAccessException
             ' El servidor rechazó la venta: no se guardó nada y el carrito se puede corregir.
             If TypeOf ex Is UnauthorizedAccessException Then _autorizacionDescuento = Nothing
+            ' Un pago mixto rechazado se vuelve a escribir (el total pudo cambiar).
+            If _pagosMixtos IsNot Nothing Then ElegirPago("Efectivo")
             MessageBox.Show("No se cobró la venta." & vbCrLf & BD.MensajeError(ex), "Cobrar", MessageBoxButtons.OK, MessageBoxIcon.Warning)
             Return
         Catch ex As Exception
@@ -812,7 +920,7 @@ Public Class PuntoDeVenta
                     ImpresorTicket.Dinero(ticket.Total) & "."
         Else
             aviso = If(ticket.Fiscal IsNot Nothing, "Factura ", "Ticket N° ") & NumeroVisible(ticket) & " guardada (" & ticket.MetodoPago.ToLowerInvariant() & "). Total " &
-                    ImpresorTicket.Dinero(ticket.Total) & If(EsEfectivo(), ".  Cambio: " & ImpresorTicket.Dinero(ticket.Cambio), ".")
+                    ImpresorTicket.Dinero(ticket.Total) & If(ticket.Pagos.Any(Function(p) p.EsEfectivo), ".  Cambio: " & ImpresorTicket.Dinero(ticket.Cambio), ".")
         End If
         _ultimoTicket = ticket
         Dim bien As Boolean = True
@@ -828,7 +936,7 @@ Public Class PuntoDeVenta
                          BD.MensajeError(ex, "Revise que la impresora esté encendida, conectada y con papel.")
                 bien = False
                 ' El cajón se abre aparte: el cambio se puede entregar aunque el ticket no salga.
-                If AppConfig.AbrirCajon AndAlso EsEfectivo() Then
+                If AppConfig.AbrirCajon AndAlso ticket.Pagos.Any(Function(p) p.EsEfectivo) Then
                     Try
                         ImpresorTicket.AbrirCajon()
                     Catch ex2 As Exception
@@ -838,7 +946,7 @@ Public Class PuntoDeVenta
             End Try
         End If
 
-        Dim cambio As Decimal = If(String.Equals(ticket.MetodoPago, "Efectivo", StringComparison.OrdinalIgnoreCase), ticket.Cambio, 0D)
+        Dim cambio As Decimal = If(ticket.Pagos.Any(Function(p) p.EsEfectivo), ticket.Cambio, 0D)
         LimpiarVenta()
         If cambio > 0D Then
             ' El cambio queda a la vista, grande, hasta que se empieza la venta siguiente.
@@ -936,6 +1044,12 @@ Public Class PuntoDeVenta
             Case Keys.F4
                 e.Handled = True
                 If CheckBox1.Visible Then CheckBox1.Checked = Not CheckBox1.Checked
+            Case Keys.F9
+                e.Handled = True
+                Espera()
+            Case Keys.F8
+                e.SuppressKeyPress = True
+                PagarMixto()
             Case Keys.F5, Keys.F6, Keys.F7
                 e.Handled = True
                 ElegirPago(Ventas.MetodosPago(e.KeyCode - Keys.F5))
@@ -948,7 +1062,8 @@ Public Class PuntoDeVenta
         End Select
     End Sub
 
-    Private Const Atajos As String = vbCrLf & "F2 buscar · F3 cliente · F4 descuento" & vbCrLf & "F5 efectivo · F6 tarjeta · F7 transfer. · F12 cobrar"
+    Private Const Atajos As String = vbCrLf & "F2 buscar · F3 cliente · F4 descuento · F9 espera" & vbCrLf &
+                                     "F5 efectivo · F6 tarjeta · F7 transf. · F8 mixto · F12 cobrar" & vbCrLf & "3*código agrega 3"
 
     Private Sub ActualizarEstadoLector()
         If ServidorEscaner.Activo Then

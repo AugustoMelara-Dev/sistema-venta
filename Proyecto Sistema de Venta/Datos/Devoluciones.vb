@@ -105,6 +105,21 @@ Public Module Devoluciones
                     Dim tasaE As Decimal = Convert.ToDecimal(fv("impuesto_especial_porc"))
                     Dim tot As TotalesVenta = TotalesVenta.Calcular(devueltas, descPorc, tasaG, tasaE)
                     Dim metodo As String = Convert.ToString(fv("metodo_pago"))
+                    If String.Equals(metodo, Ventas.MetodoMixto, StringComparison.OrdinalIgnoreCase) Then
+                        ' Venta pagada con varias formas: se devuelve en efectivo mientras alcance lo
+                        ' que se pagó en efectivo (menos lo ya devuelto así); si no, por la otra forma
+                        ' de pago con que se pagó más.
+                        Dim efectivoLibre As Decimal = Ventas.EfectivoDeVentaEn(cn, tx, ventaId) - Convert.ToDecimal(BD.ConsultarEn(cn, tx,
+                            "SELECT COALESCE(SUM(total), 0) AS n FROM devoluciones WHERE venta_id = @v AND metodo_pago = 'Efectivo'",
+                            "@v", ventaId).Rows(0)("n"))
+                        If tot.Total <= efectivoLibre Then
+                            metodo = "Efectivo"
+                        Else
+                            Dim otro As DataTable = BD.ConsultarEn(cn, tx,
+                                "SELECT metodo FROM pagos WHERE venta_id = @v AND metodo <> 'Efectivo' ORDER BY monto DESC, id LIMIT 1", "@v", ventaId)
+                            metodo = If(otro.Rows.Count > 0, Convert.ToString(otro.Rows(0)("metodo")), "Efectivo")
+                        End If
+                    End If
                     Dim fecha As DateTime = Ventas.HoraDelServidor(cn, tx)
 
                     Dim id As Integer

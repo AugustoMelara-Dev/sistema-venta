@@ -253,22 +253,21 @@ Public Module Caja
         If Not f.IsNull("efectivo_contado") Then r.Contado = Convert.ToDecimal(f("efectivo_contado"))
         r.Nota = Convert.ToString(f("nota"))
 
+        ' Una venta anulada en un turno posterior sigue contando como vendida en este: el corte de
+        ' un turno cerrado no cambia. La devolución queda en el turno que la anuló.
+        Const AnuladaAqui As String = "(v.estado = 'Anulada' AND (v.anulada_turno_id IS NULL OR v.anulada_turno_id = v.turno_id))"
         For Each v As DataRow In BD.ConsultarEn(cn, tx,
-            "SELECT metodo_pago, " &
-            "  (estado = 'Anulada' AND (anulada_turno_id IS NULL OR anulada_turno_id = turno_id)) AS anulada_aqui, " &
-            "  COUNT(*) AS n, SUM(total) AS total " &
-            "FROM ventas WHERE turno_id = @id GROUP BY metodo_pago, anulada_aqui",
+            "SELECT " & AnuladaAqui & " AS anulada_aqui, COUNT(*) AS n FROM ventas v WHERE v.turno_id = @id GROUP BY anulada_aqui",
             "@id", turnoId).Rows
-            ' Una venta anulada en un turno posterior sigue contando como vendida en este:
-            ' el corte de un turno cerrado no cambia. La devolución queda en el turno que la anuló.
-            Dim n As Integer = Convert.ToInt32(v("n"))
-            If Convert.ToInt64(v("anulada_aqui")) = 1 Then
-                r.Anuladas += n
-                Continue For
-            End If
-            r.Ventas += n
+            If Convert.ToInt64(v("anulada_aqui")) = 1 Then r.Anuladas += Convert.ToInt32(v("n")) Else r.Ventas += Convert.ToInt32(v("n"))
+        Next
+        ' Montos por forma de pago (una venta mixta reparte su total entre varias).
+        For Each v As DataRow In BD.ConsultarEn(cn, tx,
+            "SELECT p.metodo, SUM(p.monto) AS total FROM ventas v JOIN pagos p ON p.venta_id = v.id " &
+            "WHERE v.turno_id = @id AND NOT " & AnuladaAqui & " GROUP BY p.metodo",
+            "@id", turnoId).Rows
             Dim monto As Decimal = Convert.ToDecimal(v("total"))
-            Select Case Convert.ToString(v("metodo_pago")).ToLowerInvariant()
+            Select Case Convert.ToString(v("metodo")).ToLowerInvariant()
                 Case "tarjeta" : r.VentasTarjeta += monto
                 Case "transferencia" : r.VentasTransferencia += monto
                 Case Else : r.VentasEfectivo += monto

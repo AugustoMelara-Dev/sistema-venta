@@ -17,6 +17,33 @@ Public Class LineaVenta
     End Property
 End Class
 
+''' <summary>
+''' Una parte del pago de una venta. En una venta mixta hay varias (por ejemplo, una parte con
+''' tarjeta y el resto en efectivo). En efectivo, Monto es lo que se recibió (puede pasar del
+''' total: la diferencia es el cambio); al guardarse queda solo lo que se aplicó a la venta.
+''' </summary>
+Public Class PagoVenta
+    Public Metodo As String = "Efectivo"
+    Public Monto As Decimal
+    ''' <summary>Voucher, últimos dígitos de la tarjeta o número de la transferencia (opcional).</summary>
+    Public Referencia As String = ""
+
+    Public Sub New()
+    End Sub
+
+    Public Sub New(metodo As String, monto As Decimal, Optional referencia As String = "")
+        Me.Metodo = metodo
+        Me.Monto = monto
+        Me.Referencia = If(referencia, "")
+    End Sub
+
+    Public ReadOnly Property EsEfectivo As Boolean
+        Get
+            Return String.Equals(Metodo, "Efectivo", StringComparison.OrdinalIgnoreCase)
+        End Get
+    End Property
+End Class
+
 ''' <summary>Todos los datos que lleva un ticket de venta.</summary>
 Public Class DatosTicket
     Public Numero As Integer
@@ -40,8 +67,13 @@ Public Class DatosTicket
     Public Total As Decimal
     Public Recibido As Decimal
     Public Cambio As Decimal
-    ''' <summary>Efectivo, Tarjeta o Transferencia.</summary>
+    ''' <summary>Efectivo, Tarjeta, Transferencia o Mixto (si se pagó con varias formas).</summary>
     Public MetodoPago As String = "Efectivo"
+    ''' <summary>
+    ''' Partes del pago. Vacío = todo con MetodoPago (y en efectivo, lo recibido es Recibido). Al
+    ''' guardar, el servidor la llena con lo que se aplicó a la venta.
+    ''' </summary>
+    Public Pagos As New List(Of PagoVenta)()
     ''' <summary>Completada o Anulada.</summary>
     Public Estado As String = "Completada"
     ''' <summary>
@@ -310,10 +342,21 @@ Public NotInheritable Class ImpresorTicket
             r.Add(New RenglonTicket(DosColumnas("TOTAL", total, c), True, False))
         End If
         If f IsNot Nothing Then AgregarEnvuelto(r, "Son: " & Letras.Monto(t.Total), c)
-        r.Add(New RenglonTicket(DosColumnas("Forma de pago:", t.MetodoPago, c)))
-        If String.Equals(t.MetodoPago, "Efectivo", StringComparison.OrdinalIgnoreCase) Then
-            r.Add(New RenglonTicket(DosColumnas("Recibido:", Dinero(t.Recibido), c)))
-            r.Add(New RenglonTicket(DosColumnas("Cambio:", Dinero(t.Cambio), c)))
+        If t.Pagos.Count > 1 Then
+            ' Pago mixto: cada parte con su forma de pago (y su referencia, si la tiene).
+            r.Add(New RenglonTicket("Formas de pago:"))
+            For Each p As PagoVenta In t.Pagos
+                Dim monto As Decimal = If(p.EsEfectivo, p.Monto + t.Cambio, p.Monto)
+                r.Add(New RenglonTicket(DosColumnas("  " & p.Metodo & If(p.Referencia <> "", " " & p.Referencia, ""), Dinero(monto), c)))
+            Next
+            If t.Pagos.Any(Function(p) p.EsEfectivo) Then r.Add(New RenglonTicket(DosColumnas("Cambio:", Dinero(t.Cambio), c)))
+        Else
+            Dim referencia As String = If(t.Pagos.Count = 1, t.Pagos(0).Referencia, "")
+            r.Add(New RenglonTicket(DosColumnas("Forma de pago:", t.MetodoPago & If(referencia <> "", " " & referencia, ""), c)))
+            If String.Equals(t.MetodoPago, "Efectivo", StringComparison.OrdinalIgnoreCase) Then
+                r.Add(New RenglonTicket(DosColumnas("Recibido:", Dinero(t.Recibido), c)))
+                r.Add(New RenglonTicket(DosColumnas("Cambio:", Dinero(t.Cambio), c)))
+            End If
         End If
         r.Add(New RenglonTicket(raya))
         AgregarCentrado(r, "Artículos: " & articulos.ToString(), c)

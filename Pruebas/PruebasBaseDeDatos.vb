@@ -1623,4 +1623,126 @@ Public Class PruebasBaseDeDatos
         End Try
     End Sub
 
+    ' ------------------------------------------------------------------ pagos mixtos y ventas en espera
+
+    Private Shared Function VentaMixta(codigo As String, ParamArray pagos() As PagoVenta) As DatosTicket
+        Dim t As DatosTicket = Venta(codigo, 2, 100D)          ' total 230
+        t.MetodoPago = Ventas.MetodoMixto
+        t.Pagos = pagos.ToList()
+        t.Recibido = pagos.Sum(Function(p) p.Monto)
+        Return t
+    End Function
+
+    <TestMethod>
+    Public Sub UnPagoMixto_RepartePorFormaYElCorteSoloCuentaElEfectivo()
+        CajaNueva(1000D)
+        Dim a As String = NuevoProducto(10)
+        Dim t As DatosTicket = VentaMixta(a, New PagoVenta("Tarjeta", 150D, "VOU-123"), New PagoVenta("Efectivo", 100D))
+        Dim numero As Integer = Ventas.Guardar(t, "")
+        Assert.AreEqual(Ventas.MetodoMixto, t.MetodoPago)
+        Assert.AreEqual(20D, t.Cambio)                                  ' 100 en efectivo para 80 que faltaban
+        Dim guardados As List(Of PagoVenta) = Ventas.PagosDe(numero)
+        Assert.AreEqual(2, guardados.Count)
+        Assert.AreEqual(80D, guardados.Single(Function(p) p.EsEfectivo).Monto)
+        Assert.AreEqual(150D, guardados.Single(Function(p) p.Metodo = "Tarjeta").Monto)
+        Assert.AreEqual(230D, guardados.Sum(Function(p) p.Monto))
+        Dim r As ResumenTurno = Caja.Resumen(Caja.TurnoAbiertoId())
+        Assert.AreEqual(80D, r.VentasEfectivo)
+        Assert.AreEqual(150D, r.VentasTarjeta)
+        Assert.AreEqual(1080D, r.Esperado)
+        ' El ticket muestra cada forma de pago con su referencia y el cambio.
+        Dim renglones As List(Of RenglonTicket) = ImpresorTicket.Componer(Ventas.Cargar(numero))
+        Assert.IsTrue(renglones.Any(Function(x) x.Texto.Contains("VOU-123")))
+        Assert.IsTrue(renglones.Any(Function(x) x.Texto.StartsWith("Cambio:") AndAlso x.Texto.Contains(ImpresorTicket.Dinero(20D))))
+    End Sub
+
+    <TestMethod>
+    Public Sub UnPagoMixtoMalArmado_SeRechaza()
+        CajaNueva(0D)
+        Dim a As String = NuevoProducto(10)
+        Dim antes As Long = Contar("SELECT COUNT(*) FROM ventas")
+        ' Con tarjeta no se paga más que el total.
+        Assert.ThrowsException(Of InvalidOperationException)(Sub() Ventas.Guardar(VentaMixta(a, New PagoVenta("Tarjeta", 300D)), ""))
+        ' Lo que se paga no cubre el total.
+        Assert.ThrowsException(Of InvalidOperationException)(Sub() Ventas.Guardar(VentaMixta(a, New PagoVenta("Tarjeta", 100D), New PagoVenta("Efectivo", 50D)), ""))
+        ' Efectivo de más cuando la tarjeta ya cubre todo.
+        Assert.ThrowsException(Of InvalidOperationException)(Sub() Ventas.Guardar(VentaMixta(a, New PagoVenta("Tarjeta", 230D), New PagoVenta("Efectivo", 50D)), ""))
+        ' Forma de pago desconocida o monto cero.
+        Assert.ThrowsException(Of ArgumentException)(Sub() Ventas.Guardar(VentaMixta(a, New PagoVenta("Cheque", 230D)), ""))
+        Assert.ThrowsException(Of ArgumentException)(Sub() Ventas.Guardar(VentaMixta(a, New PagoVenta("Tarjeta", 0D), New PagoVenta("Efectivo", 230D)), ""))
+        Assert.AreEqual(antes, Contar("SELECT COUNT(*) FROM ventas"))
+        Assert.AreEqual(10L, Stock(a))
+    End Sub
+
+    <TestMethod>
+    Public Sub AlAnularUnaVentaMixtaDeOtroTurno_SoloSaleElEfectivo()
+        CajaNueva(500D)
+        Dim a As String = NuevoProducto(10)
+        Dim numero As Integer = Ventas.Guardar(VentaMixta(a, New PagoVenta("Transferencia", 150D, "TR-9"), New PagoVenta("Efectivo", 80D)), "")
+        CajaNueva(200D)
+        Ventas.Anular(numero, "Cliente se arrepintió")
+        Dim r As ResumenTurno = Caja.Resumen(Caja.TurnoAbiertoId())
+        Assert.AreEqual(80D, r.Salidas)
+        Assert.AreEqual(120D, r.Esperado)
+    End Sub
+
+    <TestMethod>
+    Public Sub UnaDevolucionDeVentaMixta_SaleEnEfectivoSiAlcanza()
+        CajaNueva(1000D)
+        Dim a As String = NuevoProducto(10)
+        ' 200 en efectivo y 30 con tarjeta: devolver 115 sale en efectivo.
+        Dim v1 As Integer = Ventas.Guardar(VentaMixta(a, New PagoVenta("Tarjeta", 30D), New PagoVenta("Efectivo", 200D)), "")
+        Dim d1 As ResultadoDevolucion = Devoluciones.Registrar(v1, {New LineaDevolucion() With {.DetalleId = Linea(v1, a), .Cantidad = 1}}, "Defecto")
+        Assert.AreEqual("Efectivo", d1.MetodoPago)
+        ' 80 en efectivo y 150 con tarjeta: devolver 115 no alcanza en efectivo, va a la tarjeta.
+        Dim v2 As Integer = Ventas.Guardar(VentaMixta(a, New PagoVenta("Tarjeta", 150D), New PagoVenta("Efectivo", 80D)), "")
+        Dim d2 As ResultadoDevolucion = Devoluciones.Registrar(v2, {New LineaDevolucion() With {.DetalleId = Linea(v2, a), .Cantidad = 1}}, "Defecto")
+        Assert.AreEqual("Tarjeta", d2.MetodoPago)
+        Dim r As ResumenTurno = Caja.Resumen(Caja.TurnoAbiertoId())
+        Assert.AreEqual(115D, r.Devoluciones)                     ' solo la de efectivo sale del cajón
+    End Sub
+
+    <TestMethod>
+    Public Sub LasVentasDeAntes_TienenSuFormaDePagoEnLaTablaPagos()
+        Dim numero As Integer = Ventas.Guardar(Venta(NuevoProducto(5), 1, 100D), "")
+        ' Simula una venta de una versión anterior (sin filas en pagos).
+        BD.Ejecutar("DELETE FROM pagos WHERE venta_id = @v", "@v", numero)
+        Using cn As MySql.Data.MySqlClient.MySqlConnection = BD.Abrir()
+            BD.CompletarAjustes(cn)
+        End Using
+        Dim p As List(Of PagoVenta) = Ventas.PagosDe(numero)
+        Assert.AreEqual(1, p.Count)
+        Assert.AreEqual("Efectivo", p(0).Metodo)
+        Assert.AreEqual(115D, p(0).Monto)
+    End Sub
+
+    <TestMethod>
+    Public Sub UnaVentaEnEspera_SeRetomaUnaSolaVez()
+        Dim a As String = NuevoProducto(10)
+        Dim b As String = NuevoProducto(10)
+        Dim id As Integer = VentasEnEspera.Guardar({New KeyValuePair(Of String, Integer)(a, 2), New KeyValuePair(Of String, Integer)(b, 1)}, "", "Señora de azul", 345D)
+        Assert.IsTrue(VentasEnEspera.Lista().Rows.Cast(Of DataRow)().Any(Function(f) Convert.ToInt32(f(0)) = id))
+        ' Dos cajas la quieren retomar a la vez: solo una la recibe.
+        Dim tomadas As Integer = EnParalelo(4, Sub(n) If VentasEnEspera.Retomar(id) Is Nothing Then Throw New InvalidOperationException("ya la tomó otra"))
+        Assert.AreEqual(1, tomadas)
+        Assert.IsNull(VentasEnEspera.Retomar(id))
+        Assert.ThrowsException(Of ArgumentException)(Sub() VentasEnEspera.Guardar({}, "", "", 0D))
+        ' Un contador (no vende) no deja ventas en espera.
+        Usuario("contador-prueba", "contador-prueba", Roles.Contador)
+        Seguridad.UsuarioActual = "contador-prueba"
+        Seguridad.TipoActual = Roles.Contador
+        Assert.ThrowsException(Of UnauthorizedAccessException)(Sub() VentasEnEspera.Guardar({New KeyValuePair(Of String, Integer)(a, 1)}, "", "", 0D))
+    End Sub
+
+    <TestMethod>
+    Public Sub LaVentaEnEsperaGuardaCodigoYCantidad()
+        Dim a As String = NuevoProducto(10)
+        Dim id As Integer = VentasEnEspera.Guardar({New KeyValuePair(Of String, Integer)(a, 3)}, "CL001", "", 345D)
+        Dim v As VentaEnEspera = VentasEnEspera.Retomar(id)
+        Assert.AreEqual("CL001", v.ClienteCodigo)
+        Assert.AreEqual(1, v.Lineas.Count)
+        Assert.AreEqual(a, v.Lineas(0).Key)
+        Assert.AreEqual(3, v.Lineas(0).Value)
+    End Sub
+
 End Class
