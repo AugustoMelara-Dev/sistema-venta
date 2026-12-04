@@ -141,6 +141,18 @@ Versión 6. `proveedores` (nombre, RTN, teléfono, contacto, `activo`). Cada com
 
 Versión 7. La cuenta de crédito de cada cliente: `cliente_codigo`, `fecha`, `tipo` (`Cargo`, `Abono`, `Anulación`, `Devolución`), `monto` (positivo los cargos, negativo lo demás), `venta_id`, `referencia`, `metodo` del abono, `usuario` y `turno_id`. El saldo es `SUM(monto)`. `clientes.limite_credito` es el límite (0 = sin crédito). Una venta al crédito guarda en `pagos` el método `Crédito` y el cargo en la misma transacción, con el cliente bloqueado (`FOR UPDATE`) para que dos cajas no pasen juntas del límite. Un abono en efectivo también es una `Entrada` en `movimientos_caja` del turno abierto.
 
+### `cotizaciones` y `detalle_cotizacion`
+
+Versión 8. Cada cotización guarda fecha, `vence`, cliente (opcional), nota, subtotal, impuesto, total, las tasas con que se calculó y el usuario; sus productos van en `detalle_cotizacion` con el precio y el tipo de impuesto del día. No tocan el stock ni la caja.
+
+### `apartados`, `detalle_apartado` y `abonos_apartado`
+
+Versión 8. Un apartado (`estado` `Pendiente`, `Entregado` o `Cancelado`) es de un cliente, tiene `vence`, el total y las tasas del día, y al entregarse el `venta_id` de la venta que se hizo. `detalle_apartado` guarda precio, impuesto y si el producto llevaba stock (`controla_stock`): ese stock se descuenta al apartar (kardex `Apartado`) y vuelve al cancelar (`Apartado cancelado`). `abonos_apartado` guarda cada abono (monto, forma, referencia, usuario, turno); un abono en efectivo también es una `Entrada` en `movimientos_caja`, y la devolución al cancelar es un abono negativo y una `Salida`. La venta de la entrega se paga con el método `Apartado` (en `pagos`): no descuenta otra vez el stock y en el corte no suma al efectivo. Si esa venta se anula, el apartado vuelve a `Pendiente` con su mercadería guardada.
+
+### `pagos_proveedor`
+
+Versión 8. Pagos a proveedores (monto, forma, referencia, usuario, turno). Lo que se le debe a un proveedor es la suma de sus compras con `compras.al_credito = 1` que no están anuladas menos sus pagos. Un pago en efectivo también es una `Salida` en `movimientos_caja`.
+
 ### `codigos_producto`
 
 Otros códigos de barras de un producto (versión 5): `codigo` (VARCHAR(64), clave primaria) y `producto_codigo`. La caja busca primero en `productos.codigo` y `productos.codigo_barras` y después aquí; ningún código se repite entre las dos tablas. Al eliminar un producto se borran sus códigos.
@@ -388,11 +400,11 @@ Al iniciar, `BD.AsegurarEsquema`:
 | `bitacora` | `anterior`, `huella` |
 | `fiscal_documentos` | `devolucion_id`, `documento_referencia` |
 
-La versión 3 además crea `roles_permisos`, `bitacora_cadena`, `cajas`, `devoluciones`, `detalle_devolucion` y `cola_impresion`, agrega `ventas.exento_documento` y `detalle_venta.devuelto`, cambia el índice único de `fiscal_documentos` (`uq_fiscal_venta` por `uq_fiscal_documento`, para que una venta tenga varias notas de crédito) y carga los permisos de fábrica de cada rol una sola vez. La versión 4 crea `pagos` (y completa las ventas anteriores) y `ventas_espera`. La versión 5 agrega `controla_stock`, `precio_mayoreo` y `mayoreo_desde` a `productos` y crea `codigos_producto`. La versión 6 crea `proveedores`, `compras` y `detalle_compra` y agrega `detalle_venta.costo`. La versión 7 agrega `clientes.limite_credito` y crea `cuenta_cliente`.
+La versión 3 además crea `roles_permisos`, `bitacora_cadena`, `cajas`, `devoluciones`, `detalle_devolucion` y `cola_impresion`, agrega `ventas.exento_documento` y `detalle_venta.devuelto`, cambia el índice único de `fiscal_documentos` (`uq_fiscal_venta` por `uq_fiscal_documento`, para que una venta tenga varias notas de crédito) y carga los permisos de fábrica de cada rol una sola vez. La versión 4 crea `pagos` (y completa las ventas anteriores) y `ventas_espera`. La versión 5 agrega `controla_stock`, `precio_mayoreo` y `mayoreo_desde` a `productos` y crea `codigos_producto`. La versión 6 crea `proveedores`, `compras` y `detalle_compra` y agrega `detalle_venta.costo`. La versión 7 agrega `clientes.limite_credito` y crea `cuenta_cliente`. La versión 8 crea `cotizaciones`, `detalle_cotizacion`, `apartados`, `detalle_apartado`, `abonos_apartado` y `pagos_proveedor` y agrega `compras.al_credito`.
 
 Los índices nuevos se agregan consultando `information_schema.STATISTICS`. Las migraciones solo agregan; nunca borran ni renombran columnas.
 
-La migración corre bajo un candado de MySQL (`GET_LOCK`): si varias cajas abren a la vez el programa nuevo, migran de a una. Al terminar se anota `esquema.version` en `ajustes` (hoy, 7). Un programa con una versión menor que la de la base no migra ni vende, y pide instalar la versión nueva. También se crean `venta.impuesto` y `venta.descuento` con los valores del `config.ini` de la primera caja que migra.
+La migración corre bajo un candado de MySQL (`GET_LOCK`): si varias cajas abren a la vez el programa nuevo, migran de a una. Al terminar se anota `esquema.version` en `ajustes` (hoy, 8). Un programa con una versión menor que la de la base no migra ni vende, y pide instalar la versión nueva. También se crean `venta.impuesto` y `venta.descuento` con los valores del `config.ini` de la primera caja que migra.
 
 ## Copias de seguridad
 

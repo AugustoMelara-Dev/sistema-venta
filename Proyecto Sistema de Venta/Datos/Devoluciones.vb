@@ -105,6 +105,8 @@ Public Module Devoluciones
                     Dim tasaE As Decimal = Convert.ToDecimal(fv("impuesto_especial_porc"))
                     Dim tot As TotalesVenta = TotalesVenta.Calcular(devueltas, descPorc, tasaG, tasaE)
                     Dim metodo As String = Convert.ToString(fv("metodo_pago"))
+                    ' Un apartado entregado se pagó con abonos: se devuelve en efectivo.
+                    If String.Equals(metodo, Ventas.MetodoApartado, StringComparison.OrdinalIgnoreCase) Then metodo = "Efectivo"
                     If String.Equals(metodo, Ventas.MetodoMixto, StringComparison.OrdinalIgnoreCase) Then
                         ' Venta pagada con varias formas: se devuelve en efectivo mientras alcance lo
                         ' que se pagó en efectivo (menos lo ya devuelto así); si no, por la otra forma

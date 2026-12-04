@@ -202,7 +202,7 @@ Public Class ReporteVentas
                 porMetodo(Convert.ToString(fila("metodo"))) = Convert.ToDecimal(fila("monto"))
             Next
             Dim partes As New List(Of String)()
-            For Each m As String In Ventas.MetodosPago.Concat({Ventas.MetodoCredito})
+            For Each m As String In Ventas.MetodosPago.Concat({Ventas.MetodoCredito, Ventas.MetodoApartado})
                 Dim v As Decimal = 0D
                 porMetodo.TryGetValue(m, v)
                 If v <> 0 Then partes.Add(m & " " & ImpresorTicket.Dinero(v))

@@ -2052,12 +2052,12 @@ Public Class PruebasBaseDeDatos
     End Sub
 
     <TestMethod>
-    Public Sub ElLibroDeReportes_TraeSusSeisHojas()
+    Public Sub ElLibroDeReportes_TraeSusNueveHojas()
         Dim archivo As String = IO.Path.Combine(_carpetaCopias, "reportes-" & Guid.NewGuid().ToString("N") & ".xlsx")
         IO.Directory.CreateDirectory(_carpetaCopias)
         Reportes.GuardarExcel(archivo, DateTime.Today.AddDays(-7), DateTime.Today)
         Using zip As New IO.Compression.ZipArchive(IO.File.OpenRead(archivo), IO.Compression.ZipArchiveMode.Read)
-            For i As Integer = 1 To 6
+            For i As Integer = 1 To 9
                 Assert.IsNotNull(zip.GetEntry("xl/worksheets/sheet" & i & ".xml"), "Falta la hoja " & i)
             Next
         End Using
@@ -2163,6 +2163,127 @@ Public Class PruebasBaseDeDatos
         Seguridad.UsuarioActual = "cajero"
         Seguridad.TipoActual = Roles.Cajero
         Assert.ThrowsException(Of UnauthorizedAccessException)(Sub() Credito.PonerLimite(cliente, 5000D))
+    End Sub
+
+    ' ------------------------------------------------------------------ cotizaciones, apartados y cuentas por pagar (lote 6)
+
+    Private Shared Function Lineas(codigo As String, cantidad As Integer) As List(Of KeyValuePair(Of String, Integer))
+        Return New List(Of KeyValuePair(Of String, Integer)) From {New KeyValuePair(Of String, Integer)(codigo, cantidad)}
+    End Function
+
+    <TestMethod>
+    Public Sub UnaCotizacion_GuardaLosPreciosDelDia_YNoTocaElStock()
+        Dim a As String = NuevoProducto(5)
+        Dim cliente As String = ClienteCredito(0D)
+        Dim n As Integer = Cotizaciones.Guardar(Lineas(a, 2), cliente, "Precio por volumen")
+        Assert.AreEqual(5, Stock(a))
+        BD.Ejecutar("UPDATE productos SET precio = 150 WHERE codigo = @c", "@c", a)
+        Dim c As Cotizacion = Cotizaciones.Cargar(n)
+        Assert.AreEqual(230D, c.Ticket.Total, "La cotización conserva el precio del día")
+        Assert.AreEqual(100D, c.Ticket.Lineas(0).Precio)
+        Assert.AreEqual(cliente, c.ClienteCodigo)
+        Assert.AreEqual(DateTime.Today.AddDays(15), c.Vence)
+        Assert.IsTrue(Cotizaciones.Componer(c).Any(Function(r) r.Texto.Contains("COTIZACIÓN")))
+        Assert.ThrowsException(Of ArgumentException)(Function() Cotizaciones.Guardar(Lineas(a, 0), "", ""))
+        Assert.ThrowsException(Of InvalidOperationException)(Function() Cotizaciones.Guardar(Lineas(a, 1), "NOEXISTE", ""))
+    End Sub
+
+    <TestMethod>
+    Public Sub UnApartado_GuardaLaMercaderia_LosAbonosEntranALaCaja_YAlEntregarSeVende()
+        CajaNueva(0D)
+        Dim a As String = NuevoProducto(10)
+        Dim cliente As String = ClienteCredito(0D)
+        Dim id As Integer = Apartados.Crear(cliente, Lineas(a, 2), 100D, "Efectivo")
+        Assert.AreEqual(8, Stock(a), "Lo apartado ya no está disponible")
+        Assert.AreEqual(1L, Contar("SELECT COUNT(*) FROM movimientos_inventario WHERE producto_codigo = @c AND tipo = 'Apartado' AND cantidad = -2", "@c", a))
+        Assert.AreEqual(100D, Caja.Resumen(Caja.TurnoAbiertoId()).Esperado, "El anticipo en efectivo entra al cajón")
+        ' Con un precio nuevo, el apartado conserva el suyo.
+        BD.Ejecutar("UPDATE productos SET precio = 150 WHERE codigo = @c", "@c", a)
+        Dim ap As Apartado = Apartados.Cargar(id)
+        Assert.AreEqual(230D, ap.Total)
+        Assert.AreEqual(130D, ap.Saldo)
+        ' No se entrega sin pagar todo, ni se abona de más.
+        Assert.ThrowsException(Of InvalidOperationException)(Function() Apartados.Entregar(id))
+        Assert.ThrowsException(Of InvalidOperationException)(Function() Apartados.Abonar(id, 130.01D, "Efectivo"))
+        Assert.AreEqual(30D, Apartados.Abonar(id, 100D, "Tarjeta", "VOU-1"))
+        Assert.AreEqual(0D, Apartados.Abonar(id, 30D, "Efectivo"))
+        Assert.AreEqual(130D, Caja.Resumen(Caja.TurnoAbiertoId()).Esperado, "Con tarjeta no entra al cajón")
+        Dim t As DatosTicket = Apartados.Entregar(id)
+        Assert.IsTrue(t.Numero > 0)
+        Assert.AreEqual(230D, t.Total)
+        Assert.AreEqual(8, Stock(a), "No se descuenta dos veces")
+        Assert.AreEqual(0L, Contar("SELECT COUNT(*) FROM movimientos_inventario WHERE producto_codigo = @c AND tipo = 'Venta'", "@c", a))
+        Assert.AreEqual(Ventas.MetodoApartado, Convert.ToString(BD.Escalar("SELECT metodo FROM pagos WHERE venta_id = @v", "@v", t.Numero)))
+        Assert.AreEqual(Apartados.Entregado, Apartados.Cargar(id).Estado)
+        Assert.ThrowsException(Of InvalidOperationException)(Function() Apartados.Entregar(id))
+        Dim r As ResumenTurno = Caja.Resumen(Caja.TurnoAbiertoId())
+        Assert.AreEqual(230D, r.VentasApartado)
+        Assert.AreEqual(0D, r.VentasEfectivo)
+        Assert.AreEqual(130D, r.Esperado, "La entrega no vuelve a sumar efectivo")
+        ' Sin cliente, sin anticipo o sin stock, no se aparta.
+        Assert.ThrowsException(Of InvalidOperationException)(Function() Apartados.Crear("", Lineas(a, 1), 10D, "Efectivo"))
+        Assert.ThrowsException(Of ArgumentException)(Function() Apartados.Crear(cliente, Lineas(a, 1), 0D, "Efectivo"))
+        Assert.ThrowsException(Of InvalidOperationException)(Function() Apartados.Crear(cliente, Lineas(a, 9), 10D, "Efectivo"))
+        Assert.AreEqual(8, Stock(a))
+        ' La forma "Apartado" no sirve para una venta normal.
+        Dim normal As DatosTicket = Venta(a, 1, 150D)
+        normal.MetodoPago = Ventas.MetodoApartado
+        Assert.ThrowsException(Of InvalidOperationException)(Function() Ventas.Guardar(normal, cliente))
+    End Sub
+
+    <TestMethod>
+    Public Sub AnularLaEntrega_ReabreElApartado_YCancelarloDevuelveStockYDinero()
+        CajaNueva(0D)
+        Dim a As String = NuevoProducto(10)
+        Dim cliente As String = ClienteCredito(0D)
+        Dim id As Integer = Apartados.Crear(cliente, Lineas(a, 2), 230D, "Efectivo")
+        Dim t As DatosTicket = Apartados.Entregar(id)
+        Ventas.Anular(t.Numero, "Se entregó al cliente equivocado")
+        Assert.AreEqual(Apartados.Pendiente, Apartados.Cargar(id).Estado)
+        Assert.AreEqual(8, Stock(a), "La mercadería vuelve a quedar apartada")
+        ' Cancelar devolviendo el dinero: vuelve el stock y sale el efectivo.
+        Apartados.Cancelar(id, True, "Ya no lo quiere")
+        Assert.AreEqual(10, Stock(a))
+        Assert.AreEqual(Apartados.Cancelado, Apartados.Cargar(id).Estado)
+        Assert.AreEqual(0D, Apartados.Cargar(id).Pagado)
+        Assert.AreEqual(0D, Caja.Resumen(Caja.TurnoAbiertoId()).Esperado)
+        Assert.ThrowsException(Of InvalidOperationException)(Sub() Apartados.Cancelar(id, True, "Otra vez"))
+        ' Cancelar sin devolver: la tienda conserva el anticipo.
+        Dim otro As Integer = Apartados.Crear(cliente, Lineas(a, 1), 50D, "Efectivo")
+        Apartados.Cancelar(otro, False, "Venció el plazo")
+        Assert.AreEqual(10, Stock(a))
+        Assert.AreEqual(50D, Caja.Resumen(Caja.TurnoAbiertoId()).Esperado)
+        ' Un cajero no cancela apartados.
+        Dim tercero As Integer = Apartados.Crear(cliente, Lineas(a, 1), 10D, "Efectivo")
+        Seguridad.UsuarioActual = "cajero"
+        Seguridad.TipoActual = Roles.Cajero
+        Assert.ThrowsException(Of UnauthorizedAccessException)(Sub() Apartados.Cancelar(tercero, False, "x"))
+    End Sub
+
+    <TestMethod>
+    Public Sub UnaCompraAlCredito_QuedaPorPagar_YElPagoEnEfectivoSaleDelCajon()
+        CajaNueva(500D)
+        Dim prov As Integer = ProveedorPrueba()
+        Dim a As String = NuevoProducto(0)
+        Compras.Registrar(prov, "F-1", New List(Of LineaCompra) From {New LineaCompra(a, 10, 30D)}, "", True)
+        Dim contado As Integer = Compras.Registrar(prov, "F-2", New List(Of LineaCompra) From {New LineaCompra(a, 1, 30D)})
+        Dim anulada As Integer = Compras.Registrar(prov, "F-3", New List(Of LineaCompra) From {New LineaCompra(a, 2, 50D)}, "", True)
+        Assert.AreEqual(400D, CuentasPorPagar.Saldo(prov))
+        Compras.Anular(anulada, "Factura repetida")
+        Assert.AreEqual(300D, CuentasPorPagar.Saldo(prov), "Lo de contado y lo anulado no se debe")
+        Assert.AreEqual(200D, CuentasPorPagar.Pagar(prov, 100D, "Efectivo"))
+        Assert.AreEqual(400D, Caja.Resumen(Caja.TurnoAbiertoId()).Esperado, "El pago en efectivo sale del cajón")
+        Assert.AreEqual(0D, CuentasPorPagar.Pagar(prov, 200D, "Transferencia", "TR-55"))
+        Assert.AreEqual(400D, Caja.Resumen(Caja.TurnoAbiertoId()).Esperado)
+        Assert.ThrowsException(Of InvalidOperationException)(Function() CuentasPorPagar.Pagar(prov, 1D, "Transferencia"))
+        Dim estado As DataTable = CuentasPorPagar.EstadoDeCuenta(prov)
+        Assert.AreEqual(3, estado.Rows.Count)
+        Assert.AreEqual(0D, Convert.ToDecimal(estado.Rows(2)("Saldo")))
+        Assert.IsFalse(CuentasPorPagar.Resumen().Rows.Cast(Of DataRow)().Any(Function(f) Convert.ToInt32(f("Id")) = prov))
+        Assert.IsTrue(Contar("SELECT COUNT(*) FROM compras WHERE id = @id AND al_credito = 0", "@id", contado) = 1)
+        Seguridad.UsuarioActual = "cajero"
+        Seguridad.TipoActual = Roles.Cajero
+        Assert.ThrowsException(Of UnauthorizedAccessException)(Function() CuentasPorPagar.Pagar(prov, 1D, "Efectivo"))
     End Sub
 
 End Class

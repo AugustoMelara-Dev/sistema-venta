@@ -110,6 +110,8 @@ Public Class DatosTicket
     Public EsCopia As Boolean
     ''' <summary>True para la vista previa de un carrito que todavía no se cobró.</summary>
     Public EsVistaPrevia As Boolean
+    ''' <summary>Apartado que se entrega con esta venta (0 = venta normal). Ver Apartados.Entregar.</summary>
+    Public ApartadoId As Integer
 
     ''' <summary>Copia los montos calculados (incluido el desglose por tipo de impuesto).</summary>
     Public Sub PonerTotales(tot As TotalesVenta, tasaGeneral As Decimal, tasaEspecial As Decimal)

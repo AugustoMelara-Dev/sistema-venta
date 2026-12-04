@@ -102,6 +102,132 @@ Public Class PuntoDeVenta
         Dim tip As New ToolTip()
         tip.SetToolTip(_btnEspera, "Con productos: deja la venta en espera y atiende al siguiente. Sin productos: retoma una venta en espera.")
         Tema.Aplicar(_btnEspera)
+
+        ' "Cotizar / apartar" a su lado: un menú con cotizaciones y apartados.
+        _btnMas = New Button() With {.Text = "Cotizar / apartar (F10)", .FlatStyle = buttonNuevo.FlatStyle, .Font = buttonNuevo.Font,
+                                     .UseVisualStyleBackColor = False, .BackColor = buttonNuevo.BackColor, .ForeColor = buttonNuevo.ForeColor,
+                                     .Anchor = buttonNuevo.Anchor, .TabIndex = buttonNuevo.TabIndex + 2,
+                                     .AccessibleName = "Cotizaciones y apartados"}
+        _btnMas.FlatAppearance.BorderColor = buttonNuevo.FlatAppearance.BorderColor
+        _btnMas.SetBounds(_btnEspera.Right + (buttonNuevo.Left - btneliminar.Right), buttonNuevo.Top, buttonNuevo.Width + buttonNuevo.Width * 3 \ 10, buttonNuevo.Height)
+        buttonNuevo.Parent.Controls.Add(_btnMas)
+        AddHandler _btnMas.Click, Sub(s As Object, ev As EventArgs) MenuCotizarApartar()
+        tip.SetToolTip(_btnMas, "Guardar o cargar una cotización, apartar con anticipo y ver los apartados.")
+        Tema.Aplicar(_btnMas)
+    End Sub
+
+    Private _btnMas As Button
+
+    ''' <summary>Menú de cotizaciones y apartados (botón o F10).</summary>
+    Private Sub MenuCotizarApartar()
+        DataGridView1.EndEdit()
+        Dim m As New ContextMenuStrip()
+        Dim hay As Boolean = _carrito.Rows.Count > 0
+        m.Items.Add("Guardar el carrito como cotización…", Nothing, Sub() GuardarCotizacion()).Enabled = hay
+        m.Items.Add("Cargar una cotización…", Nothing, Sub() CargarCotizacion()).Enabled = Not hay
+        m.Items.Add(New ToolStripSeparator())
+        m.Items.Add("Apartar el carrito con un anticipo…", Nothing, Sub() Apartar()).Enabled = hay
+        m.Items.Add("Apartados: abonos, entregas y cancelaciones…", Nothing, Sub()
+                                                                              DialogoApartados.Mostrar(Me)
+                                                                              MostrarNumeroFactura()
+                                                                          End Sub)
+        m.Font = New Font("Segoe UI", 10.0F)
+        m.Show(_btnMas, New Point(0, _btnMas.Height))
+    End Sub
+
+    Private Function CodigosDelCarrito() As List(Of KeyValuePair(Of String, Integer))
+        Dim lineas As New List(Of KeyValuePair(Of String, Integer))()
+        For Each f As DataRow In _carrito.Rows
+            lineas.Add(New KeyValuePair(Of String, Integer)(Convert.ToString(f("Codigo")), Convert.ToInt32(f("Cantidad"))))
+        Next
+        Return lineas
+    End Function
+
+    ''' <summary>Imprime en la ticketera (o muestra en pantalla si no hay o no se quiere imprimir).</summary>
+    Private Sub ImprimirOMostrar(renglones As List(Of RenglonTicket), Optional abrirCajon As Boolean = False)
+        If chkImprimir.Checked Then
+            Try
+                ImpresorTicket.Imprimir(renglones, abrirCajon)
+                Return
+            Catch ex As Exception
+                Avisar("No se imprimió: " & BD.MensajeError(ex, "Revise la impresora."), False)
+            End Try
+        End If
+        ImpresorTicket.VistaPrevia(Me, renglones)
+    End Sub
+
+    Private Sub GuardarCotizacion()
+        If CarritoBloqueado() Then Return
+        Try
+            Dim nota As String = Ui.PedirTexto(Me, "Guardar cotización", "Nota para la cotización (opcional), por ejemplo: precio especial por volumen", 200)
+            If nota Is Nothing Then Return
+            Dim n As Integer = Cotizaciones.Guardar(CodigosDelCarrito(), TxtCodigoDC.Text, nota)
+            ImprimirOMostrar(Cotizaciones.Componer(Cotizaciones.Cargar(n)))
+            LimpiarVenta()
+            Avisar("Cotización N° " & n & " guardada. Para cobrarla después: Cotizar / apartar → Cargar una cotización.", True)
+        Catch ex As Exception
+            Avisar(BD.MensajeError(ex), False)
+        End Try
+        TxtCodigoP.Focus()
+    End Sub
+
+    Private Sub CargarCotizacion()
+        If CarritoBloqueado() Then Return
+        Try
+            Dim lista As DataTable = Cotizaciones.Lista()
+            If lista.Rows.Count = 0 Then
+                Avisar("No hay cotizaciones guardadas.", False)
+                Return
+            End If
+            Dim elegida As DataRow = Ui.ElegirFila(Me, "Cargar cotización", "Elija la cotización que el cliente va a comprar. Se cobra con los precios de hoy.", lista)
+            If elegida Is Nothing Then Return
+            Dim c As Cotizacion = Cotizaciones.Cargar(Convert.ToInt32(elegida(0)))
+            If c Is Nothing Then Return
+            Dim problemas As New List(Of String)()
+            For Each l As LineaVenta In c.Ticket.Lineas
+                Dim r As ResultadoLectura = AgregarProducto(l.Codigo, l.Cantidad)
+                If Not r.Ok Then problemas.Add(r.Mensaje)
+            Next
+            If c.ClienteCodigo <> "" Then
+                TxtCodigoDC.Text = c.ClienteCodigo
+                BtnBuscar.PerformClick()
+            End If
+            If _total <> c.Ticket.Total AndAlso problemas.Count = 0 Then
+                problemas.Add("El total de hoy es " & ImpresorTicket.Dinero(_total) & "; en la cotización era " & ImpresorTicket.Dinero(c.Ticket.Total) & " (cambió algún precio o impuesto).")
+            End If
+            If c.Vence < Date.Today Then problemas.Add("La cotización venció el " & c.Vence.ToString("dd/MM/yyyy") & ".")
+            If problemas.Count > 0 Then
+                MessageBox.Show("Se cargó la cotización N° " & c.Id & ", pero:" & vbCrLf & String.Join(vbCrLf, problemas), "Cotización",
+                                MessageBoxButtons.OK, MessageBoxIcon.Warning)
+            End If
+            Avisar("Cotización N° " & c.Id & " cargada en el carrito.", problemas.Count = 0)
+        Catch ex As Exception
+            Avisar(BD.MensajeError(ex), False)
+        End Try
+        TxtCodigoP.Focus()
+    End Sub
+
+    Private Sub Apartar()
+        If CarritoBloqueado() Then Return
+        If TxtCodigoDC.Text.Trim() = "" Then
+            Avisar("Para apartar, primero elija el cliente (F3).", False)
+            TxtCodigoDC.Focus()
+            Return
+        End If
+        Dim forma As String = If(Ventas.MetodosPago.Contains(_metodo), _metodo, "Efectivo")
+        Dim referencia As String = ""
+        Dim anticipo As Decimal? = Ui.PedirMonto(Me, "Apartar", "El total es " & ImpresorTicket.Dinero(_total) & ". ¿Cuánto deja de anticipo (" & forma.ToLowerInvariant() & ")?" & vbCrLf &
+                                                  "La mercadería se guarda por 30 días con el precio de hoy.", referencia, True, "", "Referencia (opcional)")
+        If Not anticipo.HasValue Then Return
+        Try
+            Dim id As Integer = Apartados.Crear(TxtCodigoDC.Text, CodigosDelCarrito(), anticipo.Value, forma, referencia)
+            ImprimirOMostrar(Apartados.Componer(Apartados.Cargar(id)), AppConfig.AbrirCajon AndAlso forma = "Efectivo")
+            LimpiarVenta()
+            Avisar("Apartado N° " & id & " guardado con un anticipo de " & ImpresorTicket.Dinero(anticipo.Value) & ".", True)
+        Catch ex As Exception
+            Avisar("No se apartó: " & BD.MensajeError(ex), False)
+        End Try
+        TxtCodigoP.Focus()
     End Sub
 
     ''' <summary>
@@ -1096,6 +1222,11 @@ Public Class PuntoDeVenta
             Case Keys.F11
                 e.Handled = True
                 ElegirPago(Ventas.MetodoCredito)
+            Case Keys.F10
+                ' F10 activaría el menú de Windows: se usa para cotizar o apartar.
+                e.Handled = True
+                e.SuppressKeyPress = True
+                MenuCotizarApartar()
             Case Keys.Delete
                 If DataGridView1.Focused AndAlso Not DataGridView1.IsCurrentCellInEditMode Then
                     e.Handled = True
@@ -1104,7 +1235,7 @@ Public Class PuntoDeVenta
         End Select
     End Sub
 
-    Private Const Atajos As String = vbCrLf & "F2 buscar · F3 cliente · F4 descuento · F9 espera" & vbCrLf &
+    Private Const Atajos As String = vbCrLf & "F2 buscar · F3 cliente · F4 descuento · F9 espera · F10 cotizar/apartar" & vbCrLf &
                                      "F5 efectivo · F6 tarjeta · F7 transf. · F8 mixto · F11 crédito · F12 cobrar" & vbCrLf & "3*código agrega 3"
 
     Private Sub ActualizarEstadoLector()

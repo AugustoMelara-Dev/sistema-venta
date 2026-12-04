@@ -1,6 +1,6 @@
 # Pruebas
 
-El proyecto [`Pruebas/`](../Pruebas) usa MSTest y tiene **193 pruebas** en cinco archivos. Corren en cada `push` a `main` en GitHub Actions, contra un MySQL 8.0 real.
+El proyecto [`Pruebas/`](../Pruebas) usa MSTest y tiene **197 pruebas** en cinco archivos. Corren en cada `push` a `main` en GitHub Actions, contra un MySQL 8.0 real.
 
 ## Cómo correrlas
 
@@ -194,11 +194,15 @@ Las pruebas de base de datos usan un MySQL real:
 | `UnaCompraMalArmada_NoGuardaNada` | una compra con un servicio, sin proveedor, con cantidad cero o con un producto repetido no guarda nada; un cajero no compra |
 | `AnularUnaCompra_SacaElStock_SoloSiTodaviaEsta` | anular una compra saca el stock; no se anula dos veces ni si ya se vendió lo que entró |
 | `LaVentaGuardaSuCosto_YLaUtilidadLoUsa` | la venta guarda el costo del momento y la utilidad lo usa; las anuladas no cuentan |
-| `ElLibroDeReportes_TraeSusSeisHojas` | el libro de reportes trae sus seis hojas y un cajero no lo puede sacar |
+| `ElLibroDeReportes_TraeSusNueveHojas` | el libro de reportes trae sus nueve hojas y un cajero no lo puede sacar |
 | `VentaAlCredito_RespetaElLimite_YNoEntraAlCajon` | la venta al crédito suma al saldo, no pasa del límite, pide cliente con crédito, no se combina y en el corte va aparte del efectivo |
 | `UnAbonoEnEfectivo_EntraALaCaja_YNoPasaDeLoQueDebe` | el abono en efectivo entra a la caja (con tarjeta no), no pasa de lo que debe y pide la caja abierta; el estado de cuenta lleva el saldo |
 | `AnularODevolverUnaVentaAlCredito_BajaElSaldo` | anular o devolver una venta al crédito baja el saldo sin sacar efectivo |
 | `LaAntiguedadDeSaldos_CubrePrimeroLoMasViejo` | la antigüedad reparte el saldo por días cubriendo primero lo más viejo; un cajero no da crédito |
+| `UnaCotizacion_GuardaLosPreciosDelDia_YNoTocaElStock` | la cotización conserva el precio del día, vale 15 días, no toca el stock y rechaza cantidades o clientes inválidos |
+| `UnApartado_GuardaLaMercaderia_LosAbonosEntranALaCaja_YAlEntregarSeVende` | apartar descuenta el stock con precio fijo; los abonos en efectivo entran al cajón; no se entrega sin pagar todo; la entrega vende sin descontar dos veces ni sumar efectivo; la forma "Apartado" no sirve en una venta normal |
+| `AnularLaEntrega_ReabreElApartado_YCancelarloDevuelveStockYDinero` | anular la entrega deja el apartado pendiente; cancelarlo devuelve el stock y, si se elige, el efectivo; un cajero no cancela |
+| `UnaCompraAlCredito_QuedaPorPagar_YElPagoEnEfectivoSaleDelCajon` | lo comprado al crédito (no lo de contado ni lo anulado) queda por pagar; el pago en efectivo sale del cajón; no se paga de más; un cajero no paga |
 
 ### Excel — `PruebasXlsx.vb`
 

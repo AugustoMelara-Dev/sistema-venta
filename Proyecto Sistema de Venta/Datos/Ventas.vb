@@ -8,9 +8,16 @@ Public Module Ventas
     ''' <summary>Venta al crédito: el total queda en la cuenta del cliente (ver Credito). No se combina con otras formas.</summary>
     Public Const MetodoCredito As String = "Crédito"
 
+    ''' <summary>
+    ''' Entrega de un apartado: el cliente ya lo pagó con sus abonos (que entraron a la caja cuando
+    ''' los dio). Solo se usa al entregar (ver Apartados.Entregar) y no se combina con otras formas.
+    ''' </summary>
+    Public Const MetodoApartado As String = "Apartado"
+
     ''' <summary>Nombre de la forma de pago como se guarda, o Nothing si no se conoce.</summary>
     Friend Function NombreMetodo(metodo As String) As String
         If String.Equals(metodo, MetodoCredito, StringComparison.OrdinalIgnoreCase) OrElse String.Equals(metodo, "Credito", StringComparison.OrdinalIgnoreCase) Then Return MetodoCredito
+        If String.Equals(metodo, MetodoApartado, StringComparison.OrdinalIgnoreCase) Then Return MetodoApartado
         Return MetodosPago.FirstOrDefault(Function(m) String.Equals(m, metodo, StringComparison.OrdinalIgnoreCase))
     End Function
 
@@ -214,28 +221,35 @@ Public Module Ventas
                     ' precio e impuesto se comparan con los de la caja: si un administrador los cambió
                     ' mientras el carrito estaba abierto, la venta no se hace con los viejos.
                     Dim servicios As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+                    ' Al entregar un apartado: sus precios son los del día en que se apartó y su
+                    ' stock ya se descontó entonces.
+                    Dim apartado As Dictionary(Of String, LineaVenta) = Nothing
+                    Dim reservados As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+                    If t.ApartadoId > 0 Then apartado = Apartados.EntregarEn(cn, tx, t, clienteCodigo, reservados)
                     ' Costo de cada producto al momento de vender (para la utilidad).
                     Dim costos As New Dictionary(Of String, Decimal)(StringComparer.OrdinalIgnoreCase)
                     For Each l As LineaVenta In t.Lineas.OrderBy(Function(x) x.Codigo, StringComparer.Ordinal)
                         Dim p As DataTable = BD.ConsultarEn(cn, tx,
                             "SELECT precio, impuesto, activo, controla_stock, precio_mayoreo, mayoreo_desde, costo FROM productos WHERE codigo = @c FOR UPDATE", "@c", l.Codigo)
-                        If p.Rows.Count = 0 OrElse Not Convert.ToBoolean(p.Rows(0)("activo")) Then
+                        If p.Rows.Count = 0 OrElse (apartado Is Nothing AndAlso Not Convert.ToBoolean(p.Rows(0)("activo"))) Then
                             Throw New InvalidOperationException("No se puede vender """ & l.Descripcion & """: ya no existe o se dio de baja.")
                         End If
                         costos(l.Codigo) = Convert.ToDecimal(p.Rows(0)("costo"))
                         ' El precio por mayor corresponde desde cierta cantidad: lo decide el servidor.
-                        Dim precio As Decimal = Catalogo.PrecioPara(p.Rows(0), l.Cantidad)
+                        Dim precio As Decimal = If(apartado IsNot Nothing, apartado(l.Codigo).Precio, Catalogo.PrecioPara(p.Rows(0), l.Cantidad))
                         If precio <> l.Precio Then
                             Throw New PrecioCambiadoException(l.Codigo, "El precio de """ & l.Descripcion & """ cambió: ahora es " &
                                 ImpresorTicket.Dinero(precio) & ". Quítelo y vuelva a agregarlo.")
                         End If
                         ' En una venta exonerada todas las líneas van exentas (se revisa el cliente más abajo).
+                        Dim impuestoVigente As String = If(apartado IsNot Nothing, apartado(l.Codigo).Impuesto, Convert.ToString(p.Rows(0)("impuesto")))
                         If String.IsNullOrWhiteSpace(t.ExentoDocumento) AndAlso
-                           Impuestos.Normalizar(Convert.ToString(p.Rows(0)("impuesto"))) <> Impuestos.Normalizar(l.Impuesto) Then
+                           Impuestos.Normalizar(impuestoVigente) <> Impuestos.Normalizar(l.Impuesto) Then
                             Throw New PrecioCambiadoException(l.Codigo, "El impuesto de """ & l.Descripcion & """ cambió. Quítelo y vuelva a agregarlo.")
                         End If
                         ' Un servicio (sin control de stock) se vende sin tocar el inventario.
-                        If Not Convert.ToBoolean(p.Rows(0)("controla_stock")) Then
+                        ' (Lo apartado ya salió del stock al apartarlo.)
+                        If Not Convert.ToBoolean(p.Rows(0)("controla_stock")) OrElse reservados.Contains(l.Codigo) Then
                             servicios.Add(l.Codigo)
                             Continue For
                         End If
@@ -253,6 +267,17 @@ Public Module Ventas
                     ' El cliente sale de la base: su nombre y RTN no se escriben a mano en la factura.
                     PonerCliente(cn, tx, t, clienteCodigo)
                     Recalcular(cn, tx, t, clienteCodigo)
+                    Dim conApartado As Boolean = t.Pagos.Any(Function(x) x.Metodo = MetodoApartado)
+                    If apartado IsNot Nothing Then
+                        If Not conApartado Then Throw New InvalidOperationException("Un apartado se entrega con la forma de pago Apartado.")
+                        Dim pagado As Decimal = Apartados.PagadoEn(cn, tx, t.ApartadoId)
+                        If pagado <> t.Total Then
+                            Throw New InvalidOperationException("El apartado N° " & t.ApartadoId & " suma " & ImpresorTicket.Dinero(t.Total) & " y el cliente ha pagado " &
+                                                                ImpresorTicket.Dinero(pagado) & ". Registre lo que falta antes de entregarlo.")
+                        End If
+                    ElseIf conApartado Then
+                        Throw New InvalidOperationException("La forma de pago Apartado solo sirve para entregar un apartado.")
+                    End If
 
                     Dim numero As Integer
                     Using cmd As New MySqlCommand(
@@ -297,6 +322,7 @@ Public Module Ventas
                         ' Al crédito: va a la cuenta del cliente, sin pasar de su límite.
                         If p.Metodo = MetodoCredito Then Credito.CargarEn(cn, tx, clienteCodigo, numero, p.Monto, turno)
                     Next
+                    If apartado IsNot Nothing Then Apartados.MarcarEntregadoEn(cn, tx, t.ApartadoId, numero)
 
                     For Each l As LineaVenta In t.Lineas
                         BD.EjecutarEn(cn, tx,
@@ -335,20 +361,26 @@ Public Module Ventas
     ''' (o las fiscales), y la rechaza si no coincide con lo que mostró la caja. Un descuento exige
     ''' que lo dé o lo autorice un administrador. Llena los montos de la venta con los calculados.
     ''' </summary>
-    Private Sub Recalcular(cn As MySqlConnection, tx As MySqlTransaction, t As DatosTicket, clienteCodigo As String)
+    ''' <summary>Tasas vigentes en la base (las mismas con que el servidor recalcula cada venta).</summary>
+    Friend Function TasasEn(cn As MySqlConnection, tx As MySqlTransaction, ByRef general As Decimal, ByRef especial As Decimal) As String
         Dim pais As String = Fiscal.LeerAjusteEn(cn, tx, "fiscal.pais", "").Trim().ToUpperInvariant()
-        If t.ModoFiscal IsNot Nothing AndAlso Not String.Equals(t.ModoFiscal.Trim(), pais, StringComparison.OrdinalIgnoreCase) Then
-            Throw New InvalidOperationException(If(pais = "",
-                "Otra computadora apagó la facturación fiscal. Vuelva a abrir Ventas antes de cobrar.",
-                "Otra computadora activó la facturación fiscal. Vuelva a abrir Ventas para cobrar con factura."))
-        End If
-        Dim general, especial As Decimal
         If Fiscal.ProveedorPara(pais) IsNot Nothing Then
             general = DecimalDe(Fiscal.LeerAjusteEn(cn, tx, "impuesto.general", "15"))
             especial = DecimalDe(Fiscal.LeerAjusteEn(cn, tx, "impuesto.especial", "18"))
         Else
             general = DecimalDe(Fiscal.LeerAjusteEn(cn, tx, "venta.impuesto", "0"))
             especial = general
+        End If
+        Return pais
+    End Function
+
+    Private Sub Recalcular(cn As MySqlConnection, tx As MySqlTransaction, t As DatosTicket, clienteCodigo As String)
+        Dim general, especial As Decimal
+        Dim pais As String = TasasEn(cn, tx, general, especial)
+        If t.ModoFiscal IsNot Nothing AndAlso Not String.Equals(t.ModoFiscal.Trim(), pais, StringComparison.OrdinalIgnoreCase) Then
+            Throw New InvalidOperationException(If(pais = "",
+                "Otra computadora apagó la facturación fiscal. Vuelva a abrir Ventas antes de cobrar.",
+                "Otra computadora activó la facturación fiscal. Vuelva a abrir Ventas para cobrar con factura."))
         End If
 
         If t.DescuentoPorc > 0D Then
@@ -417,6 +449,9 @@ Public Module Ventas
         Dim hayEfectivo As Boolean = False
         If entrada.Count > 1 AndAlso entrada.Any(Function(p) NombreMetodo(p.Metodo) = MetodoCredito) Then
             Throw New InvalidOperationException("El crédito no se combina con otras formas de pago: venda todo al crédito y registre el abono aparte.")
+        End If
+        If entrada.Count > 1 AndAlso entrada.Any(Function(p) NombreMetodo(p.Metodo) = MetodoApartado) Then
+            Throw New InvalidOperationException("Un apartado se entrega con la forma de pago Apartado sola: lo que falte se abona antes.")
         End If
         For Each p As PagoVenta In entrada
             Dim metodo As String = NombreMetodo(p.Metodo)
@@ -539,6 +574,10 @@ Public Module Ventas
 
                     Fiscal.AnularEn(cn, tx, numero, motivo)
 
+                    ' La entrega de un apartado anulada: el apartado vuelve a quedar pendiente, con
+                    ' sus abonos y su mercadería guardada (no vuelve al stock).
+                    Dim apartadoReabierto As Integer = Apartados.ReabrirEn(cn, tx, numero)
+
                     ' Lo que se vendió al crédito sale de la cuenta del cliente.
                     Credito.DescontarEn(cn, tx, numero, Convert.ToDecimal(BD.ConsultarEn(cn, tx,
                         "SELECT COALESCE(SUM(monto), 0) AS n FROM pagos WHERE venta_id = @id AND metodo = @m", "@id", numero, "@m", MetodoCredito).Rows(0)("n")),
@@ -561,6 +600,7 @@ Public Module Ventas
                     End Using
 
                     lineas.Sort(Function(a, b) String.CompareOrdinal(a.Key, b.Key))   ' mismo orden que al vender
+                    If apartadoReabierto > 0 Then lineas.Clear()
                     For Each l In lineas
                         ' Un producto dado de baja también recibe su stock: la mercadería volvió.
                         ' (Solo si se borró de verdad, de una versión anterior, no hay a dónde devolverlo.)
