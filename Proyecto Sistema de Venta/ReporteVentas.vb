@@ -336,7 +336,33 @@ Public Class ReporteVentas
 
     ' ------------------------------------------------------------------ Exportar
 
+    ''' <summary>Exportar: las ventas de la lista (CSV) o el libro de reportes (Excel).</summary>
     Private Sub btnExportar_Click(sender As Object, e As EventArgs) Handles btnExportar.Click
+        Dim menu As New ContextMenuStrip()
+        menu.Items.Add("Ventas de la lista (CSV)…", Nothing, AddressOf ExportarVentas)
+        Dim reportes As ToolStripItem = menu.Items.Add("Utilidad, inventario a costo, cajeros y compras (Excel)…", Nothing, AddressOf ExportarReportes)
+        reportes.Enabled = Seguridad.Puede(Permiso.Reportes)
+        menu.Show(btnExportar, New Point(0, btnExportar.Height))
+    End Sub
+
+    Private Sub ExportarReportes(sender As Object, e As EventArgs)
+        Using dialogo As New SaveFileDialog()
+            dialogo.Filter = "Libro de Excel (*.xlsx)|*.xlsx"
+            dialogo.FileName = "reportes_" & dtpDesde.Value.ToString("yyyyMMdd") & "_" & dtpHasta.Value.ToString("yyyyMMdd") & ".xlsx"
+            If dialogo.ShowDialog(Me) <> System.Windows.Forms.DialogResult.OK Then Return
+            Try
+                Cursor = Cursors.WaitCursor
+                Reportes.GuardarExcel(dialogo.FileName, dtpDesde.Value.Date, dtpHasta.Value.Date)
+                Cursor = Cursors.Default
+                Util.Informar("Archivo guardado:" & vbCrLf & dialogo.FileName, "Reportes")
+            Catch ex As Exception
+                Cursor = Cursors.Default
+                Util.Advertir("No se pudo guardar el archivo." & vbCrLf & BD.MensajeError(ex, "Si el archivo está abierto en Excel, ciérrelo e intente de nuevo."), "Reportes")
+            End Try
+        End Using
+    End Sub
+
+    Private Sub ExportarVentas(sender As Object, e As EventArgs)
         Dim t As DataTable = TryCast(dgvVentas.DataSource, DataTable)
         If t Is Nothing OrElse t.Rows.Count = 0 Then
             Util.Advertir("No hay ventas para exportar en esas fechas.", "Reporte de ventas")

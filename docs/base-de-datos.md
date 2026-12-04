@@ -133,6 +133,10 @@ En la interfaz se llama **Categoría**. Los productos guardan el **nombre** de l
 | `precio_mayoreo` | DECIMAL(12,2), nulo | Precio desde `mayoreo_desde` unidades; nulo si no tiene (versión 5) |
 | `mayoreo_desde` | INT | Cantidad desde la que vale `precio_mayoreo` (versión 5) |
 
+### `proveedores`, `compras` y `detalle_compra`
+
+Versión 6. `proveedores` (nombre, RTN, teléfono, contacto, `activo`). Cada compra recibida va en `compras` (fecha, proveedor, factura del proveedor, usuario, total, `estado` `Recibida` o `Anulada` con quién y por qué) y sus productos en `detalle_compra` (cantidad, costo por unidad sin ISV, importe). Al registrarla, cada producto suma su stock, anota un movimiento `Compra` en el kardex y su `costo` pasa a ser el promedio ponderado: `(stock × costo + cantidad × costo de compra) / (stock + cantidad)`, o el costo de compra si no había existencias. `detalle_venta.costo` guarda el costo del producto al venderse (nulo en las ventas de antes de la versión 6, que en los reportes usan el costo actual).
+
 ### `codigos_producto`
 
 Otros códigos de barras de un producto (versión 5): `codigo` (VARCHAR(64), clave primaria) y `producto_codigo`. La caja busca primero en `productos.codigo` y `productos.codigo_barras` y después aquí; ningún código se repite entre las dos tablas. Al eliminar un producto se borran sus códigos.
@@ -380,11 +384,11 @@ Al iniciar, `BD.AsegurarEsquema`:
 | `bitacora` | `anterior`, `huella` |
 | `fiscal_documentos` | `devolucion_id`, `documento_referencia` |
 
-La versión 3 además crea `roles_permisos`, `bitacora_cadena`, `cajas`, `devoluciones`, `detalle_devolucion` y `cola_impresion`, agrega `ventas.exento_documento` y `detalle_venta.devuelto`, cambia el índice único de `fiscal_documentos` (`uq_fiscal_venta` por `uq_fiscal_documento`, para que una venta tenga varias notas de crédito) y carga los permisos de fábrica de cada rol una sola vez. La versión 4 crea `pagos` (y completa las ventas anteriores) y `ventas_espera`. La versión 5 agrega `controla_stock`, `precio_mayoreo` y `mayoreo_desde` a `productos` y crea `codigos_producto`.
+La versión 3 además crea `roles_permisos`, `bitacora_cadena`, `cajas`, `devoluciones`, `detalle_devolucion` y `cola_impresion`, agrega `ventas.exento_documento` y `detalle_venta.devuelto`, cambia el índice único de `fiscal_documentos` (`uq_fiscal_venta` por `uq_fiscal_documento`, para que una venta tenga varias notas de crédito) y carga los permisos de fábrica de cada rol una sola vez. La versión 4 crea `pagos` (y completa las ventas anteriores) y `ventas_espera`. La versión 5 agrega `controla_stock`, `precio_mayoreo` y `mayoreo_desde` a `productos` y crea `codigos_producto`. La versión 6 crea `proveedores`, `compras` y `detalle_compra` y agrega `detalle_venta.costo`.
 
 Los índices nuevos se agregan consultando `information_schema.STATISTICS`. Las migraciones solo agregan; nunca borran ni renombran columnas.
 
-La migración corre bajo un candado de MySQL (`GET_LOCK`): si varias cajas abren a la vez el programa nuevo, migran de a una. Al terminar se anota `esquema.version` en `ajustes` (hoy, 5). Un programa con una versión menor que la de la base no migra ni vende, y pide instalar la versión nueva. También se crean `venta.impuesto` y `venta.descuento` con los valores del `config.ini` de la primera caja que migra.
+La migración corre bajo un candado de MySQL (`GET_LOCK`): si varias cajas abren a la vez el programa nuevo, migran de a una. Al terminar se anota `esquema.version` en `ajustes` (hoy, 6). Un programa con una versión menor que la de la base no migra ni vende, y pide instalar la versión nueva. También se crean `venta.impuesto` y `venta.descuento` con los valores del `config.ini` de la primera caja que migra.
 
 ## Copias de seguridad
 

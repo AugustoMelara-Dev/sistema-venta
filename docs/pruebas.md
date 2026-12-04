@@ -1,6 +1,6 @@
 # Pruebas
 
-El proyecto [`Pruebas/`](../Pruebas) usa MSTest y tiene **184 pruebas** en cinco archivos. Corren en cada `push` a `main` en GitHub Actions, contra un MySQL 8.0 real.
+El proyecto [`Pruebas/`](../Pruebas) usa MSTest y tiene **189 pruebas** en cinco archivos. Corren en cada `push` a `main` en GitHub Actions, contra un MySQL 8.0 real.
 
 ## Cómo correrlas
 
@@ -190,6 +190,11 @@ Las pruebas de base de datos usan un MySQL real:
 | `OtroCodigoDeBarras_EncuentraElProducto_YNoSeRepite` | la caja encuentra el producto por otro código; ningún otro producto lo puede usar; al eliminarlo queda libre |
 | `ImportarDesdeCsv_CreaActualizaYAvisaLosErrores` | importar crea productos (con kardex y categoría), actualiza sin tocar el stock y reporta los renglones malos |
 | `LaPlantillaDeExcel_SeLeeDeVuelta` | la plantilla .xlsx se lee de vuelta con sus columnas |
+| `UnaCompra_SumaStockYPromediaElCosto` | una compra suma el stock, va al kardex y deja el costo promedio ponderado |
+| `UnaCompraMalArmada_NoGuardaNada` | una compra con un servicio, sin proveedor, con cantidad cero o con un producto repetido no guarda nada; un cajero no compra |
+| `AnularUnaCompra_SacaElStock_SoloSiTodaviaEsta` | anular una compra saca el stock; no se anula dos veces ni si ya se vendió lo que entró |
+| `LaVentaGuardaSuCosto_YLaUtilidadLoUsa` | la venta guarda el costo del momento y la utilidad lo usa; las anuladas no cuentan |
+| `ElLibroDeReportes_TraeSusCincoHojas` | el libro de reportes trae sus cinco hojas y un cajero no lo puede sacar |
 
 ### Excel — `PruebasXlsx.vb`
 

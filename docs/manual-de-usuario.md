@@ -13,16 +13,17 @@ Para instalarlo, vea la [guía de instalación](instalacion.md).
 6. [Caja](#caja)
 7. [Productos](#productos)
 8. [Inventario](#inventario)
-9. [Clientes](#clientes)
-10. [Categorías](#categorías)
-11. [Lector con celular](#lector-con-celular)
-12. [Historial de ventas](#historial-de-ventas)
-13. [Usuarios](#usuarios)
-14. [Copias de seguridad](#copias-de-seguridad)
-15. [Facturación](#facturación)
-16. [Configuración](#configuración)
-17. [Qué puede hacer cada rol](#qué-puede-hacer-cada-rol)
-18. [Preguntas frecuentes](#preguntas-frecuentes)
+9. [Compras](#compras)
+10. [Clientes](#clientes)
+11. [Categorías](#categorías)
+12. [Lector con celular](#lector-con-celular)
+13. [Historial de ventas](#historial-de-ventas)
+14. [Usuarios](#usuarios)
+15. [Copias de seguridad](#copias-de-seguridad)
+16. [Facturación](#facturación)
+17. [Configuración](#configuración)
+18. [Qué puede hacer cada rol](#qué-puede-hacer-cada-rol)
+19. [Preguntas frecuentes](#preguntas-frecuentes)
 
 ---
 
@@ -187,6 +188,18 @@ El stock se escribe solo al crear el producto (queda como "Entrada"). Después n
 
 Las filas en rojo están agotadas y las amarillas, bajo el mínimo. El estado también aparece escrito en la columna **Estado**.
 
+## Compras
+
+Para quien tiene el permiso **Compras y proveedores** (Inventario, Contador y Administrador). Registra la mercadería que llega de un proveedor.
+
+1. Elija el **Proveedor** (o **Nuevo proveedor…**, con su nombre y su RTN) y escriba el número de su **Factura**.
+2. Escanee o escriba el **Producto** (o **Buscar…**), la **Cantidad** y el **Costo c/u** que dice la factura, sin ISV, y pulse **Agregar** (o Enter). En la lista se pueden corregir la cantidad y el costo.
+3. Pulse **Guardar compra**. El stock sube (queda en el kardex como "Compra") y el **costo** de cada producto pasa a ser el **promedio**: lo que valían las unidades que había más las que entran, entre todas.
+
+Abajo están las compras de los últimos 30 días. **Anular compra** pide el motivo y saca del stock lo que había entrado; si esas unidades ya se vendieron, no se puede anular (haga un ajuste por conteo en Inventario). El costo no vuelve atrás: corríjalo en **Productos → Más opciones…** si hace falta.
+
+Los servicios (productos que no llevan stock) no se compran aquí.
+
 ## Clientes
 
 Funciona igual que Productos: busque en la lista, haga clic para editar, **Nuevo** para crear y **Guardar** para guardar. El código se asigna solo (CL001, CL002…). Solo un administrador puede **Eliminar** clientes.
@@ -223,7 +236,7 @@ Administradores, supervisores y contadores.
 | --- | --- |
 | Reimprimir ticket | Imprime de nuevo el ticket de la venta elegida. |
 | Ver ticket en pantalla | Muestra el ticket sin imprimir. |
-| Exportar a Excel | Guarda las ventas del período en un archivo que abre Excel. |
+| Exportar | **Ventas de la lista (CSV)** guarda las ventas del período en un archivo que abre Excel. **Utilidad, inventario a costo, cajeros y compras (Excel)** guarda un libro con la utilidad y el margen de cada producto en esas fechas (sin impuesto, después del descuento y sin lo devuelto, con el costo que tenía al venderse), el inventario valorado a costo y a precio, los productos que no se venden hace 90 días, las ventas por cajero y el libro de compras. |
 | Devolver productos | Devuelve **parte** de una venta (o toda): en la lista escriba cuántas unidades devuelve de cada producto y desmarque **Al inventario** si vuelven dañadas. Pide el motivo. Se devuelve con la misma forma de pago: en efectivo, sale de la caja abierta y se descuenta en su corte. Imprime un comprobante (con facturación, una **nota de crédito**). Sin permiso de devolver, lo autoriza un supervisor. No se puede devolver más de lo vendido. |
 | Anular venta seleccionada | Pide confirmación y un motivo (obligatorio: sin motivo no se anula). Los productos vuelven al inventario, la venta deja de contar en los totales y en la caja, y queda registrado quién la anuló y cuándo. Si se pagó en efectivo, entregue el dinero al cliente. Con facturación, una factura solo se anula el mismo día; después, haga una devolución. Una venta que ya tiene devoluciones no se anula. |
 
@@ -305,6 +318,7 @@ Así nacen los roles; el administrador lo cambia en **Usuarios → Permisos por 
 | Ver el efectivo esperado al cerrar | | ✓ | | | ✓ |
 | Autorizar con su PIN en la caja de otro | | ✓ | | | ✓ |
 | Productos, categorías y ajustes de stock | | | ✓ | | ✓ |
+| Compras y proveedores | | | ✓ | ✓ | ✓ |
 | Ver el historial de ventas | | ✓ | | ✓ | ✓ |
 | Facturación, CAI y libro de ventas | | | | ✓ | ✓ |
 | Eliminar clientes | | | | | ✓ |

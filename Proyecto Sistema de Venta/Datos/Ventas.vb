@@ -205,12 +205,15 @@ Public Module Ventas
                     ' precio e impuesto se comparan con los de la caja: si un administrador los cambió
                     ' mientras el carrito estaba abierto, la venta no se hace con los viejos.
                     Dim servicios As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+                    ' Costo de cada producto al momento de vender (para la utilidad).
+                    Dim costos As New Dictionary(Of String, Decimal)(StringComparer.OrdinalIgnoreCase)
                     For Each l As LineaVenta In t.Lineas.OrderBy(Function(x) x.Codigo, StringComparer.Ordinal)
                         Dim p As DataTable = BD.ConsultarEn(cn, tx,
-                            "SELECT precio, impuesto, activo, controla_stock, precio_mayoreo, mayoreo_desde FROM productos WHERE codigo = @c FOR UPDATE", "@c", l.Codigo)
+                            "SELECT precio, impuesto, activo, controla_stock, precio_mayoreo, mayoreo_desde, costo FROM productos WHERE codigo = @c FOR UPDATE", "@c", l.Codigo)
                         If p.Rows.Count = 0 OrElse Not Convert.ToBoolean(p.Rows(0)("activo")) Then
                             Throw New InvalidOperationException("No se puede vender """ & l.Descripcion & """: ya no existe o se dio de baja.")
                         End If
+                        costos(l.Codigo) = Convert.ToDecimal(p.Rows(0)("costo"))
                         ' El precio por mayor corresponde desde cierta cantidad: lo decide el servidor.
                         Dim precio As Decimal = Catalogo.PrecioPara(p.Rows(0), l.Cantidad)
                         If precio <> l.Precio Then
@@ -286,8 +289,9 @@ Public Module Ventas
 
                     For Each l As LineaVenta In t.Lineas
                         BD.EjecutarEn(cn, tx,
-                            "INSERT INTO detalle_venta (venta_id, producto_codigo, descripcion, cantidad, precio, importe, impuesto) VALUES (@v, @c, @d, @n, @p, @i, @imp)",
-                            "@v", numero, "@c", l.Codigo, "@d", l.Descripcion, "@n", l.Cantidad, "@p", l.Precio, "@i", l.Importe, "@imp", Impuestos.Normalizar(l.Impuesto))
+                            "INSERT INTO detalle_venta (venta_id, producto_codigo, descripcion, cantidad, precio, importe, impuesto, costo) VALUES (@v, @c, @d, @n, @p, @i, @imp, @costo)",
+                            "@v", numero, "@c", l.Codigo, "@d", l.Descripcion, "@n", l.Cantidad, "@p", l.Precio, "@i", l.Importe, "@imp", Impuestos.Normalizar(l.Impuesto),
+                            "@costo", costos(l.Codigo))
                         If Not servicios.Contains(l.Codigo) Then RegistrarMovimiento(cn, tx, l.Codigo, "Venta", -l.Cantidad, "Ticket " & numero.ToString("000000"))
                     Next
 

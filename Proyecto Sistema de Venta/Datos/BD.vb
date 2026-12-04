@@ -336,6 +336,51 @@ Public Module BD
         MigrarVersion3(cn, nombreBd)
         MigrarVersion4(cn)
         MigrarVersion5(cn, nombreBd)
+        MigrarVersion6(cn, nombreBd)
+    End Sub
+
+    ''' <summary>Versión 6: proveedores, compras con su costo y el costo de cada línea vendida.</summary>
+    Private Sub MigrarVersion6(cn As MySqlConnection, nombreBd As String)
+        AsegurarColumna(cn, nombreBd, "detalle_venta", "costo", "DECIMAL(12,2) NULL")
+        For Each sql As String In {
+            "CREATE TABLE IF NOT EXISTS proveedores (" &
+            "  id INT AUTO_INCREMENT PRIMARY KEY," &
+            "  nombre VARCHAR(150) NOT NULL," &
+            "  rtn VARCHAR(30) NOT NULL DEFAULT ''," &
+            "  telefono VARCHAR(30) NOT NULL DEFAULT ''," &
+            "  contacto VARCHAR(120) NOT NULL DEFAULT ''," &
+            "  activo TINYINT(1) NOT NULL DEFAULT 1," &
+            "  KEY ix_proveedores_nombre (nombre)" &
+            ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            "CREATE TABLE IF NOT EXISTS compras (" &
+            "  id INT AUTO_INCREMENT PRIMARY KEY," &
+            "  fecha DATETIME NOT NULL," &
+            "  proveedor_id INT NOT NULL," &
+            "  factura VARCHAR(40) NOT NULL DEFAULT ''," &
+            "  usuario VARCHAR(80) NOT NULL DEFAULT ''," &
+            "  total DECIMAL(12,2) NOT NULL DEFAULT 0," &
+            "  nota VARCHAR(255) NOT NULL DEFAULT ''," &
+            "  estado VARCHAR(12) NOT NULL DEFAULT 'Recibida'," &
+            "  anulada_por VARCHAR(80) NOT NULL DEFAULT ''," &
+            "  anulada_motivo VARCHAR(255) NOT NULL DEFAULT ''," &
+            "  KEY ix_compras_fecha (fecha)," &
+            "  KEY ix_compras_proveedor (proveedor_id)" &
+            ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            "CREATE TABLE IF NOT EXISTS detalle_compra (" &
+            "  id INT AUTO_INCREMENT PRIMARY KEY," &
+            "  compra_id INT NOT NULL," &
+            "  producto_codigo VARCHAR(30) NOT NULL," &
+            "  descripcion VARCHAR(255) NOT NULL DEFAULT ''," &
+            "  cantidad INT NOT NULL," &
+            "  costo DECIMAL(12,2) NOT NULL," &
+            "  importe DECIMAL(12,2) NOT NULL," &
+            "  KEY ix_detalle_compra (compra_id)," &
+            "  KEY ix_detalle_compra_producto (producto_codigo)" &
+            ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"}
+            Using cmd As New MySqlCommand(sql, cn)
+                cmd.ExecuteNonQuery()
+            End Using
+        Next
     End Sub
 
     ''' <summary>
@@ -515,7 +560,7 @@ Public Module BD
     ''' Versión de las reglas de la base. Sube cuando un cambio hace que un programa más viejo
     ''' guarde datos mal (por ejemplo, ventas sin revisar en el servidor).
     ''' </summary>
-    Public Const VersionEsquema As Integer = 5
+    Public Const VersionEsquema As Integer = 6
 
     Private Const MensajeVersionVieja As String =
         "Este programa es más viejo que la base de datos (otra computadora ya se actualizó). Instale la versión nueva en esta computadora."
