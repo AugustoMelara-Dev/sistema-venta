@@ -337,6 +337,29 @@ Public Module BD
         MigrarVersion4(cn)
         MigrarVersion5(cn, nombreBd)
         MigrarVersion6(cn, nombreBd)
+        MigrarVersion7(cn, nombreBd)
+    End Sub
+
+    ''' <summary>Versión 7: crédito a clientes (límite y cuenta con cargos y abonos).</summary>
+    Private Sub MigrarVersion7(cn As MySqlConnection, nombreBd As String)
+        AsegurarColumna(cn, nombreBd, "clientes", "limite_credito", "DECIMAL(12,2) NOT NULL DEFAULT 0")
+        Using cmd As New MySqlCommand(
+            "CREATE TABLE IF NOT EXISTS cuenta_cliente (" &
+            "  id INT AUTO_INCREMENT PRIMARY KEY," &
+            "  cliente_codigo VARCHAR(20) NOT NULL," &
+            "  fecha DATETIME NOT NULL," &
+            "  tipo VARCHAR(20) NOT NULL," &
+            "  monto DECIMAL(12,2) NOT NULL," &
+            "  venta_id INT NULL," &
+            "  referencia VARCHAR(120) NOT NULL DEFAULT ''," &
+            "  metodo VARCHAR(20) NOT NULL DEFAULT ''," &
+            "  usuario VARCHAR(80) NOT NULL DEFAULT ''," &
+            "  turno_id INT NULL," &
+            "  KEY ix_cuenta_cliente (cliente_codigo, fecha)," &
+            "  KEY ix_cuenta_venta (venta_id)" &
+            ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4", cn)
+            cmd.ExecuteNonQuery()
+        End Using
     End Sub
 
     ''' <summary>Versión 6: proveedores, compras con su costo y el costo de cada línea vendida.</summary>
@@ -560,7 +583,7 @@ Public Module BD
     ''' Versión de las reglas de la base. Sube cuando un cambio hace que un programa más viejo
     ''' guarde datos mal (por ejemplo, ventas sin revisar en el servidor).
     ''' </summary>
-    Public Const VersionEsquema As Integer = 6
+    Public Const VersionEsquema As Integer = 7
 
     Private Const MensajeVersionVieja As String =
         "Este programa es más viejo que la base de datos (otra computadora ya se actualizó). Instale la versión nueva en esta computadora."

@@ -240,14 +240,15 @@ Public Module Reportes
             "@d", desde.Date, "@h", hasta.Date.AddDays(1))
     End Function
 
-    ''' <summary>Libro de Excel con utilidad, inventario a costo, sin movimiento (90 días), cajeros y compras.</summary>
+    ''' <summary>Libro de Excel con utilidad, inventario a costo, sin movimiento (90 días), cajeros, compras y cuentas por cobrar.</summary>
     Public Sub GuardarExcel(ruta As String, desde As Date, hasta As Date)
         Xlsx.Guardar(ruta, New List(Of KeyValuePair(Of String, DataTable)) From {
             New KeyValuePair(Of String, DataTable)("Utilidad", Utilidad(desde, hasta)),
             New KeyValuePair(Of String, DataTable)("Inventario a costo", InventarioACosto()),
             New KeyValuePair(Of String, DataTable)("Sin movimiento", SinMovimiento(90)),
             New KeyValuePair(Of String, DataTable)("Por cajero", PorCajero(desde, hasta)),
-            New KeyValuePair(Of String, DataTable)("Libro de compras", Compras.Libro(desde, hasta))})
+            New KeyValuePair(Of String, DataTable)("Libro de compras", Compras.Libro(desde, hasta)),
+            New KeyValuePair(Of String, DataTable)("Cuentas por cobrar", Credito.Antiguedad())})
     End Sub
 
 End Module

@@ -50,6 +50,25 @@ Public Class Clientes
         buttonEliminar.SetBounds(buttonGuardar.Left, buttonEliminar.Top, BTNACTUALIZAR.Right - buttonGuardar.Left, buttonEliminar.Height)
         buttonEliminar.Visible = Seguridad.Puede(Permiso.EliminarClientes)
         If Not buttonEliminar.Visible Then PanelForm.Height -= (buttonEliminar.Bottom - buttonNuevo.Bottom)
+
+        ' Crédito: límite, estado de cuenta y abonos (debajo de los demás botones).
+        If Seguridad.Puede(Permiso.Credito) OrElse Seguridad.Puede(Permiso.Vender) Then
+            Dim ultimo As Control = If(buttonEliminar.Visible, CType(buttonEliminar, Control), buttonNuevo)
+            Dim separacion As Integer = buttonNuevo.Top - buttonGuardar.Bottom
+            Dim btnCredito As Button = Ui.Boton("Crédito y abonos…", Ui.EstiloBoton.Secundario, 0, BTNACTUALIZAR.Right - buttonGuardar.Left)
+            btnCredito.SetBounds(buttonGuardar.Left, ultimo.Bottom + separacion, BTNACTUALIZAR.Right - buttonGuardar.Left, buttonGuardar.Height)
+            ultimo.Parent.Controls.Add(btnCredito)
+            PanelForm.Height += btnCredito.Height + separacion
+            AddHandler btnCredito.Click, AddressOf AbrirCredito
+        End If
+    End Sub
+
+    Private Sub AbrirCredito(sender As Object, e As EventArgs)
+        If Not _editando OrElse txtcodigo.Text.Trim() = "" Then
+            Util.Advertir("Elija primero un cliente de la lista.", "Crédito")
+            Return
+        End If
+        DialogoCredito.Mostrar(Me, txtcodigo.Text.Trim(), txtnombre.Text.Trim())
     End Sub
 
     Private Sub ActualizarDataGridView()

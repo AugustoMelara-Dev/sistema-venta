@@ -240,7 +240,8 @@ Public Class PuntoDeVenta
         Dim esc As Double = PanelTotales.Width / 300.0
         Dim px = Function(v As Integer) CInt(Math.Round(v * esc))
         Dim inicio As Integer = LineaPago.Bottom + px(12)
-        Dim alto As Integer = px(62)
+        ' Dos filas de botones de pago: Efectivo, Tarjeta y Transferencia; Crédito y Mixto.
+        Dim alto As Integer = px(100)
 
         For Each c As Control In PanelTotales.Controls
             If c.Top > LineaPago.Top Then c.Top += alto
@@ -268,10 +269,11 @@ Public Class PuntoDeVenta
         titulo.SetBounds(Label17.Left, inicio, px(200), px(20))
         PanelTotales.Controls.Add(titulo)
 
-        Dim nombres As String() = Ventas.MetodosPago.Concat({Ventas.MetodoMixto}).ToArray()
-        Dim cortos As String() = {"Efectivo", "Tarjeta", "Transf.", "Mixto"}
-        Dim teclas As String() = {"F5", "F6", "F7", "F8"}
-        Dim ancho As Integer = (btnCobrar.Width - px(6) * (nombres.Length - 1)) \ nombres.Length
+        Dim nombres As String() = Ventas.MetodosPago.Concat({Ventas.MetodoCredito, Ventas.MetodoMixto}).ToArray()
+        Dim cortos As String() = {"Efectivo", "Tarjeta", "Transf.", "Crédito", "Mixto"}
+        Dim teclas As String() = {"F5", "F6", "F7", "F11", "F8"}
+        Dim ancho As Integer = (btnCobrar.Width - px(6) * 2) \ 3
+        Dim anchoAbajo As Integer = (btnCobrar.Width - px(6)) \ 2
         _botonesPago = New Button(nombres.Length - 1) {}
         Dim tip As New ToolTip()
         For i As Integer = 0 To nombres.Length - 1
@@ -283,7 +285,11 @@ Public Class PuntoDeVenta
             b.Tag = nombres(i)
             b.AccessibleName = nombres(i)
             b.TabStop = False
-            b.SetBounds(btnCobrar.Left + i * (ancho + px(6)), inicio + px(22), ancho, px(32))
+            If i < 3 Then
+                b.SetBounds(btnCobrar.Left + i * (ancho + px(6)), inicio + px(22), ancho, px(32))
+            Else
+                b.SetBounds(btnCobrar.Left + (i - 3) * (anchoAbajo + px(6)), inicio + px(60), anchoAbajo, px(32))
+            End If
             Dim metodo As String = nombres(i)
             AddHandler b.Click, Sub(snd As Object, ev As EventArgs)
                                     If metodo = Ventas.MetodoMixto Then
@@ -293,7 +299,8 @@ Public Class PuntoDeVenta
                                     ElegirPago(metodo)
                                     If metodo = "Efectivo" Then txtr.Focus() Else TxtCodigoP.Focus()
                                 End Sub
-            tip.SetToolTip(b, If(nombres(i) = Ventas.MetodoMixto, "Pagar con varias formas (F8)", nombres(i) & " (" & teclas(i) & ")"))
+            tip.SetToolTip(b, If(nombres(i) = Ventas.MetodoMixto, "Pagar con varias formas (F8)",
+                              If(nombres(i) = Ventas.MetodoCredito, "Al crédito del cliente elegido (F11)", nombres(i) & " (" & teclas(i) & ")")))
             PanelTotales.Controls.Add(b)
             _botonesPago(i) = b
         Next
@@ -1086,6 +1093,9 @@ Public Class PuntoDeVenta
                 e.Handled = True
                 ElegirPago(Ventas.MetodosPago(e.KeyCode - Keys.F5))
                 If EsEfectivo() Then txtr.Focus()
+            Case Keys.F11
+                e.Handled = True
+                ElegirPago(Ventas.MetodoCredito)
             Case Keys.Delete
                 If DataGridView1.Focused AndAlso Not DataGridView1.IsCurrentCellInEditMode Then
                     e.Handled = True
@@ -1095,7 +1105,7 @@ Public Class PuntoDeVenta
     End Sub
 
     Private Const Atajos As String = vbCrLf & "F2 buscar · F3 cliente · F4 descuento · F9 espera" & vbCrLf &
-                                     "F5 efectivo · F6 tarjeta · F7 transf. · F8 mixto · F12 cobrar" & vbCrLf & "3*código agrega 3"
+                                     "F5 efectivo · F6 tarjeta · F7 transf. · F8 mixto · F11 crédito · F12 cobrar" & vbCrLf & "3*código agrega 3"
 
     Private Sub ActualizarEstadoLector()
         If ServidorEscaner.Activo Then
