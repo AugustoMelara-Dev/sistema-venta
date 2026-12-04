@@ -73,6 +73,8 @@ Public Class PantallaCompras
         _lineas.Columns.Add("Cantidad", GetType(Decimal))
         _lineas.Columns.Add("Costo", GetType(Decimal))
         _lineas.Columns.Add("Importe", GetType(Decimal), "Cantidad * Costo")
+        _lineas.Columns.Add("Lote", GetType(String))
+        _lineas.Columns.Add("Vence", GetType(Date))
         _gLineas = Ui.Grilla()
         _gLineas.ReadOnly = False
         _gLineas.DataSource = _lineas
@@ -83,6 +85,11 @@ Public Class PantallaCompras
                                                      Next
                                                      Ui.ColumnasDinero(_gLineas, "Costo", "Importe")
                                                      Ui.ColumnasNumero(_gLineas, "Cantidad")
+                                                     ' Lote y vencimiento solo se ven si alguna línea los lleva.
+                                                     Dim conLote As Boolean = _lineas.Rows.Cast(Of DataRow)().Any(Function(f) f.RowState <> DataRowState.Deleted AndAlso Not f.IsNull("Lote"))
+                                                     For Each n As String In {"Lote", "Vence"}
+                                                         If _gLineas.Columns.Contains(n) Then _gLineas.Columns(n).Visible = conLote
+                                                     Next
                                                  End Sub
         AddHandler _gLineas.CellEndEdit, Sub(s As Object, e As DataGridViewCellEventArgs) ActualizarTotal()
         AddHandler _gLineas.DataError, Sub(s As Object, e As DataGridViewDataErrorEventArgs)
@@ -256,7 +263,17 @@ Public Class PantallaCompras
             Dim codigo As String = Convert.ToString(p("codigo"))
             Dim fila As DataRow = _lineas.Rows.Cast(Of DataRow)().FirstOrDefault(Function(f) String.Equals(Convert.ToString(f("Código")), codigo, StringComparison.OrdinalIgnoreCase))
             If fila Is Nothing Then
-                _lineas.Rows.Add(codigo, Convert.ToString(p("descripcion")), cantidad, costo)
+                fila = _lineas.Rows.Add(codigo, Convert.ToString(p("descripcion")), cantidad, costo)
+                ' Un producto con lotes lleva su número de lote y su vencimiento (uno por compra).
+                If Convert.ToBoolean(p("usa_lotes")) Then
+                    Dim lote As String = "", vence As Date? = Nothing
+                    If Not Ui.PedirLote(Me, Convert.ToString(p("descripcion")), lote, vence) Then
+                        _lineas.Rows.Remove(fila)
+                        Return
+                    End If
+                    fila("Lote") = lote
+                    If vence.HasValue Then fila("Vence") = vence.Value
+                End If
             Else
                 fila("Cantidad") = Convert.ToDecimal(fila("Cantidad")) + cantidad
                 fila("Costo") = costo
@@ -322,7 +339,10 @@ Public Class PantallaCompras
         For Each f As DataRow In _lineas.Rows
             Dim cantidad As Decimal = If(f.IsNull("Cantidad"), 0D, Convert.ToDecimal(f("Cantidad")))
             If saltarCeros AndAlso cantidad = 0D Then Continue For
-            lineas.Add(New LineaCompra(Convert.ToString(f("Código")), cantidad, If(f.IsNull("Costo"), 0D, Convert.ToDecimal(f("Costo")))))
+            Dim l As New LineaCompra(Convert.ToString(f("Código")), cantidad, If(f.IsNull("Costo"), 0D, Convert.ToDecimal(f("Costo"))))
+            If Not f.IsNull("Lote") Then l.Lote = Convert.ToString(f("Lote"))
+            If Not f.IsNull("Vence") Then l.Vence = Convert.ToDateTime(f("Vence"))
+            lineas.Add(l)
         Next
         Return lineas
     End Function
@@ -389,6 +409,16 @@ Public Class PantallaCompras
                 _proveedor.Enabled = False
                 For Each l As LineaPedido In pedido.Lineas
                     If l.Falta > 0D Then _lineas.Rows.Add(l.Codigo, l.Descripcion, l.Falta, l.Costo)
+                Next
+                ' Los productos con lotes piden su lote y su vencimiento.
+                For Each f As DataRow In _lineas.Rows
+                    If Convert.ToBoolean(BD.Escalar("SELECT usa_lotes FROM productos WHERE codigo = @c", "@c", f("Código"))) Then
+                        Dim lote As String = "", vence As Date? = Nothing
+                        If Ui.PedirLote(Me, Convert.ToString(f("Producto")), lote, vence) Then
+                            f("Lote") = lote
+                            If vence.HasValue Then f("Vence") = vence.Value
+                        End If
+                    End If
                 Next
                 _btnPedido.Text = "Soltar el pedido"
                 Text = "Compras: recibiendo el pedido N° " & pedido.Id

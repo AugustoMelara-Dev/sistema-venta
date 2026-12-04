@@ -4,6 +4,14 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 
 ## [Sin publicar]
 
+### Combos, variantes y lotes con vencimiento (lote 6 del plan completo)
+
+- **Combos**: en **Productos → Más opciones…**, un producto sin stock propio puede llevar otros productos (`AC001 2` por renglón). Al venderlo se descuentan sus productos (el kardex dice de qué combo); una devolución regresa su parte y una anulación todo, aunque después se cambie el combo. Si falta alguno no se vende. Los combos no se apartan, y lo que va en un combo no puede pasar a servicio.
+- **Variantes**: **Productos → Importar… → Crear variantes del producto elegido…** crea un producto por talla, color o sabor (`base-1`, `base-2`…) con el mismo precio, costo, categoría e impuesto y sin stock.
+- **Lotes con vencimiento**: la casilla **Lleva lotes con vencimiento** hace que Compras y las entradas de Inventario pidan el lote y la fecha de vencimiento. Lo que sale (ventas, ajustes) se descuenta primero del lote que vence antes y lo que vuelve queda "sin lote"; la suma de los lotes siempre es el stock. **Inventario → Por vencer…** lista los lotes vencidos o que vencen en 30 días, e **Inicio** lo avisa en rojo.
+- Versión de la base 13: `componentes_producto`, `componentes_vendidos`, `lotes` y `productos.usa_lotes` (van en las copias de seguridad).
+- 4 pruebas nuevas (215 en total).
+
 ### Prueba semanal de las copias y aviso en rojo (lote 4 del plan completo)
 
 - Una vez por semana, al abrir el programa, se prueba sola la copia más nueva: se lee entera como si fuera a restaurarse (cada fila con su tipo, tablas principales y usuarios), sin tocar la base. El resultado queda en `ultima-prueba.txt` en la carpeta de las copias y se ve en **Copias de seguridad**, que suma el botón **Probar la última copia** (corre sin congelar la pantalla).

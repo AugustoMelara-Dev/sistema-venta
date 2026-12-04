@@ -56,6 +56,8 @@ Public Class PantallaInventario
         AddHandler entrada.Click, AddressOf RegistrarEntrada
         AddHandler ajuste.Click, AddressOf AjustarStock
         ajuste.Visible = Seguridad.Puede(Permiso.Inventario)
+        Dim vencer As Button = Ui.Boton("Por vencer…", Ui.EstiloBoton.Secundario, 0, 130)
+        AddHandler vencer.Click, AddressOf VerPorVencer
 
         Dim barra As New Panel()
         barra.Dock = DockStyle.Top
@@ -65,11 +67,12 @@ Public Class PantallaInventario
         izq.Controls.AddRange(_filtros)
         Dim der As New FlowLayoutPanel()
         der.Dock = DockStyle.Right
-        der.Width = 380
+        der.Width = 520
         der.FlowDirection = FlowDirection.RightToLeft
         der.WrapContents = False
         der.Controls.Add(entrada)
         der.Controls.Add(ajuste)
+        der.Controls.Add(vencer)
         entrada.Margin = New Padding(0)
         barra.Controls.Add(izq)
         barra.Controls.Add(der)
@@ -262,7 +265,7 @@ Public Class PantallaInventario
     Private Sub RegistrarEntrada(sender As Object, e As EventArgs)
         Dim codigo As String = ProductoParaMover("registrar la entrada")
         If codigo Is Nothing Then Return
-        Dim datos As DataTable = BD.Consultar("SELECT descripcion, unidad, fraccionable FROM productos WHERE codigo = @c", "@c", codigo)
+        Dim datos As DataTable = BD.Consultar("SELECT descripcion, unidad, fraccionable, usa_lotes FROM productos WHERE codigo = @c", "@c", codigo)
         If datos.Rows.Count = 0 Then Return
         Dim descripcion As String = Convert.ToString(datos.Rows(0)("descripcion"))
         Dim unidad As String = Convert.ToString(datos.Rows(0)("unidad"))
@@ -276,11 +279,33 @@ Public Class PantallaInventario
             Util.Advertir(If(fraccionable, "La cantidad debe ser mayor que cero.", "La cantidad debe ser un número entero mayor que cero (este producto no se vende por peso o medida)."), "Inventario")
             Return
         End If
+        Dim lote As String = ""
+        Dim vence As Date? = Nothing
+        If Convert.ToBoolean(datos.Rows(0)("usa_lotes")) AndAlso Not Ui.PedirLote(Me, descripcion, lote, vence) Then Return
         Try
-            Dim nuevo As Decimal = Inventario.Mover(codigo, "Entrada", cantidad.Value, If(referencia = "", "Entrada de mercadería", referencia))
+            Dim nuevo As Decimal = Inventario.Mover(codigo, "Entrada", cantidad.Value, If(referencia = "", "Entrada de mercadería", referencia), lote, vence)
             CargarProductos(codigo)
             _resumen.Text = "Entrada registrada: +" & Cantidades.ConUnidad(cantidad.Value, unidad) & " de " & descripcion & ". Stock ahora: " & Cantidades.ConUnidad(nuevo, unidad) & "."
             _resumen.ForeColor = Tema.Exito
+        Catch ex As Exception
+            Util.Advertir(BD.MensajeError(ex), "Inventario")
+        End Try
+    End Sub
+
+    ''' <summary>Lotes vencidos o que vencen en los próximos 30 días, y los lotes del producto elegido.</summary>
+    Private Sub VerPorVencer(sender As Object, e As EventArgs)
+        Try
+            Dim t As DataTable = Lotes.PorVencer()
+            If t.Rows.Count = 0 Then
+                Dim codigo As String = CodigoElegido()
+                If codigo IsNot Nothing AndAlso Lotes.DeProducto(codigo).Rows.Count > 0 Then
+                    Ui.ElegirFila(Me, "Lotes del producto", "Ningún lote vence en los próximos " & Lotes.DiasAviso & " días. Estos son los lotes del producto elegido.", Lotes.DeProducto(codigo))
+                Else
+                    Util.Informar("Ningún lote vence en los próximos " & Lotes.DiasAviso & " días.", "Inventario")
+                End If
+                Return
+            End If
+            Ui.ElegirFila(Me, "Por vencer", "Lotes vencidos o que vencen en los próximos " & Lotes.DiasAviso & " días (lo que se vende sale primero del que vence antes).", t)
         Catch ex As Exception
             Util.Advertir(BD.MensajeError(ex), "Inventario")
         End Try

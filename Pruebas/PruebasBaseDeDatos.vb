@@ -2524,4 +2524,136 @@ Public Class PruebasBaseDeDatos
         Assert.ThrowsException(Of UnauthorizedAccessException)(Function() CuentasPorPagar.Pagar(prov, 1D, "Efectivo"))
     End Sub
 
+    ' ------------------------------------------------------------------ combos, lotes y variantes
+
+    Private Shared Function Combo(precio As Decimal, ParamArray partes As Object()) As String
+        Dim codigo As String = NuevoProducto(0, precio)
+        Dim o As New OpcionesProducto() With {.ControlaStock = False}
+        For i As Integer = 0 To partes.Length - 1 Step 2
+            o.Componentes.Add(New KeyValuePair(Of String, Decimal)(CStr(partes(i)), CDec(partes(i + 1))))
+        Next
+        Catalogo.GuardarOpciones(codigo, o)
+        Return codigo
+    End Function
+
+    Private Shared Function SumaLotes(codigo As String) As Decimal
+        Return Convert.ToDecimal(BD.Escalar("SELECT IFNULL(SUM(cantidad), 0) FROM lotes WHERE producto_codigo = @c", "@c", codigo))
+    End Function
+
+    Private Shared Function EnLote(codigo As String, lote As String) As Decimal
+        Return Convert.ToDecimal(BD.Escalar("SELECT IFNULL(SUM(cantidad), 0) FROM lotes WHERE producto_codigo = @c AND lote = @l", "@c", codigo, "@l", lote))
+    End Function
+
+    <TestMethod>
+    Public Sub UnCombo_DescuentaSusProductos_YLosRegresaAlDevolverYAnular()
+        CajaNueva(0D)
+        Dim a As String = NuevoProducto(10)
+        Dim b As String = NuevoProducto(10)
+        Dim c As String = Combo(150D, a, 2D, b, 1D)
+        Assert.AreEqual(2, Combos.Componentes(c).Count)
+        ' Se venden 2 combos: salen 4 de A y 2 de B; el combo no tiene stock propio.
+        Dim numero As Integer = Ventas.Guardar(Venta(c, 2, 150D), "")
+        Assert.AreEqual(6, Stock(a))
+        Assert.AreEqual(8, Stock(b))
+        StringAssert.Contains(Convert.ToString(BD.Escalar(
+            "SELECT referencia FROM movimientos_inventario WHERE producto_codigo = @c AND tipo = 'Venta'", "@c", a)), "(combo " & c & ")")
+        ' Se devuelve un combo: vuelven 2 de A y 1 de B.
+        Devoluciones.Registrar(numero, {New LineaDevolucion() With {.DetalleId = Linea(numero, c), .Cantidad = 1}}, "No lo quiso")
+        Assert.AreEqual(8, Stock(a))
+        Assert.AreEqual(9, Stock(b))
+        ' Otra venta anulada regresa todo lo que salió.
+        Dim otra As Integer = Ventas.Guardar(Venta(c, 3, 150D), "")
+        Assert.AreEqual(2, Stock(a))
+        Assert.AreEqual(6, Stock(b))
+        Ventas.Anular(otra, "Prueba de combo")
+        Assert.AreEqual(8, Stock(a))
+        Assert.AreEqual(9, Stock(b))
+        ' Si no alcanzan sus productos, el combo no se vende y nada cambia.
+        Assert.ThrowsException(Of InvalidOperationException)(Function() Ventas.Guardar(Venta(c, 5, 150D), ""))
+        Assert.AreEqual(8, Stock(a))
+        Assert.AreEqual(9, Stock(b))
+    End Sub
+
+    <TestMethod>
+    Public Sub UnCombo_SeRevisaAlGuardarYNoSeAparta()
+        Dim a As String = NuevoProducto(10)
+        Dim p As String = NuevoProducto(0)
+        ' Un combo no lleva stock propio, no se lleva a sí mismo ni a un servicio.
+        Assert.ThrowsException(Of ArgumentException)(Sub() Catalogo.GuardarOpciones(p, New OpcionesProducto() With {
+            .Componentes = New List(Of KeyValuePair(Of String, Decimal)) From {New KeyValuePair(Of String, Decimal)(a, 1D)}}))
+        Assert.ThrowsException(Of ArgumentException)(Sub() Catalogo.GuardarOpciones(p, New OpcionesProducto() With {.ControlaStock = False,
+            .Componentes = New List(Of KeyValuePair(Of String, Decimal)) From {New KeyValuePair(Of String, Decimal)(p, 1D)}}))
+        Assert.ThrowsException(Of ArgumentException)(Sub() Catalogo.GuardarOpciones(p, New OpcionesProducto() With {.ControlaStock = False,
+            .Componentes = New List(Of KeyValuePair(Of String, Decimal)) From {New KeyValuePair(Of String, Decimal)(a, 1.5D)}}))
+        Dim c As String = Combo(80D, a, 1D)
+        Assert.ThrowsException(Of ArgumentException)(Sub() Combo(90D, c, 1D))
+        ' Lo que va dentro de un combo no pasa a servicio.
+        Inventario.AjustarA(a, 0D, 10D, "Prueba")
+        Assert.ThrowsException(Of InvalidOperationException)(Sub() Catalogo.GuardarOpciones(a, New OpcionesProducto() With {.ControlaStock = False}))
+        Inventario.Mover(a, "Entrada", 5D, "Prueba")
+        CajaNueva(0D)
+        Assert.ThrowsException(Of InvalidOperationException)(Function() Apartados.Crear(ClienteCredito(0D), Lineas(c, 1D), 10D, "Efectivo"))
+        Assert.AreEqual(5, Stock(a))
+        ' Al dejar de ser combo (sin productos), vuelve a ser un servicio normal.
+        Catalogo.GuardarOpciones(c, New OpcionesProducto() With {.ControlaStock = False})
+        Assert.AreEqual(0, Combos.Componentes(c).Count)
+    End Sub
+
+    <TestMethod>
+    Public Sub LosLotes_SaleElQueVenceAntes_YAvisanLosVencidos()
+        CajaNueva(0D)
+        Dim p As String = NuevoProducto(5)
+        Assert.ThrowsException(Of ArgumentException)(Sub() Catalogo.GuardarOpciones(p, New OpcionesProducto() With {.UsaLotes = True, .ControlaStock = False}))
+        ' Al activar lotes, lo que ya hay queda "sin lote".
+        Catalogo.GuardarOpciones(p, New OpcionesProducto() With {.UsaLotes = True})
+        Assert.AreEqual(5D, EnLote(p, ""))
+        Inventario.Mover(p, "Entrada", 10D, "Llegó", "L-A", Date.Today.AddDays(10))
+        Compras.Registrar(ProveedorPrueba(), "F-LOTE", {New LineaCompra(p, 4D, 30D) With {.Lote = "L-B", .Vence = Date.Today.AddDays(100)}}, "", False)
+        Assert.AreEqual(19D, SumaLotes(p))
+        Assert.AreEqual(19, Stock(p))
+        ' Se venden 12: primero el que vence antes (L-A), luego L-B; lo "sin lote" queda al final.
+        Dim numero As Integer = Ventas.Guardar(Venta(p, 12, 100D), "")
+        Assert.AreEqual(0D, EnLote(p, "L-A"))
+        Assert.AreEqual(2D, EnLote(p, "L-B"))
+        Assert.AreEqual(5D, EnLote(p, ""))
+        ' Por vencer: L-B (100 días) solo aparece al mirar 120 días.
+        Dim filas = Function(t As DataTable) t.Rows.Cast(Of DataRow)().Where(Function(f) Convert.ToString(f("Código")) = p).ToList()
+        Assert.AreEqual(0, filas(Lotes.PorVencer()).Count)
+        Assert.AreEqual(1, filas(Lotes.PorVencer(120)).Count)
+        Inventario.Mover(p, "Entrada", 3D, "Llegó vencido", "L-V", Date.Today.AddDays(-1))
+        Dim vencidos = filas(Lotes.PorVencer())
+        Assert.AreEqual(1, vencidos.Count)
+        Assert.AreEqual("Vencido", Convert.ToString(vencidos(0)("Estado")))
+        ' Al anular, lo que vuelve queda "sin lote" y la suma de los lotes sigue igual al stock.
+        Ventas.Anular(numero, "Prueba de lotes")
+        Assert.AreEqual(17D, EnLote(p, ""))
+        Assert.AreEqual(CDec(Stock(p)), SumaLotes(p))
+        ' Un ajuste hacia abajo también sale del que vence antes (el vencido).
+        Inventario.AjustarA(p, 19D, 22D, "Se botó lo vencido")
+        Assert.AreEqual(0D, EnLote(p, "L-V"))
+        Assert.AreEqual(19D, SumaLotes(p))
+        Assert.AreEqual(3, Lotes.DeProducto(p).Rows.Count)
+    End Sub
+
+    <TestMethod>
+    Public Sub LasVariantes_CopianElProductoSinStock()
+        Dim base As String = NuevoProducto(5, 250D)
+        Catalogo.GuardarOpciones(base, New OpcionesProducto() With {.Costo = 100D})
+        Dim creados As List(Of String) = Catalogo.CrearVariantes(base, {"S", " M ", "s", ""})
+        CollectionAssert.AreEqual({base & "-1", base & "-2"}, creados.ToArray())
+        Dim v As DataTable = BD.Consultar("SELECT descripcion, precio, costo, stock, genero FROM productos WHERE codigo = @c", "@c", base & "-2")
+        Assert.AreEqual("Producto de prueba " & base & " M", Convert.ToString(v.Rows(0)("descripcion")))
+        Assert.AreEqual(250D, Convert.ToDecimal(v.Rows(0)("precio")))
+        Assert.AreEqual(100D, Convert.ToDecimal(v.Rows(0)("costo")))
+        Assert.AreEqual(0D, Convert.ToDecimal(v.Rows(0)("stock")))
+        Assert.AreEqual("Accesorios", Convert.ToString(v.Rows(0)("genero")))
+        ' La siguiente variante toma el siguiente número libre; una repetida no se crea.
+        CollectionAssert.AreEqual({base & "-3"}, Catalogo.CrearVariantes(base, {"L"}).ToArray())
+        Assert.ThrowsException(Of InvalidOperationException)(Function() Catalogo.CrearVariantes(base, {"S"}))
+        Assert.ThrowsException(Of ArgumentException)(Function() Catalogo.CrearVariantes(base, {" "}))
+        Assert.AreEqual(0L, Contar("SELECT COUNT(*) FROM productos WHERE codigo = '" & base & "-4'"))
+        Seguridad.UsuarioActual = "cajero" : Seguridad.TipoActual = Roles.Cajero
+        Assert.ThrowsException(Of UnauthorizedAccessException)(Function() Catalogo.CrearVariantes(base, {"XL"}))
+    End Sub
+
 End Class

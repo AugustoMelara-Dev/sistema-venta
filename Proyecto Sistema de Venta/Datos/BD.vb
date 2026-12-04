@@ -343,6 +343,48 @@ Public Module BD
         MigrarVersion10(cn, nombreBd)
         MigrarVersion11(cn, nombreBd)
         MigrarVersion12(cn, nombreBd)
+        MigrarVersion13(cn, nombreBd)
+    End Sub
+
+    ''' <summary>
+    ''' Versión 13: combos (un producto sin stock propio que al venderse descuenta los productos
+    ''' que lleva, anotados por venta para devolverlos igual) y lotes con vencimiento (lo que sale
+    ''' se descuenta primero del lote que vence antes).
+    ''' </summary>
+    Private Sub MigrarVersion13(cn As MySqlConnection, nombreBd As String)
+        For Each sql As String In {
+            "CREATE TABLE IF NOT EXISTS componentes_producto (" &
+            "  producto_codigo VARCHAR(30) NOT NULL," &
+            "  componente_codigo VARCHAR(30) NOT NULL," &
+            "  cantidad DECIMAL(12,3) NOT NULL," &
+            "  PRIMARY KEY (producto_codigo, componente_codigo)" &
+            ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            "CREATE TABLE IF NOT EXISTS componentes_vendidos (" &
+            "  id INT AUTO_INCREMENT PRIMARY KEY," &
+            "  venta_id INT NOT NULL," &
+            "  producto_codigo VARCHAR(30) NOT NULL," &
+            "  componente_codigo VARCHAR(30) NOT NULL," &
+            "  cantidad DECIMAL(12,3) NOT NULL," &
+            "  devuelto DECIMAL(12,3) NOT NULL DEFAULT 0," &
+            "  KEY ix_componentes_vendidos (venta_id)" &
+            ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            "CREATE TABLE IF NOT EXISTS lotes (" &
+            "  id INT AUTO_INCREMENT PRIMARY KEY," &
+            "  producto_codigo VARCHAR(30) NOT NULL," &
+            "  lote VARCHAR(40) NOT NULL DEFAULT ''," &
+            "  vence DATE NULL," &
+            "  cantidad DECIMAL(12,3) NOT NULL," &
+            "  inicial DECIMAL(12,3) NOT NULL," &
+            "  fecha DATETIME NOT NULL," &
+            "  referencia VARCHAR(120) NOT NULL DEFAULT ''," &
+            "  KEY ix_lotes_producto (producto_codigo, cantidad)," &
+            "  KEY ix_lotes_vence (vence)" &
+            ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"}
+            Using cmd As New MySqlCommand(sql, cn)
+                cmd.ExecuteNonQuery()
+            End Using
+        Next
+        AsegurarColumna(cn, nombreBd, "productos", "usa_lotes", "TINYINT(1) NOT NULL DEFAULT 0")
     End Sub
 
     ''' <summary>
@@ -776,7 +818,7 @@ Public Module BD
     ''' Versión de las reglas de la base. Sube cuando un cambio hace que un programa más viejo
     ''' guarde datos mal (por ejemplo, ventas sin revisar en el servidor).
     ''' </summary>
-    Public Const VersionEsquema As Integer = 12
+    Public Const VersionEsquema As Integer = 13
 
     Private Const MensajeVersionVieja As String =
         "Este programa es más viejo que la base de datos (otra computadora ya se actualizó). Instale la versión nueva en esta computadora."

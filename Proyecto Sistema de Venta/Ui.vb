@@ -733,6 +733,30 @@ Public Module Ui
     End Function
 
     ''' <summary>Pide un texto corto (un nombre, un motivo). Devuelve Nothing si se cancela.</summary>
+    ''' <summary>
+    ''' Pide el número de lote y la fecha de vencimiento (los dos opcionales) de lo que entra de un
+    ''' producto con lotes. False si se cancela.
+    ''' </summary>
+    Public Function PedirLote(propietario As IWin32Window, descripcion As String, ByRef lote As String, ByRef vence As Date?) As Boolean
+        lote = "" : vence = Nothing
+        Dim l As String = PedirTexto(propietario, "Lote", """" & descripcion & """ lleva lotes. Número de lote (opcional):", 40)
+        If l Is Nothing Then Return False
+        Do
+            Dim v As String = PedirTexto(propietario, "Vencimiento", "Fecha de vencimiento del lote (día/mes/año, opcional):", 10)
+            If v Is Nothing Then Return False
+            If v = "" Then Exit Do
+            Dim d As Date
+            If Date.TryParseExact(v, {"d/M/yyyy", "d/M/yy", "d-M-yyyy", "yyyy-MM-dd"}, Globalization.CultureInfo.InvariantCulture,
+                                  Globalization.DateTimeStyles.None, d) Then
+                vence = d
+                Exit Do
+            End If
+            MessageBox.Show("Escriba la fecha como día/mes/año, por ejemplo 31/12/2027.", "Vencimiento", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+        Loop
+        lote = l
+        Return True
+    End Function
+
     Public Function PedirTexto(propietario As IWin32Window, titulo As String, mensaje As String, largoMaximo As Integer) As String
         Dim t As String = PedirCampo(propietario, titulo, mensaje, largoMaximo, False)
         Return If(t Is Nothing, Nothing, t.Trim())

@@ -20,8 +20,8 @@ Public Module Respaldo
 
     ''' <summary>Tablas del sistema, en orden (las que dependen de otras van después).</summary>
     Private ReadOnly Tablas As String() = {
-        "usuarios", "roles_permisos", "cajas", "genero", "productos", "codigos_producto", "clientes", "turnos_caja", "ventas",
-        "detalle_venta", "pagos", "devoluciones", "detalle_devolucion", "movimientos_caja", "movimientos_inventario",
+        "usuarios", "roles_permisos", "cajas", "genero", "productos", "codigos_producto", "componentes_producto", "lotes", "clientes", "turnos_caja", "ventas",
+        "detalle_venta", "componentes_vendidos", "pagos", "devoluciones", "detalle_devolucion", "movimientos_caja", "movimientos_inventario",
         "proveedores", "pedidos_compra", "detalle_pedido", "compras", "detalle_compra", "cuenta_cliente", "pagos_proveedor",
         "cotizaciones", "detalle_cotizacion", "apartados", "detalle_apartado", "abonos_apartado",
         "ajustes", "fiscal_autorizaciones", "fiscal_documentos", "bitacora"}
@@ -526,8 +526,10 @@ Public Module Respaldo
             Dim cantidad As Decimal = Convert.ToDecimal(l("cantidad"))
             If BD.EjecutarEn(cn, tx, "UPDATE productos SET stock = stock + @n WHERE codigo = @c AND controla_stock = 1", "@n", cantidad, "@c", codigo) > 0 Then
                 Ventas.RegistrarMovimiento(cn, tx, codigo, "Anulación", cantidad, "Ticket " & venta.ToString("000000") & " (anulada después de la copia)")
+                Lotes.CuadrarEn(cn, tx, codigo)
             End If
         Next
+        Combos.DevolverEn(cn, tx, venta, "Anulación", "Ticket " & venta.ToString("000000") & " (anulada después de la copia)")
     End Sub
 
     ''' <summary>Nombre de archivo con la fecha y la hora, por ejemplo "2026-11-17_2130_diaria.respaldo".</summary>
