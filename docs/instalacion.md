@@ -36,7 +36,7 @@ El sistema puede trabajar en varias computadoras contra el mismo servidor MySQL:
 
 Cada computadora guarda su propia configuración (impresora, conexión); los productos, clientes y ventas son compartidos.
 
-> **Importante:** el control de caja maneja **un solo turno abierto por base de datos**. Si varias computadoras venden a la vez, todas registran en el mismo turno y el arqueo se hace una sola vez, sumando el efectivo de todos los cajones. Cerrar la caja mientras otra computadora cobra es seguro: el cierre espera a que termine esa venta y las siguientes quedan fuera del turno cerrado. Para llevar el efectivo de cada caja por separado, use una base distinta por caja (cambia `bd.nombre`), sabiendo que entonces el inventario tampoco se comparte.
+Cada computadora es una **caja** con su propio turno: se asigna sola por el nombre del equipo, cada una abre y cierra su turno y cada corte cuenta solo su cajón. El inventario, los clientes y las ventas son compartidos.
 
 **Cifrado en red.** Con varias cajas, los datos viajan por la red local. El programa cifra la conexión (TLS) si el servidor MySQL lo tiene activado. MySQL 8 lo trae activado de fábrica; en MariaDB (XAMPP) hay que configurar `ssl-ca`, `ssl-cert` y `ssl-key` en `my.ini`. Con el cifrado listo en el servidor, ponga `bd.cifrado=requerido` en el `config.ini` de cada caja para que nunca se conecte sin él.
 
@@ -127,7 +127,7 @@ Los datos están en MySQL, no en la carpeta del programa. El propio programa hac
 
 Cada copia es un archivo `.respaldo` (los datos de todas las tablas, comprimidos) con la fecha en el nombre, por ejemplo `2026-11-17_213000_cierre-caja.respaldo`. Por omisión se guardan en `%AppData%\SistemaVentaPcPlanet\respaldos` y se conservan las últimas 30 (claves `respaldo.carpeta` y `respaldo.conservar` de `config.ini`).
 
-**Guarde las copias fuera de la computadora de la tienda**: elija en **Copias de seguridad → Cambiar carpeta** una memoria USB, otro disco o una carpeta sincronizada con la nube.
+**Guarde las copias fuera de la computadora de la tienda**: elija en **Copias de seguridad → Cambiar carpeta** una memoria USB, otro disco o una carpeta sincronizada con la nube. Con **Segunda copia…** cada copia se repite además en otra carpeta (clave `respaldo.carpeta2`); si esa carpeta falta, la copia principal se hace igual y la pantalla avisa.
 
 Para restaurar, un administrador usa **Copias de seguridad → Restaurar…**. Todo se hace en una sola transacción (si algo falla, los datos quedan como estaban) y antes se guarda una copia `antes-de-restaurar`. Una copia hecha con una versión anterior del programa se puede restaurar en una versión nueva.
 

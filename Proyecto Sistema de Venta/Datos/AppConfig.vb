@@ -409,6 +409,19 @@ Public NotInheritable Class AppConfig
         End Set
     End Property
 
+    ''' <summary>
+    ''' Segunda carpeta (opcional) donde se repite cada copia: una memoria USB, otro disco o una
+    ''' carpeta de la nube. Vacía = sin segunda copia.
+    ''' </summary>
+    Public Shared Property RespaldoCarpeta2 As String
+        Get
+            Return Leer("respaldo.carpeta2", "").Trim()
+        End Get
+        Set(value As String)
+            Escribir("respaldo.carpeta2", If(value, "").Trim())
+        End Set
+    End Property
+
     ''' <summary>Copias que se conservan; las más viejas se borran.</summary>
     Public Shared Property RespaldoConservar As Integer
         Get

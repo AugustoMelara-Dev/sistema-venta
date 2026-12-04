@@ -104,7 +104,9 @@
     <Compile Include="Datos\Respaldo.vb" />
     <Compile Include="Datos\Seguridad.vb" />
     <Compile Include="Datos\Permisos.vb" />
+    <Compile Include="AcercaDe.vb" />
     <Compile Include="Datos\Devoluciones.vb" />
+    <Compile Include="Datos\Diagnostico.vb" />
     <Compile Include="Datos\Xlsx.vb" />
     <Compile Include="Datos\VentasEnEspera.vb" />
     <Compile Include="Datos\ColaImpresion.vb" />

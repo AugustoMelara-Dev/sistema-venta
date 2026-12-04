@@ -40,10 +40,12 @@ Public Class PantallaRespaldos
         _btnCopiar = Ui.Boton("Hacer copia ahora", Ui.EstiloBoton.Primario, Tema.IcoGuardar, 170)
         Dim btnCarpeta As Button = Ui.Boton("Cambiar carpeta", Ui.EstiloBoton.Secundario, Tema.IcoEditar, 150)
         Dim btnAbrir As Button = Ui.Boton("Abrir carpeta", Ui.EstiloBoton.Secundario, Tema.IcoVer, 140)
+        Dim btnSegunda As Button = Ui.Boton("Segunda copia…", Ui.EstiloBoton.Secundario, Tema.IcoGuardar, 160)
         AddHandler _btnCopiar.Click, AddressOf HacerCopia
         AddHandler btnCarpeta.Click, AddressOf CambiarCarpeta
         AddHandler btnAbrir.Click, AddressOf AbrirCarpeta
-        Dim acciones As FlowLayoutPanel = Ui.Fila(40, _btnCopiar, btnCarpeta, btnAbrir)
+        AddHandler btnSegunda.Click, AddressOf CambiarSegunda
+        Dim acciones As FlowLayoutPanel = Ui.Fila(40, _btnCopiar, btnCarpeta, btnAbrir, btnSegunda)
 
         tarjeta.Controls.Add(acciones)
         tarjeta.Controls.Add(Ui.Espacio(8))
@@ -86,7 +88,8 @@ Public Class PantallaRespaldos
     End Sub
 
     Private Sub Cargar()
-        _carpeta.Text = "Se guardan en: " & AppConfig.RespaldoCarpeta & "   (se conservan las últimas " & AppConfig.RespaldoConservar.ToString() & ")"
+        _carpeta.Text = "Se guardan en: " & AppConfig.RespaldoCarpeta & "   (se conservan las últimas " & AppConfig.RespaldoConservar.ToString() & ")" &
+                        If(AppConfig.RespaldoCarpeta2 <> "", "   ·   y también en: " & AppConfig.RespaldoCarpeta2, "   ·   sin segunda copia")
         Dim t As New DataTable()
         t.Columns.Add("Fecha", GetType(DateTime))
         t.Columns.Add("Tipo", GetType(String))
@@ -113,6 +116,11 @@ Public Class PantallaRespaldos
             Dim horas As Double = (DateTime.Now - copias(0).LastWriteTime).TotalHours
             _estado.Text = "Última copia: " & copias(0).LastWriteTime.ToString("dd/MM/yyyy 'a las' HH:mm")
             _estado.ForeColor = If(horas <= 26, Tema.Exito, Tema.Peligro)
+            If horas > 26 Then _estado.Text &= "  —  ¡HACE MÁS DE UN DÍA QUE NO SE HACE UNA COPIA!"
+            If Respaldo.ErrorSegundaCarpeta <> "" Then
+                _estado.Text &= "  —  " & Respaldo.ErrorSegundaCarpeta
+                _estado.ForeColor = Tema.Peligro
+            End If
         End If
         _btnRestaurar.Enabled = True
     End Sub
@@ -149,6 +157,30 @@ Public Class PantallaRespaldos
         Cargar()
     End Sub
 
+    ''' <summary>Elige (o quita) la segunda carpeta donde se repite cada copia.</summary>
+    Private Sub CambiarSegunda(sender As Object, e As EventArgs)
+        If AppConfig.RespaldoCarpeta2 <> "" Then
+            Dim r As DialogResult = MessageBox.Show(Me, "Las copias también se guardan en:" & vbCrLf & AppConfig.RespaldoCarpeta2 & vbCrLf & vbCrLf &
+                           "¿Quiere elegir otra carpeta? (No = dejar de guardar la segunda copia)", "Segunda copia",
+                           MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question)
+            If r = DialogResult.Cancel Then Return
+            If r = DialogResult.No Then
+                AppConfig.RespaldoCarpeta2 = ""
+                AppConfig.Guardar()
+                Cargar()
+                Return
+            End If
+        End If
+        Using d As New FolderBrowserDialog()
+            d.Description = "Elija una segunda carpeta para repetir cada copia (una memoria USB, otro disco o una carpeta en la nube)."
+            If AppConfig.RespaldoCarpeta2 <> "" Then d.SelectedPath = AppConfig.RespaldoCarpeta2
+            If d.ShowDialog(Me) <> DialogResult.OK Then Return
+            AppConfig.RespaldoCarpeta2 = d.SelectedPath
+            AppConfig.Guardar()
+        End Using
+        Cargar()
+    End Sub
+
     Private Sub AbrirCarpeta(sender As Object, e As EventArgs)
         Try
             Dim c As String = AppConfig.RespaldoCarpeta
@@ -174,22 +206,35 @@ Public Class PantallaRespaldos
         End If
 
         Dim fecha As DateTime
+        Dim pierde As String = ""
+        Dim otraTienda As Boolean = False
         Try
-            fecha = Respaldo.FechaDe(Respaldo.Leer(archivo))
+            Dim ds As DataSet = Respaldo.Leer(archivo)
+            fecha = Respaldo.FechaDe(ds)
+            If Respaldo.VersionDe(ds) > BD.VersionEsquema Then
+                Util.Advertir("Esa copia es de una versión más nueva del programa. Instale esa versión antes de restaurarla.", "Restaurar")
+                Return
+            End If
+            pierde = Respaldo.QueSePierde(ds)
+            otraTienda = Respaldo.EsDeOtraTienda(ds)
         Catch ex As Exception
             Util.Advertir(BD.MensajeError(ex), "Restaurar")
             Return
         End Try
+        If otraTienda AndAlso Not Ui.Confirmar(Me, "Copia de otro negocio",
+            "Esta copia NO es de este negocio: es de otra base de datos. Si la restaura, se borra todo lo de este negocio (ventas, productos, usuarios) y queda lo de la copia." & vbCrLf & vbCrLf &
+            "Siga solo si está recuperando el sistema en una computadora nueva o sabe lo que hace.", "Sí, es la copia correcta", True) Then Return
 
         Dim texto As String = "Se van a reemplazar TODOS los datos actuales (productos, ventas, caja, usuarios…) por los de la copia del " &
                               fecha.ToString("dd/MM/yyyy 'a las' HH:mm") & "." & vbCrLf & vbCrLf &
-                              "Lo que se haya hecho después de esa fecha se perderá. Antes de empezar se guarda una copia del estado actual, por si se equivoca de archivo." & vbCrLf & vbCrLf &
-                              "Asegúrese de que nadie esté vendiendo en otra caja."
+                              "Lo que se haya hecho después de esa fecha se perderá." & If(pierde <> "", " " & pierde, "") &
+                              " Antes de empezar se guarda una copia del estado actual, por si se equivoca de archivo." & vbCrLf & vbCrLf &
+                              "Mientras se restaura, ninguna caja puede cobrar."
         If Not Ui.Confirmar(Me, "Restaurar copia", texto, "Restaurar copia", True) Then Return
 
         Cursor = Cursors.WaitCursor
         Try
-            Respaldo.Restaurar(archivo)
+            Respaldo.Restaurar(archivo, otraTienda)
         Catch ex As Exception
             Cursor = Cursors.Default
             Util.Advertir("No se restauró la copia; los datos siguen como estaban." & vbCrLf & BD.MensajeError(ex), "Restaurar")

@@ -15,6 +15,9 @@ Public Class VentanaPrincipal
         lblMarca.Text = AppConfig.NegocioNombre
         lblUsuario.Text = Seguridad.UsuarioActual
         lblRol.Text = Roles.Mostrar(Seguridad.TipoActual)
+        lblMarca.Cursor = Cursors.Hand
+        _tipMenu.SetToolTip(lblMarca, "Acerca del sistema (F1)")
+        AddHandler lblMarca.Click, Sub(s As Object, ev As EventArgs) AcercaDe.Mostrar(Me)
 
         PrepararBotonMenu(btnInicio, "Inicio")
         PrepararBotonMenu(btnCaja, "Caja")
@@ -241,6 +244,10 @@ Public Class VentanaPrincipal
     ''' </summary>
     Protected Overrides Function ProcessCmdKey(ByRef msg As Message, keyData As Keys) As Boolean
         Dim tecla As Keys = keyData And Keys.KeyCode
+        If keyData = Keys.F1 Then
+            AcercaDe.Mostrar(Me)
+            Return True
+        End If
         If (keyData And Keys.Modifiers) = Keys.Control AndAlso tecla >= Keys.D1 AndAlso tecla <= Keys.D9 AndAlso _botones IsNot Nothing Then
             Dim permitidos As Button() = _botones.Where(AddressOf EstaPermitido).ToArray()
             Dim i As Integer = tecla - Keys.D1

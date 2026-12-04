@@ -1758,4 +1758,103 @@ Public Class PruebasBaseDeDatos
         Assert.ThrowsException(Of ArgumentException)(Sub() Seguridad.ActualizarUsuario("UR-ROL", "rol-prueba-2", "corta", Roles.Supervisor, True))
     End Sub
 
+    ' ------------------------------------------------------------------ restaurar con cuidado (lote 4)
+
+    <TestMethod>
+    Public Sub UnaCopiaDeOtroNegocio_NoSeRestauraSinConfirmarlo()
+        Ventas.Guardar(Venta(NuevoProducto(5), 1, 100D), "")
+        Dim copia As String = IO.Path.Combine(_carpetaCopias, "otra-" & Guid.NewGuid().ToString("N") & ".svbak")
+        Respaldo.Crear(copia)
+        Dim propia As String = Respaldo.TiendaId()
+        Assert.AreNotEqual("", propia)
+        ' Esta base pasa a ser "otro negocio" que el de la copia.
+        BD.Ejecutar("UPDATE ajustes SET valor = 'otra-tienda' WHERE clave = 'tienda.id'")
+        Assert.IsTrue(Respaldo.EsDeOtraTienda(Respaldo.Leer(copia)))
+        Assert.ThrowsException(Of InvalidOperationException)(Function() Respaldo.Restaurar(copia))
+        ' Confirmado, se restaura y la base queda con el negocio de la copia.
+        Respaldo.Restaurar(copia, True)
+        Assert.AreEqual(propia, Respaldo.TiendaId())
+    End Sub
+
+    <TestMethod>
+    Public Sub UnaCopiaDeUnaVersionMasNueva_NoSeRestaura()
+        Dim copia As String = IO.Path.Combine(_carpetaCopias, "nueva-" & Guid.NewGuid().ToString("N") & ".svbak")
+        Respaldo.Crear(copia)
+        Dim ds As DataSet = Respaldo.Leer(copia)
+        Assert.AreEqual(BD.VersionEsquema, Respaldo.VersionDe(ds))
+        ds.ExtendedProperties("esquema") = (BD.VersionEsquema + 1).ToString()
+        Using fs As New IO.FileStream(copia, IO.FileMode.Create)
+            Using gz As New IO.Compression.GZipStream(fs, IO.Compression.CompressionLevel.Fastest)
+                ds.WriteXml(gz, XmlWriteMode.WriteSchema)
+            End Using
+        End Using
+        Assert.ThrowsException(Of InvalidOperationException)(Function() Respaldo.Restaurar(copia))
+    End Sub
+
+    <TestMethod>
+    Public Sub MientrasSeRestaura_NoSeVende_YLaCopiaDiceQueSePierde()
+        Dim a As String = NuevoProducto(5)
+        Dim copia As String = IO.Path.Combine(_carpetaCopias, "pierde-" & Guid.NewGuid().ToString("N") & ".svbak")
+        Respaldo.Crear(copia)
+        Threading.Thread.Sleep(1100)
+        Ventas.Guardar(Venta(a, 1, 100D), "")
+        StringAssert.Contains(Respaldo.QueSePierde(Respaldo.Leer(copia)), "1 venta")
+        BD.Ejecutar("INSERT INTO ajustes (clave, valor) VALUES ('mantenimiento', '1') ON DUPLICATE KEY UPDATE valor = '1'")
+        Try
+            Assert.ThrowsException(Of InvalidOperationException)(Function() Ventas.Guardar(Venta(a, 1, 100D), ""))
+        Finally
+            BD.Ejecutar("DELETE FROM ajustes WHERE clave = 'mantenimiento'")
+        End Try
+        Ventas.Guardar(Venta(a, 1, 100D), "")
+        ' Al terminar de restaurar, el modo mantenimiento se quita solo.
+        Respaldo.Restaurar(copia)
+        Assert.AreEqual(0L, Contar("SELECT COUNT(*) FROM ajustes WHERE clave = 'mantenimiento'"))
+    End Sub
+
+    <TestMethod>
+    Public Sub ConSegundaCarpeta_LaCopiaQuedaEnLasDos()
+        Dim otra As String = IO.Path.Combine(IO.Path.GetTempPath(), "sistema_venta_pruebas_segunda_" & Guid.NewGuid().ToString("N"))
+        Try
+            AppConfig.RespaldoCarpeta2 = otra
+            Dim archivo As String = Respaldo.CrearEnCarpeta("segunda")
+            Assert.IsTrue(IO.File.Exists(archivo))
+            Assert.IsTrue(IO.File.Exists(IO.Path.Combine(otra, IO.Path.GetFileName(archivo))), "La copia también debe quedar en la segunda carpeta")
+            Assert.AreEqual("", Respaldo.ErrorSegundaCarpeta)
+            Assert.AreEqual(1, Respaldo.CopiasEn(otra).Count)
+        Finally
+            AppConfig.RespaldoCarpeta2 = ""
+            Try
+                If IO.Directory.Exists(otra) Then IO.Directory.Delete(otra, True)
+            Catch ex As IO.IOException
+            End Try
+        End Try
+    End Sub
+
+    <TestMethod>
+    Public Sub ElDiagnostico_NoLlevaContrasenas()
+        Dim limpio As String = Diagnostico.ConfiguracionSinSecretos("bd.servidor=localhost" & vbCrLf & "bd.clave=secreta" & vbCrLf &
+                                                                    "bd.cifrado=AQAAAN" & vbCrLf & "escaner.token=abc123" & vbCrLf & "negocio.nombre=Tienda")
+        StringAssert.Contains(limpio, "bd.servidor=localhost")
+        StringAssert.Contains(limpio, "negocio.nombre=Tienda")
+        Assert.IsFalse(limpio.Contains("secreta"))
+        Assert.IsFalse(limpio.Contains("AQAAAN"))
+        Assert.IsFalse(limpio.Contains("abc123"))
+    End Sub
+
+    <TestMethod>
+    Public Sub ElDiagnostico_SeGuardaEnUnZipConElResumen()
+        Dim archivo As String = IO.Path.Combine(_carpetaCopias, "diagnostico-" & Guid.NewGuid().ToString("N") & ".zip")
+        IO.Directory.CreateDirectory(_carpetaCopias)
+        Diagnostico.Guardar(archivo)
+        Using zip As IO.Compression.ZipArchive = New IO.Compression.ZipArchive(IO.File.OpenRead(archivo), IO.Compression.ZipArchiveMode.Read)
+            Dim entrada As IO.Compression.ZipArchiveEntry = zip.GetEntry("resumen.txt")
+            Assert.IsNotNull(entrada)
+            Using r As New IO.StreamReader(entrada.Open())
+                Dim texto As String = r.ReadToEnd()
+                StringAssert.Contains(texto, "Programa: " & Diagnostico.VersionPrograma())
+                StringAssert.Contains(texto, "Base de datos: versión " & BD.VersionEsquema)
+            End Using
+        End Using
+    End Sub
+
 End Class

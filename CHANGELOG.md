@@ -4,6 +4,14 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 
 ## [Sin publicar]
 
+### Copias y soporte más seguros (lote 4 del plan completo)
+
+- **Restaurar con red de seguridad.** Antes de reemplazar los datos, el sistema dice qué se va a perder (ventas, facturas y movimientos hechos después de la copia) y pide confirmarlo. Mientras restaura, ninguna caja puede vender (la base queda en mantenimiento) y, si algo falla, los datos quedan como estaban.
+- **Cada base tiene su identificador** (`tienda.id`) y cada copia lo lleva: restaurar la copia de **otro negocio** pide una confirmación aparte. Una copia hecha con una versión **más nueva** del programa no se restaura (hay que actualizar primero).
+- **Segunda carpeta de copias** (**Copias de seguridad → Segunda copia…**): cada copia se repite en otro disco, una memoria USB o una carpeta de la nube. Si esa carpeta no está disponible, la copia principal se hace igual y la pantalla avisa. También avisa en rojo si pasó más de un día sin copia.
+- **Acerca de y diagnóstico (F1** o un clic en el nombre del negocio): muestra la versión del programa y de la base, y **Guardar diagnóstico…** arma un `.zip` con esos datos, la configuración **sin contraseñas** y el registro de errores, para mandarlo a quien da soporte. El programa no envía nada por su cuenta.
+- 6 pruebas nuevas (178 en total).
+
 ### Cobro más rápido y pantallas que caben (lote 3 del plan completo)
 
 - **Pago mixto (F8):** una venta se paga con varias formas a la vez (por ejemplo, parte con tarjeta y el resto en efectivo), con la referencia del voucher o de la transferencia. El servidor reparte el total, no deja pagar con tarjeta más que el total y calcula el cambio solo sobre el efectivo. Cada parte se guarda en la tabla `pagos`; el corte, el historial, las anulaciones y las devoluciones cuentan cada forma por separado (una devolución de una venta mixta sale en efectivo mientras alcance lo pagado en efectivo).
