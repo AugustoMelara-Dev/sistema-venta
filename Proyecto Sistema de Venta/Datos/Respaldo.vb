@@ -22,7 +22,7 @@ Public Module Respaldo
     Private ReadOnly Tablas As String() = {
         "usuarios", "roles_permisos", "cajas", "genero", "productos", "codigos_producto", "clientes", "turnos_caja", "ventas",
         "detalle_venta", "pagos", "devoluciones", "detalle_devolucion", "movimientos_caja", "movimientos_inventario",
-        "proveedores", "compras", "detalle_compra", "cuenta_cliente", "pagos_proveedor",
+        "proveedores", "pedidos_compra", "detalle_pedido", "compras", "detalle_compra", "cuenta_cliente", "pagos_proveedor",
         "cotizaciones", "detalle_cotizacion", "apartados", "detalle_apartado", "abonos_apartado",
         "ajustes", "fiscal_autorizaciones", "fiscal_documentos", "bitacora"}
 

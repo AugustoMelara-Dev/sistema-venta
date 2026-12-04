@@ -4,6 +4,13 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 
 ## [Sin publicar]
 
+### Pedidos que llegan por partes (lote 5 del plan completo)
+
+- **Compras → Guardar como pedido**: guarda lo que se le pidió al proveedor sin tocar el stock ni las cuentas por pagar. **Pedidos pendientes…** carga lo que falta de un pedido para recibir lo que llegó; cada entrega es una compra normal (stock, costo promedio, factura, contado o crédito) y el pedido pasa a **Parcial** y luego a **Recibido**. No se recibe más de lo pedido ni productos de fuera del pedido.
+- Un pedido al que no le va a llegar el resto se **cierra** con el motivo (queda en la bitácora). Anular la compra de una entrega devuelve esas unidades a lo que falta.
+- Versión de la base 12: `pedidos_compra`, `detalle_pedido` y `compras.pedido_id` (van en las copias de seguridad).
+- 2 pruebas nuevas (210 en total).
+
 ### Báscula de etiquetas (lote 3 del plan completo)
 
 - **Configuración → Báscula de etiquetas**: las etiquetas con código de barras que imprime una báscula (13 cifras que empiezan con 2) se escanean en Ventas como cualquier producto: el sistema saca el código del producto y el peso o el precio de la etiqueta. Se elige si la etiqueta trae el peso o el precio y cuántas cifras son el producto (4, 5 o 6); vale para todas las cajas (`ajustes`). Una caja de prueba muestra qué entiende el sistema de una etiqueta.

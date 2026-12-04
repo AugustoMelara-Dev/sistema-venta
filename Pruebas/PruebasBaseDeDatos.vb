@@ -1032,6 +1032,61 @@ Public Class PruebasBaseDeDatos
     End Sub
 
     <TestMethod>
+    Public Sub UnPedido_LlegaPorPartesYCadaEntregaEsUnaCompra()
+        Dim a As String = NuevoProducto(0)
+        Dim b As String = NuevoProducto(0)
+        Dim prov As Integer = ProveedorPrueba()
+        Dim pedido As Integer = PedidosCompra.Crear(prov, {New LineaCompra(a, 10, 50D), New LineaCompra(b, 4, 20D)}, "Llega el jueves")
+        Assert.AreEqual(0, Stock(a))                                   ' pedir no toca el stock
+        Assert.AreEqual(0D, CuentasPorPagar.Saldo(prov))
+
+        ' Primera entrega: 6 de A al crédito.
+        Dim c1 As Integer = PedidosCompra.Recibir(pedido, "F-1", {New LineaCompra(a, 6, 50D)}, "", True)
+        Assert.AreEqual(6, Stock(a))
+        Assert.AreEqual(PedidosCompra.Parcial, PedidosCompra.Cargar(pedido).Estado)
+        Assert.AreEqual(300D, CuentasPorPagar.Saldo(prov))
+        Assert.AreEqual(pedido, Convert.ToInt32(BD.Escalar("SELECT pedido_id FROM compras WHERE id = @c", "@c", c1)))
+        ' No se recibe más de lo que falta ni un producto que no está en el pedido.
+        Assert.ThrowsException(Of InvalidOperationException)(Function() PedidosCompra.Recibir(pedido, "F-2", {New LineaCompra(a, 5, 50D)}))
+        Dim otro As String = NuevoProducto(0)
+        Assert.ThrowsException(Of InvalidOperationException)(Function() PedidosCompra.Recibir(pedido, "F-2", {New LineaCompra(otro, 1, 50D)}))
+        Assert.AreEqual(6, Stock(a))
+
+        ' Segunda entrega: el resto. El pedido queda recibido y ya no aparece en pendientes.
+        PedidosCompra.Recibir(pedido, "F-2", {New LineaCompra(a, 4, 52D), New LineaCompra(b, 4, 20D)})
+        Assert.AreEqual(10, Stock(a))
+        Assert.AreEqual(4, Stock(b))
+        Assert.AreEqual(PedidosCompra.Recibido, PedidosCompra.Cargar(pedido).Estado)
+        Assert.IsFalse(PedidosCompra.Pendientes().Rows.Cast(Of DataRow)().Any(Function(f) Convert.ToInt32(f(0)) = pedido))
+        Assert.ThrowsException(Of InvalidOperationException)(Function() PedidosCompra.Recibir(pedido, "F-3", {New LineaCompra(a, 1, 50D)}))
+
+        ' Anular la primera entrega devuelve esas 6 a lo que falta.
+        Compras.Anular(c1, "Factura equivocada")
+        Dim p As PedidoCompra = PedidosCompra.Cargar(pedido)
+        Assert.AreEqual(PedidosCompra.Parcial, p.Estado)
+        Assert.AreEqual(6D, p.Lineas.First(Function(l) l.Codigo = a).Falta)
+        Assert.AreEqual(0D, CuentasPorPagar.Saldo(prov))
+    End Sub
+
+    <TestMethod>
+    Public Sub UnPedidoCerrado_YaNoRecibe()
+        Dim a As String = NuevoProducto(0)
+        Dim pedido As Integer = PedidosCompra.Crear(ProveedorPrueba(), {New LineaCompra(a, 10, 50D)})
+        PedidosCompra.Recibir(pedido, "", {New LineaCompra(a, 3, 50D)})
+        Assert.ThrowsException(Of ArgumentException)(Sub() PedidosCompra.Cerrar(pedido, " "))
+        PedidosCompra.Cerrar(pedido, "El proveedor no tenía más")
+        Assert.AreEqual(PedidosCompra.Cerrado, PedidosCompra.Cargar(pedido).Estado)
+        Assert.ThrowsException(Of InvalidOperationException)(Function() PedidosCompra.Recibir(pedido, "", {New LineaCompra(a, 1, 50D)}))
+        Assert.ThrowsException(Of InvalidOperationException)(Sub() PedidosCompra.Cerrar(pedido, "Otra vez"))
+        Assert.AreEqual(3, Stock(a))
+        Assert.AreEqual(1L, Contar("SELECT COUNT(*) FROM bitacora WHERE accion = 'Pedido cerrado' AND detalle LIKE @d", "@d", "Pedido N° " & pedido & ":%"))
+        ' Un pedido no lleva servicios.
+        Dim servicio As String = NuevoProducto(0)
+        BD.Ejecutar("UPDATE productos SET controla_stock = 0 WHERE codigo = @c", "@c", servicio)
+        Assert.ThrowsException(Of InvalidOperationException)(Function() PedidosCompra.Crear(ProveedorPrueba(), {New LineaCompra(servicio, 1, 5D)}))
+    End Sub
+
+    <TestMethod>
     Public Sub UnaCopiaConMuchasFilas_SeEscribeYSeRestauraPorTandas()
         ' 4,500 productos: la copia y la restauración van de a 2,000 filas, así que se cruzan dos cortes.
         ' Números del 1 al 4500 (sirve en MySQL y en MariaDB).

@@ -98,6 +98,9 @@ Public Class PantallaCompras
                                  End Sub
         Dim guardar As Button = Ui.Boton("Guardar compra", Ui.EstiloBoton.Exito, Tema.IcoGuardar, 170)
         AddHandler guardar.Click, AddressOf GuardarCompra
+        _btnPedido = Ui.Boton("Guardar como pedido", Ui.EstiloBoton.Secundario, 0, 190)
+        AddHandler _btnPedido.Click, AddressOf GuardarPedidoOSoltar
+        _btnPedido.Margin = New Padding(0, 0, 10, 0)
         _total = Ui.Etiqueta("Total: " & ImpresorTicket.Dinero(0D), False, 12.0F, True)
         _total.AutoSize = True
         _total.Margin = New Padding(0, 6, 16, 0)
@@ -105,6 +108,7 @@ Public Class PantallaCompras
                                                     .Padding = New Padding(0, 8, 0, 0)}
         guardar.Margin = New Padding(0)
         acciones.Controls.Add(guardar)
+        acciones.Controls.Add(_btnPedido)
         acciones.Controls.Add(_total)
         acciones.Controls.Add(quitar)
 
@@ -125,11 +129,15 @@ Public Class PantallaCompras
         AddHandler porPagar.Click, Sub()
                                        DialogoCuentasPorPagar.Mostrar(Me)
                                    End Sub
-        Dim derecha As New FlowLayoutPanel() With {.Dock = DockStyle.Right, .Width = 350, .FlowDirection = FlowDirection.RightToLeft}
+        Dim pedidos As Button = Ui.Boton("Pedidos pendientes…", Ui.EstiloBoton.Secundario, 0, 190)
+        AddHandler pedidos.Click, AddressOf ElegirPedido
+        Dim derecha As New FlowLayoutPanel() With {.Dock = DockStyle.Right, .Width = 550, .FlowDirection = FlowDirection.RightToLeft}
         anular.Margin = New Padding(0)
         porPagar.Margin = New Padding(0, 0, 10, 0)
+        pedidos.Margin = New Padding(0, 0, 10, 0)
         derecha.Controls.Add(anular)
         derecha.Controls.Add(porPagar)
+        derecha.Controls.Add(pedidos)
         cabecera.Controls.Add(tituloRecientes)
         cabecera.Controls.Add(derecha)
         Dim tCompras As Panel = Ui.Tarjeta()
@@ -280,21 +288,122 @@ Public Class PantallaCompras
             Util.Advertir("Elija el proveedor (o cree uno con Nuevo proveedor…).", "Compras")
             Return
         End If
-        Dim lineas As New List(Of LineaCompra)()
-        For Each f As DataRow In _lineas.Rows
-            lineas.Add(New LineaCompra(Convert.ToString(f("Código")), If(f.IsNull("Cantidad"), 0D, Convert.ToDecimal(f("Cantidad"))),
-                                       If(f.IsNull("Costo"), 0D, Convert.ToDecimal(f("Costo")))))
-        Next
+        Dim lineas As List(Of LineaCompra) = LineasEscritas(_pedidoId > 0)
+        If lineas.Count = 0 Then
+            Util.Advertir("Escriba cuánto llegó de cada producto (deje en 0 lo que no llegó).", "Compras")
+            Return
+        End If
         Try
-            Dim numero As Integer = Compras.Registrar(Convert.ToInt32(_proveedor.SelectedValue), _factura.Text, lineas, "", _alCredito.Checked)
-            _lineas.Rows.Clear()
-            _factura.Clear()
-            _alCredito.Checked = False
-            ActualizarTotal()
+            Dim numero As Integer
+            If _pedidoId > 0 Then
+                numero = PedidosCompra.Recibir(_pedidoId, _factura.Text, lineas, "", _alCredito.Checked)
+            Else
+                numero = Compras.Registrar(Convert.ToInt32(_proveedor.SelectedValue), _factura.Text, lineas, "", _alCredito.Checked)
+            End If
+            Dim pedido As Integer = _pedidoId
+            Limpiar()
             CargarCompras()
-            Util.Informar("Compra N° " & numero & " guardada. El stock y el costo de los productos ya están actualizados.", "Compras")
+            Util.Informar("Compra N° " & numero & " guardada" & If(pedido > 0, " (entrega del pedido N° " & pedido & ")", "") &
+                          ". El stock y el costo de los productos ya están actualizados.", "Compras")
         Catch ex As Exception
             Util.Advertir("No se guardó la compra." & vbCrLf & BD.MensajeError(ex), "Compras")
+        End Try
+    End Sub
+
+    ' ------------------------------------------------------------------ Pedidos
+
+    ''' <summary>Pedido que se está recibiendo (0 = compra normal).</summary>
+    Private _pedidoId As Integer
+    Private ReadOnly _btnPedido As Button
+
+    ''' <summary>Líneas escritas en la grilla. Al recibir un pedido, las que quedaron en 0 no llegaron.</summary>
+    Private Function LineasEscritas(saltarCeros As Boolean) As List(Of LineaCompra)
+        Dim lineas As New List(Of LineaCompra)()
+        For Each f As DataRow In _lineas.Rows
+            Dim cantidad As Decimal = If(f.IsNull("Cantidad"), 0D, Convert.ToDecimal(f("Cantidad")))
+            If saltarCeros AndAlso cantidad = 0D Then Continue For
+            lineas.Add(New LineaCompra(Convert.ToString(f("Código")), cantidad, If(f.IsNull("Costo"), 0D, Convert.ToDecimal(f("Costo")))))
+        Next
+        Return lineas
+    End Function
+
+    Private Sub Limpiar()
+        _lineas.Rows.Clear()
+        _factura.Clear()
+        _alCredito.Checked = False
+        _pedidoId = 0
+        _proveedor.Enabled = True
+        _btnPedido.Text = "Guardar como pedido"
+        Text = "Compras"
+        ActualizarTotal()
+    End Sub
+
+    ''' <summary>Guarda lo escrito como pedido (sin tocar el stock) o deja de recibir el pedido cargado.</summary>
+    Private Sub GuardarPedidoOSoltar(sender As Object, e As EventArgs)
+        _gLineas.EndEdit()
+        If _pedidoId > 0 Then
+            Limpiar()
+            Return
+        End If
+        If _lineas.Rows.Count = 0 Then
+            Util.Advertir("Agregue los productos que va a pedir.", "Compras")
+            Return
+        End If
+        If _proveedor.SelectedValue Is Nothing Then
+            Util.Advertir("Elija el proveedor (o cree uno con Nuevo proveedor…).", "Compras")
+            Return
+        End If
+        Dim nota As String = Ui.PedirTexto(Me, "Guardar pedido", "Nota para el pedido (opcional), por ejemplo: llega el jueves", 200)
+        If nota Is Nothing Then Return
+        Try
+            Dim numero As Integer = PedidosCompra.Crear(Convert.ToInt32(_proveedor.SelectedValue), LineasEscritas(False), nota)
+            Limpiar()
+            Util.Informar("Pedido N° " & numero & " guardado. No cambia el stock: cuando llegue la mercadería, use Pedidos pendientes… para recibirla (puede llegar por partes).", "Compras")
+        Catch ex As Exception
+            Util.Advertir("No se guardó el pedido." & vbCrLf & BD.MensajeError(ex), "Compras")
+        End Try
+    End Sub
+
+    ''' <summary>Elige un pedido pendiente para recibir lo que llegó, o para cerrarlo.</summary>
+    Private Sub ElegirPedido(sender As Object, e As EventArgs)
+        Try
+            Dim lista As DataTable = PedidosCompra.Pendientes()
+            If lista.Rows.Count = 0 Then
+                Util.Informar("No hay pedidos esperando mercadería. Para hacer uno, agregue los productos y use Guardar como pedido.", "Compras")
+                Return
+            End If
+            Dim elegida As DataRow = Ui.ElegirFila(Me, "Pedidos pendientes", "Elija el pedido.", lista)
+            If elegida Is Nothing Then Return
+            Dim pedido As PedidoCompra = PedidosCompra.Cargar(Convert.ToInt32(elegida(0)))
+            If pedido Is Nothing Then Return
+            Dim r As DialogResult = MessageBox.Show(Me,
+                "Pedido N° " & pedido.Id & " de " & pedido.Proveedor & "." & vbCrLf & vbCrLf &
+                "Sí: recibir lo que llegó (se cargan las cantidades que faltan; corríjalas y guarde la compra)." & vbCrLf &
+                "No: cerrar el pedido (el resto ya no va a llegar).", "Pedido", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question)
+            If r = DialogResult.Yes Then
+                If _lineas.Rows.Count > 0 AndAlso _pedidoId = 0 AndAlso
+                   MessageBox.Show(Me, "Se van a quitar las líneas que escribió. ¿Seguir?", "Pedido", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) <> DialogResult.Yes Then Return
+                Limpiar()
+                _pedidoId = pedido.Id
+                _proveedor.SelectedValue = pedido.ProveedorId
+                _proveedor.Enabled = False
+                For Each l As LineaPedido In pedido.Lineas
+                    If l.Falta > 0D Then _lineas.Rows.Add(l.Codigo, l.Descripcion, l.Falta, l.Costo)
+                Next
+                _btnPedido.Text = "Soltar el pedido"
+                Text = "Compras: recibiendo el pedido N° " & pedido.Id
+                ActualizarTotal()
+                Util.Informar("Se cargó lo que falta del pedido N° " & pedido.Id & ". Corrija la cantidad que llegó de cada producto " &
+                              "(0 si no llegó) y el costo de la factura, y presione Guardar compra.", "Compras")
+            ElseIf r = DialogResult.No Then
+                Dim motivo As String = Ui.PedirTexto(Me, "Cerrar pedido N° " & pedido.Id, "Por qué se cierra (por ejemplo: el proveedor no tenía el resto)", 255)
+                If String.IsNullOrWhiteSpace(motivo) Then Return
+                PedidosCompra.Cerrar(pedido.Id, motivo)
+                If _pedidoId = pedido.Id Then Limpiar()
+                Util.Informar("Pedido N° " & pedido.Id & " cerrado.", "Compras")
+            End If
+        Catch ex As Exception
+            Util.Advertir(BD.MensajeError(ex), "Compras")
         End Try
     End Sub
 
