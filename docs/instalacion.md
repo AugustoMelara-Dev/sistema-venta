@@ -131,6 +131,8 @@ Cada copia es un archivo `.respaldo` (los datos de todas las tablas, comprimidos
 
 Para restaurar, un administrador usa **Copias de seguridad → Restaurar…**. Todo se hace en una sola transacción (si algo falla, los datos quedan como estaban) y antes se guarda una copia `antes-de-restaurar`. Una copia hecha con una versión anterior del programa se puede restaurar en una versión nueva.
 
+Cada copia se lee entera al terminar, para saber ese mismo día si quedó dañada. Las copias se escriben de a partes y no llenan la memoria: con un millón de ventas, una copia tarda alrededor de un minuto y medio (las automáticas no detienen la caja).
+
 Con varias cajas, cada computadora hace sus copias automáticas en su propia carpeta; basta con que una de ellas las guarde fuera del equipo.
 
 `mysqldump` (en XAMPP, en `C:\xampp\mysql\bin\`) sigue sirviendo como copia adicional.
