@@ -101,6 +101,9 @@ Solo `detalle_venta → ventas` y `movimientos_caja → turnos_caja` tienen clav
 | `intentos_fallidos` | INT | Contraseñas incorrectas seguidas |
 | `bloqueado_hasta` | DATETIME, nulo | Fin del bloqueo por intentos fallidos |
 | `creado` | DATETIME | Fecha de alta |
+| `pin_hash` | VARCHAR(200) | PIN de autorización (4 a 8 números), con el mismo hash que la contraseña. Vacío si no tiene (migración) |
+
+`tipo` es el rol: `Administrador`, `Supervisor`, `Empleado` (se muestra como **Cajero**), `Inventario` o `Contador`.
 
 ### `genero` (categorías)
 
@@ -135,6 +138,7 @@ En la interfaz se llama **Categoría**. Los productos guardan el **nombre** de l
 | `nombre` | VARCHAR(150) | |
 | `direccion`, `ruc`, `dni`, `celular`, `mail` | VARCHAR | Opcionales |
 | `fecha_registro`, `fecha` | DATE | Fecha de alta (las dos se llenan con la misma fecha) |
+| `exento` | TINYINT(1) | 1 = exento de ISV (orden de compra exenta, constancia o registro). Solo a estos clientes se les vende sin ISV (migración) |
 
 ### `ventas`
 
@@ -161,6 +165,7 @@ En la interfaz se llama **Categoría**. Los productos guardan el **nombre** de l
 | `descuento_autorizado_por` | VARCHAR(80) | Administrador que dio o autorizó el descuento (migración) |
 | `cliente_documento` | VARCHAR(30) | DNI u otro documento del cliente (migración) |
 | `impresiones` | INT | Veces que se imprimió; desde la segunda sale como COPIA (migración) |
+| `exento_documento` | VARCHAR(60) | Número de la orden de compra exenta, constancia o registro de una venta exenta (migración) |
 
 ### `detalle_venta`
 
@@ -173,6 +178,7 @@ En la interfaz se llama **Categoría**. Los productos guardan el **nombre** de l
 | `cantidad` | INT | |
 | `precio`, `importe` | DECIMAL(12,2) | `importe = cantidad × precio` |
 | `impuesto` | VARCHAR(10) | Tipo de impuesto del producto al venderlo (migración) |
+| `devuelto` | INT | Unidades ya devueltas. Nunca pasa de `cantidad` (migración) |
 
 ### `turnos_caja`
 
@@ -180,11 +186,14 @@ En la interfaz se llama **Categoría**. Los productos guardan el **nombre** de l
 | --- | --- | --- |
 | `id` | INT, autoincremental | Número de turno |
 | `abierto` | DATETIME | |
-| `cerrado` | DATETIME, nulo | **Nulo = turno abierto.** Solo puede haber uno |
+| `cerrado` | DATETIME, nulo | **Nulo = turno abierto.** Solo puede haber uno por caja |
 | `usuario_apertura`, `usuario_cierre` | VARCHAR(80) | |
 | `monto_inicial` | DECIMAL(12,2) | Fondo con que se abrió |
 | `efectivo_esperado`, `efectivo_contado`, `diferencia` | DECIMAL(12,2), nulos | Se llenan al cerrar. Diferencia = contado − esperado |
 | `nota` | VARCHAR(255) | |
+| `caja_id` | INT | Caja del turno (`cajas.id`). Los turnos de antes quedan en la caja 1. Índice `ix_turnos_caja` (`caja_id`, `cerrado`): **un turno abierto por caja** (migración) |
+| `fondo_siguiente` | DECIMAL(12,2), nulo | Efectivo que se dejó para el turno siguiente; el resto del contado es el retiro (migración) |
+| `conteo` | VARCHAR(500) | Conteo por billetes y monedas, como `500x2; 100x3; 1x7` (migración) |
 
 ### `movimientos_caja`
 
@@ -231,10 +240,59 @@ Ajustes comunes a todas las cajas, como clave y valor:
 | --- | --- | --- |
 | `fecha` | DATETIME | Índice `ix_bitacora_fecha` |
 | `usuario` | VARCHAR(80) | Usuario de la sesión |
-| `accion` | VARCHAR(40) | `Descuento`, `Salida de efectivo`, `Producto quitado`, `Venta descartada`, `Reimpresión`, `Restauración` |
+| `accion` | VARCHAR(40) | `Descuento`, `Salida de efectivo`, `Producto quitado`, `Venta descartada`, `Reimpresión`, `Devolución`, `Permisos`, `PIN`, `Restauración`… |
 | `detalle` | VARCHAR(500) | |
-| `autorizado_por` | VARCHAR(80) | Administrador que autorizó, si fue otro |
+| `autorizado_por` | VARCHAR(80) | Quien autorizó, si fue otro |
 | `equipo` | VARCHAR(80) | Nombre de la computadora |
+| `anterior`, `huella` | CHAR(64), nulos | Huella SHA-256 de la anotación anterior y de esta. Encadenan la bitácora (ver [Seguridad](seguridad.md#bitácora)) (migración) |
+
+### `bitacora_cadena`
+
+Una sola fila (`id` = 1) con la huella de la última anotación (`ultima`). Se bloquea con `FOR UPDATE` al anotar, para que dos cajas no rompan la cadena.
+
+### `roles_permisos`
+
+| Columna | Tipo | Notas |
+| --- | --- | --- |
+| `rol`, `permiso` | VARCHAR | Clave primaria. Un permiso por fila (ver [Seguridad](seguridad.md#roles-y-permisos)). El administrador no necesita filas: puede todo |
+
+### `cajas`
+
+| Columna | Tipo | Notas |
+| --- | --- | --- |
+| `id` | INT, autoincremental | |
+| `nombre` | VARCHAR(60) | Único (`Caja 1`, `Caja 2`…) |
+| `equipo` | VARCHAR(80) | Computadora que la usa. La primera computadora toma la caja 1; cada una nueva crea la suya |
+| `activa` | TINYINT(1) | |
+
+### `devoluciones` y `detalle_devolucion`
+
+Cada devolución (parcial o total) de una venta, con sus montos recalculados con el descuento y las tasas de la venta.
+
+| Columna | Tipo | Notas |
+| --- | --- | --- |
+| `id` | INT, autoincremental | Número de devolución |
+| `venta_id` | INT | Venta devuelta |
+| `fecha` | DATETIME | Hora del servidor |
+| `usuario`, `autorizado_por`, `motivo` | VARCHAR | |
+| `turno_id` | INT, nulo | Turno abierto al devolver; si fue en efectivo, sale de ese turno |
+| `metodo_pago` | VARCHAR(20) | El de la venta |
+| `subtotal`, `descuento`, `impuesto`, `total` | DECIMAL(12,2) | |
+| `base_general`, `base_especial`, `base_exenta`, `isv_general`, `isv_especial` | DECIMAL(12,2) | Desglose para la nota de crédito |
+| `uid` | VARCHAR(36), nulo | Único: un reintento no la registra dos veces |
+
+`detalle_devolucion` guarda por línea: `devolucion_id`, `detalle_id` (línea de `detalle_venta`), `producto_codigo`, `descripcion`, `cantidad`, `precio`, `impuesto`, `importe` y `devuelto_al_stock` (0 = salió dañado y no vuelve al inventario).
+
+### `cola_impresion`
+
+Comprobantes que no se pudieron imprimir, por computadora.
+
+| Columna | Tipo | Notas |
+| --- | --- | --- |
+| `equipo` | VARCHAR(80) | Computadora donde falló |
+| `tipo`, `referencia` | | `venta` o `devolucion`, y su número |
+| `creado`, `intentos`, `ultimo_error` | | |
+| `impreso` | DATETIME, nulo | **Nulo = pendiente** |
 
 ### `fiscal_autorizaciones`
 
@@ -243,7 +301,7 @@ Autorizaciones de numeración (en Honduras, el CAI con su rango). Ver [Facturaci
 | Columna | Tipo | Notas |
 | --- | --- | --- |
 | `id` | INT, autoincremental | |
-| `tipo_documento` | CHAR(2) | `01` = factura |
+| `tipo_documento` | CHAR(2) | `01` = factura, `06` = nota de crédito (cada tipo tiene su CAI y su rango) |
 | `cai` | VARCHAR(40) | |
 | `establecimiento`, `punto_emision` | CHAR(3) | |
 | `rango_desde`, `rango_hasta` | INT | Correlativos autorizados |
@@ -256,7 +314,7 @@ Autorizaciones de numeración (en Honduras, el CAI con su rango). Ver [Facturaci
 
 ### `fiscal_documentos`
 
-Cada factura emitida, con una copia de lo que se imprimió. No se modifica: solo `estado` puede pasar de `Emitida` a `Anulada`.
+Cada factura y cada nota de crédito emitida, con una copia de lo que se imprimió. No se modifica: solo `estado` de una factura puede pasar de `Emitida` a `Anulada`. Índice único `uq_fiscal_documento` (`venta_id`, `tipo_documento`, `devolucion_id`): una factura por venta y una nota de crédito por devolución.
 
 | Columna | Tipo | Notas |
 | --- | --- | --- |
@@ -269,6 +327,8 @@ Cada factura emitida, con una copia de lo que se imprimió. No se modifica: solo
 | `base_general`, `base_especial`, `base_exenta`, `tasa_general`, `tasa_especial`, `isv_general`, `isv_especial`, `descuento`, `total` | DECIMAL | Desglose impreso |
 | `estado` | VARCHAR(12) | `Emitida` o `Anulada` |
 | `anulada_por`, `anulada_fecha`, `anulada_motivo` | | |
+| `devolucion_id` | INT | 0 en una factura; en una nota de crédito, la devolución que la originó (migración) |
+| `documento_referencia` | VARCHAR(30) | En una nota de crédito, el número de la factura que modifica (migración) |
 
 ## Datos iniciales
 
@@ -288,11 +348,17 @@ Al iniciar, `BD.AsegurarEsquema`:
 | `movimientos_caja` | `autorizado_por` |
 | `detalle_venta` | `impuesto` |
 | `productos` | `costo`, `impuesto`, `activo` |
-| `usuarios` | `cambiar_clave`, `intentos_fallidos`, `bloqueado_hasta` |
+| `usuarios` | `cambiar_clave`, `intentos_fallidos`, `bloqueado_hasta`, `pin_hash` |
+| `turnos_caja` | `caja_id`, `fondo_siguiente`, `conteo` |
+| `clientes` | `exento` |
+| `bitacora` | `anterior`, `huella` |
+| `fiscal_documentos` | `devolucion_id`, `documento_referencia` |
+
+La versión 3 además crea `roles_permisos`, `bitacora_cadena`, `cajas`, `devoluciones`, `detalle_devolucion` y `cola_impresion`, agrega `ventas.exento_documento` y `detalle_venta.devuelto`, cambia el índice único de `fiscal_documentos` (`uq_fiscal_venta` por `uq_fiscal_documento`, para que una venta tenga varias notas de crédito) y carga los permisos de fábrica de cada rol una sola vez.
 
 Los índices nuevos se agregan consultando `information_schema.STATISTICS`. Las migraciones solo agregan; nunca borran ni renombran columnas.
 
-La migración corre bajo un candado de MySQL (`GET_LOCK`): si varias cajas abren a la vez el programa nuevo, migran de a una. Al terminar se anota `esquema.version` en `ajustes` (hoy, 2). Un programa con una versión menor que la de la base no migra ni vende, y pide instalar la versión nueva. También se crean `venta.impuesto` y `venta.descuento` con los valores del `config.ini` de la primera caja que migra.
+La migración corre bajo un candado de MySQL (`GET_LOCK`): si varias cajas abren a la vez el programa nuevo, migran de a una. Al terminar se anota `esquema.version` en `ajustes` (hoy, 3). Un programa con una versión menor que la de la base no migra ni vende, y pide instalar la versión nueva. También se crean `venta.impuesto` y `venta.descuento` con los valores del `config.ini` de la primera caja que migra.
 
 ## Copias de seguridad
 

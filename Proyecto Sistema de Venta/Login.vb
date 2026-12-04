@@ -23,6 +23,7 @@ Public Class Login
         Try
             Cursor = Cursors.WaitCursor
             BD.AsegurarEsquema()
+            Caja.ReconocerCaja()
             _baseLista = True
             lblEstado.Text = ""
             Try
@@ -100,7 +101,7 @@ Public Class Login
 
         Try
             Dim t As DataTable = BD.Consultar(
-                "SELECT nombre, clave_hash, tipo, activo, cambiar_clave, " &
+                "SELECT id, nombre, clave_hash, tipo, activo, cambiar_clave, " &
                 "CEIL(GREATEST(TIMESTAMPDIFF(SECOND, NOW(), bloqueado_hasta), 0) / 60) AS minutos_bloqueo " &
                 "FROM usuarios WHERE nombre = @n", "@n", nombre)
 
@@ -147,8 +148,8 @@ Public Class Login
                             "@h", Seguridad.CrearHash(nueva), "@n", nombre)
             End If
 
-            Seguridad.UsuarioActual = Convert.ToString(t.Rows(0)("nombre"))
-            Seguridad.TipoActual = Convert.ToString(t.Rows(0)("tipo"))
+            Seguridad.IniciarSesion(Convert.ToInt32(t.Rows(0)("id")), Convert.ToString(t.Rows(0)("nombre")),
+                                    Convert.ToString(t.Rows(0)("tipo")))
 
             Dim principal As New VentanaPrincipal()
             principal.Show()

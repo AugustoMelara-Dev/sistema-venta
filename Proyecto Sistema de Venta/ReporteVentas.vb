@@ -2,6 +2,134 @@
 Public Class ReporteVentas
 
     Private btnAnular As Button
+    Private btnDevolver As Button
+
+    ''' <summary>
+    ''' Devuelve productos de la venta elegida: se marca cuántos de cada uno y si vuelven al
+    ''' inventario. Con factura fiscal se emite una nota de crédito.
+    ''' </summary>
+    Private Sub DevolverProductos(sender As Object, e As EventArgs)
+        Dim numero As Integer = VentaElegida()
+        If numero = 0 Then
+            Util.Advertir("Seleccione la venta de la que se devuelven productos.", "Devolución")
+            Return
+        End If
+        Dim lineas As DataTable
+        Try
+            lineas = Devoluciones.LineasDevolvibles(numero)
+        Catch ex As Exception
+            Util.Advertir(BD.MensajeError(ex), "Devolución")
+            Return
+        End Try
+        If lineas.Rows.Cast(Of DataRow)().All(Function(f) Convert.ToInt32(f("disponible")) = 0) Then
+            Util.Advertir("Todos los productos de esta venta ya se devolvieron.", "Devolución")
+            Return
+        End If
+
+        Dim elegidas As List(Of LineaDevolucion) = Nothing
+        Dim motivo As String = ""
+        Using f As New Form()
+            f.Text = "Devolución de la venta N° " & numero.ToString("000000")
+            f.FormBorderStyle = FormBorderStyle.Sizable
+            f.MaximizeBox = False : f.MinimizeBox = False : f.ShowIcon = False : f.ShowInTaskbar = False
+            f.StartPosition = FormStartPosition.CenterParent
+            f.BackColor = Color.White
+            f.Font = New Font("Segoe UI", 10.0F)
+            f.ClientSize = New Size(760, 460)
+            f.MinimumSize = New Size(560, 360)
+            f.Padding = New Padding(16, 12, 16, 12)
+            Dim lbl As Label = Ui.Etiqueta("Escriba cuántas unidades devuelve de cada producto. Desmarque ""Al inventario"" si vuelve dañado.", False, 10.0F)
+            lbl.Dock = DockStyle.Top : lbl.Height = 44
+            Dim g As New DataGridView() With {.Dock = DockStyle.Fill, .AllowUserToAddRows = False, .AllowUserToDeleteRows = False,
+                                              .RowHeadersVisible = False, .BackgroundColor = Color.White,
+                                              .AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill, .AccessibleName = "Productos de la venta"}
+            g.Columns.Add(New DataGridViewTextBoxColumn() With {.Name = "producto", .HeaderText = "Producto", .ReadOnly = True, .FillWeight = 240})
+            g.Columns.Add(New DataGridViewTextBoxColumn() With {.Name = "disponible", .HeaderText = "Se puede devolver", .ReadOnly = True, .FillWeight = 90})
+            g.Columns.Add(New DataGridViewTextBoxColumn() With {.Name = "precio", .HeaderText = "Precio", .ReadOnly = True, .FillWeight = 80})
+            g.Columns.Add(New DataGridViewTextBoxColumn() With {.Name = "devolver", .HeaderText = "Devolver", .FillWeight = 70})
+            g.Columns.Add(New DataGridViewCheckBoxColumn() With {.Name = "stock", .HeaderText = "Al inventario", .FillWeight = 70})
+            For Each fila As DataRow In lineas.Rows
+                Dim i As Integer = g.Rows.Add(Convert.ToString(fila("descripcion")), Convert.ToInt32(fila("disponible")),
+                                              ImpresorTicket.Dinero(Convert.ToDecimal(fila("precio"))), 0, True)
+                g.Rows(i).Tag = Convert.ToInt32(fila("id"))
+                If Convert.ToInt32(fila("disponible")) = 0 Then g.Rows(i).ReadOnly = True
+            Next
+            Dim lblMotivo As Label = Ui.Etiqueta("Motivo (obligatorio)", True, 9.0F)
+            lblMotivo.Dock = DockStyle.Bottom : lblMotivo.Height = 24
+            Dim txtMotivo As New TextBox() With {.Dock = DockStyle.Bottom, .MaxLength = 250, .AccessibleName = "Motivo de la devolución"}
+            Dim ok As Button = Ui.Boton("Devolver", Ui.EstiloBoton.Primario, 0, 120)
+            Dim cancelar As Button = Ui.Boton("Cancelar", Ui.EstiloBoton.Secundario, 0, 110)
+            cancelar.DialogResult = DialogResult.Cancel
+            Dim botones As New FlowLayoutPanel() With {.Dock = DockStyle.Bottom, .Height = 46, .FlowDirection = FlowDirection.RightToLeft,
+                                                       .Padding = New Padding(0, 8, 0, 0)}
+            botones.Controls.Add(ok) : botones.Controls.Add(cancelar)
+            f.CancelButton = cancelar
+            AddHandler ok.Click, Sub(s As Object, ev As EventArgs)
+                                     g.EndEdit()
+                                     Dim lista As New List(Of LineaDevolucion)()
+                                     For Each r As DataGridViewRow In g.Rows
+                                         Dim n As Integer
+                                         If Not Integer.TryParse(Convert.ToString(r.Cells("devolver").Value), n) OrElse n < 0 OrElse
+                                            n > Convert.ToInt32(r.Cells("disponible").Value) Then
+                                             MessageBox.Show(f, "Revise la cantidad de """ & Convert.ToString(r.Cells("producto").Value) & """.", "Devolución",
+                                                             MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                                             Return
+                                         End If
+                                         If n > 0 Then lista.Add(New LineaDevolucion() With {.DetalleId = CInt(r.Tag), .Cantidad = n,
+                                                                                             .AlStock = Convert.ToBoolean(r.Cells("stock").Value)})
+                                     Next
+                                     If lista.Count = 0 Then
+                                         MessageBox.Show(f, "Escriba cuántas unidades devuelve.", "Devolución", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                                         Return
+                                     End If
+                                     If txtMotivo.Text.Trim() = "" Then
+                                         MessageBox.Show(f, "Escriba el motivo de la devolución.", "Devolución", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                                         txtMotivo.Focus()
+                                         Return
+                                     End If
+                                     elegidas = lista
+                                     motivo = txtMotivo.Text.Trim()
+                                     f.DialogResult = DialogResult.OK
+                                 End Sub
+            f.Controls.Add(g)
+            f.Controls.Add(lblMotivo)
+            f.Controls.Add(txtMotivo)
+            f.Controls.Add(botones)
+            f.Controls.Add(lbl)
+            lblMotivo.SendToBack() : txtMotivo.SendToBack() : botones.SendToBack()
+            f.AutoScaleDimensions = New SizeF(96.0F, 96.0F)
+            f.AutoScaleMode = AutoScaleMode.Dpi
+            Tema.Aplicar(f)
+            If f.ShowDialog(Me) <> DialogResult.OK Then Return
+        End Using
+
+        Dim cancelado As Boolean
+        Dim autorizacion As Autorizacion = Ui.PedirAutorizacion(Me, Seguridad.AccionDevolver, "Devolución de la venta N° " & numero.ToString("000000") & ".", cancelado)
+        If cancelado Then Return
+        Try
+            Dim r As ResultadoDevolucion = Devoluciones.Registrar(numero, elegidas, motivo, autorizacion, Guid.NewGuid().ToString())
+            Buscar()
+            Dim texto As String = "Devolución registrada: " & ImpresorTicket.Dinero(r.Total) & If(r.NotaCredito IsNot Nothing, " (nota de crédito " & r.NotaCredito.Numero & ")", "") & "."
+            texto &= vbCrLf & If(String.Equals(r.MetodoPago, "Efectivo", StringComparison.OrdinalIgnoreCase),
+                                 "Entregue el efectivo al cliente: sale de esta caja.",
+                                 "Reintegre el dinero por " & r.MetodoPago.ToLowerInvariant() & ".")
+            Util.Informar(texto, "Devolución")
+            Dim renglones As List(Of RenglonTicket) = Devoluciones.Componer(r)
+            If ImpresorTicket.HayImpresora Then
+                Try
+                    ImpresorTicket.Imprimir(renglones)
+                    Return
+                Catch ex As Exception
+                    ColaImpresion.Encolar(ColaImpresion.TipoDevolucion, r.Id, BD.MensajeError(ex))
+                    Util.Advertir("No se pudo imprimir el comprobante: quedó en la cola para imprimirlo después. " & BD.MensajeError(ex) &
+                                  vbCrLf & "Se mostrará en pantalla.", "Devolución")
+                End Try
+            End If
+            ImpresorTicket.VistaPrevia(Me, renglones)
+        Catch ex As Exception
+            Util.Advertir(BD.MensajeError(ex), "Devolución")
+        End Try
+    End Sub
 
     Private Sub ReporteVentas_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         Util.PrepararGrilla(dgvVentas)
@@ -14,10 +142,17 @@ Public Class ReporteVentas
         btnAnular = Ui.Boton("Anular venta seleccionada", Ui.EstiloBoton.Peligro, Tema.IcoAnular, 296)
         btnAnular.Anchor = AnchorStyles.Top Or AnchorStyles.Right
         btnAnular.SetBounds(btnExportar.Left, btnExportar.Bottom + (btnVista.Top - btnReimprimir.Bottom), btnExportar.Width, btnExportar.Height)
-        btnAnular.Visible = Seguridad.EsAdministrador
+        btnAnular.Visible = Seguridad.Puede(Permiso.Anular)
         AddHandler btnAnular.Click, AddressOf AnularVenta
         Controls.Add(btnAnular)
         btnAnular.BringToFront()
+        ' Devolver productos (parcial o total): sin el permiso, lo autoriza un supervisor.
+        btnDevolver = Ui.Boton("Devolver productos", Ui.EstiloBoton.Secundario, Tema.IcoAnular, 296)
+        btnDevolver.Anchor = AnchorStyles.Top Or AnchorStyles.Right
+        btnDevolver.SetBounds(btnExportar.Left, btnAnular.Bottom + (btnVista.Top - btnReimprimir.Bottom), btnExportar.Width, btnExportar.Height)
+        AddHandler btnDevolver.Click, AddressOf DevolverProductos
+        Controls.Add(btnDevolver)
+        btnDevolver.BringToFront()
         Tema.Aplicar(Me)
         Tema.PonerIcono(btnReimprimir, Tema.IcoImprimir)
         Tema.PonerIcono(btnVista, Tema.IcoVer)
@@ -89,7 +224,7 @@ Public Class ReporteVentas
     End Sub
 
     Private Sub AnularVenta(sender As Object, e As EventArgs)
-        If Not Seguridad.EsAdministrador Then Return
+        If Not Seguridad.Puede(Permiso.Anular) Then Return
         Dim numero As Integer = VentaElegida()
         If numero = 0 Then
             Util.Advertir("Seleccione la venta que quiere anular.", "Anular venta")
@@ -131,7 +266,7 @@ Public Class ReporteVentas
         If numero = 0 Then Return
         Try
             dgvDetalle.DataSource = BD.Consultar(
-                "SELECT producto_codigo AS 'Código', descripcion AS 'Producto', cantidad AS 'Cantidad', " &
+                "SELECT producto_codigo AS 'Código', descripcion AS 'Producto', cantidad AS 'Cantidad', devuelto AS 'Devuelto', " &
                 "precio AS 'Precio', importe AS 'Importe' FROM detalle_venta WHERE venta_id = @v ORDER BY id",
                 "@v", numero)
             dgvDetalle.Columns("Precio").DefaultCellStyle.Format = "N2"

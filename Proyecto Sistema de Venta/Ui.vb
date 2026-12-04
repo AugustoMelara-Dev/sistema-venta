@@ -372,10 +372,10 @@ Public Module Ui
     ''' </summary>
     Public Function PedirAutorizacion(propietario As IWin32Window, accion As String, detalle As String, ByRef cancelado As Boolean) As Autorizacion
         cancelado = False
-        If Seguridad.EsAdministrador Then Return Nothing
+        If Seguridad.PuedeSinAutorizacion(accion) Then Return Nothing
         Using f As New Form()
             f.SuspendLayout()
-            f.Text = "Autorización de un administrador"
+            f.Text = "Autorización"
             f.FormBorderStyle = FormBorderStyle.FixedDialog
             f.MaximizeBox = False : f.MinimizeBox = False : f.ShowIcon = False : f.ShowInTaskbar = False
             f.StartPosition = FormStartPosition.CenterParent
@@ -384,16 +384,16 @@ Public Module Ui
             f.ClientSize = New Size(420, 300)
             f.Padding = New Padding(20, 16, 20, 16)
 
-            Dim lbl As Label = Etiqueta("Para " & accion & " hace falta que un administrador escriba su usuario y contraseña." &
+            Dim lbl As Label = Etiqueta("Para " & accion & " hace falta que un supervisor o un administrador escriba su usuario y su contraseña (o su PIN)." &
                                         If(String.IsNullOrEmpty(detalle), "", vbCrLf & detalle), False, 10.0F)
             lbl.Dock = DockStyle.Top : lbl.Height = 64
-            Dim lbl1 As Label = Etiqueta("Usuario del administrador", True, 9.0F)
+            Dim lbl1 As Label = Etiqueta("Usuario de quien autoriza", True, 9.0F)
             lbl1.Dock = DockStyle.Top : lbl1.Height = 26 : lbl1.TextAlign = ContentAlignment.BottomLeft
-            Dim txt1 As New TextBox() With {.Dock = DockStyle.Top, .MaxLength = 80, .AccessibleName = "Usuario del administrador"}
-            Dim lbl2 As Label = Etiqueta("Contraseña", True, 9.0F)
+            Dim txt1 As New TextBox() With {.Dock = DockStyle.Top, .MaxLength = 80, .AccessibleName = "Usuario de quien autoriza"}
+            Dim lbl2 As Label = Etiqueta("Contraseña o PIN", True, 9.0F)
             lbl2.Dock = DockStyle.Top : lbl2.Height = 30 : lbl2.TextAlign = ContentAlignment.BottomLeft
             Dim txt2 As New TextBox() With {.Dock = DockStyle.Top, .UseSystemPasswordChar = True, .MaxLength = 100,
-                                            .AccessibleName = "Contraseña del administrador"}
+                                            .AccessibleName = "Contraseña o PIN de quien autoriza"}
             Dim lblError As Label = Etiqueta("", False, 9.0F)
             lblError.ForeColor = Tema.Peligro
             lblError.Dock = DockStyle.Top : lblError.Height = 30 : lblError.TextAlign = ContentAlignment.MiddleLeft
@@ -678,6 +678,235 @@ Public Module Ui
             clave = txt1.Text
             cargarEjemplos = chk.Checked
             Return True
+        End Using
+    End Function
+
+    ''' <summary>
+    ''' Pide un texto que no se debe ver al escribirlo (un PIN). Devuelve Nothing si se cancela.
+    ''' </summary>
+    Public Function PedirSecreto(propietario As IWin32Window, titulo As String, mensaje As String, largoMaximo As Integer) As String
+        Using f As New Form()
+            f.SuspendLayout()
+            f.Text = titulo
+            f.FormBorderStyle = FormBorderStyle.FixedDialog
+            f.MaximizeBox = False : f.MinimizeBox = False : f.ShowIcon = False : f.ShowInTaskbar = False
+            f.StartPosition = FormStartPosition.CenterParent
+            f.BackColor = Color.White
+            f.Font = New Font("Segoe UI", 10.0F)
+            f.ClientSize = New Size(400, 190)
+            f.Padding = New Padding(20, 16, 20, 16)
+            Dim lbl As Label = Etiqueta(mensaje, False, 10.0F)
+            lbl.Dock = DockStyle.Top : lbl.Height = 70 : lbl.TabStop = False
+            Dim txt As New TextBox() With {.Dock = DockStyle.Top, .UseSystemPasswordChar = True, .MaxLength = largoMaximo, .AccessibleName = titulo}
+            Dim ok As Button = Boton("Aceptar", EstiloBoton.Primario, 0, 110)
+            ok.DialogResult = System.Windows.Forms.DialogResult.OK
+            Dim cancelar As Button = Boton("Cancelar", EstiloBoton.Secundario, 0, 110)
+            cancelar.DialogResult = System.Windows.Forms.DialogResult.Cancel
+            Dim botones As New FlowLayoutPanel()
+            botones.Dock = DockStyle.Bottom : botones.Height = 38
+            botones.FlowDirection = FlowDirection.RightToLeft
+            botones.Controls.Add(ok) : botones.Controls.Add(cancelar)
+            f.AcceptButton = ok : f.CancelButton = cancelar
+            f.Controls.Add(botones)
+            f.Controls.Add(txt)
+            f.Controls.Add(lbl)
+            f.AutoScaleDimensions = New SizeF(96.0F, 96.0F)
+            f.AutoScaleMode = AutoScaleMode.Dpi
+            f.ResumeLayout(False)
+            Tema.Aplicar(f)
+            AddHandler f.Shown, Sub(s As Object, e As EventArgs) txt.Focus()
+            If f.ShowDialog(propietario) <> System.Windows.Forms.DialogResult.OK Then Return Nothing
+            Return txt.Text
+        End Using
+    End Function
+
+    ''' <summary>Resultado del conteo de efectivo al cerrar la caja.</summary>
+    Public Class ConteoEfectivo
+        Public Contado As Decimal
+        Public Conteo As String = ""
+        Public Fondo As Decimal
+        Public Nota As String = ""
+    End Class
+
+    ''' <summary>
+    ''' Pide contar el efectivo billete por billete (o escribir el total), cuánto se deja de fondo
+    ''' para el turno siguiente y una nota. Devuelve Nothing si se cancela.
+    ''' </summary>
+    Public Function ContarEfectivo(propietario As IWin32Window, mensaje As String, fondoSugerido As Decimal) As ConteoEfectivo
+        Using f As New Form()
+            f.SuspendLayout()
+            f.Text = "Cerrar caja"
+            f.FormBorderStyle = FormBorderStyle.FixedDialog
+            f.MaximizeBox = False : f.MinimizeBox = False : f.ShowIcon = False : f.ShowInTaskbar = False
+            f.StartPosition = FormStartPosition.CenterParent
+            f.BackColor = Color.White
+            f.Font = New Font("Segoe UI", 10.0F)
+            f.ClientSize = New Size(460, 640)
+            f.Padding = New Padding(20, 14, 20, 14)
+
+            Dim lbl As Label = Etiqueta(mensaje, False, 10.0F)
+            lbl.Dock = DockStyle.Top : lbl.Height = 60 : lbl.TabStop = False
+            Dim tabla As New TableLayoutPanel() With {.Dock = DockStyle.Top, .ColumnCount = 3, .AutoSize = True}
+            tabla.ColumnStyles.Add(New ColumnStyle(SizeType.Absolute, 120))
+            tabla.ColumnStyles.Add(New ColumnStyle(SizeType.Absolute, 110))
+            tabla.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
+            Dim cantidades As New Dictionary(Of Decimal, NumericUpDown)()
+            Dim subtotales As New Dictionary(Of Decimal, Label)()
+            Dim fila As Integer = 0
+            For Each den As Decimal In Caja.Denominaciones
+                Dim l As Label = Etiqueta(ImpresorTicket.Dinero(den), False, 10.0F)
+                l.TextAlign = ContentAlignment.MiddleLeft : l.Dock = DockStyle.Fill : l.TabStop = False
+                Dim n As New NumericUpDown() With {.Minimum = 0, .Maximum = 100000, .Width = 100, .TextAlign = HorizontalAlignment.Right,
+                                                   .AccessibleName = "Cantidad de " & ImpresorTicket.Dinero(den)}
+                Dim s As Label = Etiqueta("", True, 10.0F)
+                s.TextAlign = ContentAlignment.MiddleRight : s.Dock = DockStyle.Fill : s.TabStop = False
+                tabla.RowStyles.Add(New RowStyle(SizeType.Absolute, 30))
+                tabla.Controls.Add(l, 0, fila) : tabla.Controls.Add(n, 1, fila) : tabla.Controls.Add(s, 2, fila)
+                cantidades(den) = n : subtotales(den) = s
+                fila += 1
+            Next
+            Dim lblTotal As Label = Etiqueta("", False, 12.0F)
+            lblTotal.Font = New Font("Segoe UI Semibold", 12.0F)
+            lblTotal.Dock = DockStyle.Top : lblTotal.Height = 34 : lblTotal.TextAlign = ContentAlignment.MiddleRight : lblTotal.TabStop = False
+            Dim lblFondo As Label = Etiqueta("Dejar de fondo para el turno siguiente (el resto se retira)", True, 9.0F)
+            lblFondo.Dock = DockStyle.Top : lblFondo.Height = 24 : lblFondo.TabStop = False
+            Dim fondo As New NumericUpDown() With {.Dock = DockStyle.Top, .Minimum = 0, .Maximum = 99999999D, .DecimalPlaces = 2,
+                                                   .Value = Math.Min(Math.Max(fondoSugerido, 0D), 99999999D), .AccessibleName = "Fondo que queda"}
+            Dim lblNota As Label = Etiqueta("Nota del cierre (opcional)", True, 9.0F)
+            lblNota.Dock = DockStyle.Top : lblNota.Height = 24 : lblNota.TabStop = False
+            Dim nota As New TextBox() With {.Dock = DockStyle.Top, .MaxLength = 250, .AccessibleName = "Nota del cierre"}
+            Dim lblError As Label = Etiqueta("", False, 9.0F)
+            lblError.ForeColor = Tema.Peligro : lblError.Dock = DockStyle.Top : lblError.Height = 26 : lblError.TabStop = False
+
+            Dim total As Decimal = 0D
+            Dim texto As String = ""
+            Dim recalcular As Action = Sub()
+                                           Dim d As New Dictionary(Of Decimal, Integer)()
+                                           For Each par In cantidades
+                                               d(par.Key) = CInt(par.Value.Value)
+                                               subtotales(par.Key).Text = If(par.Value.Value = 0, "", ImpresorTicket.Dinero(par.Key * par.Value.Value))
+                                           Next
+                                           total = Caja.SumarConteo(d, texto)
+                                           lblTotal.Text = "Total contado: " & ImpresorTicket.Dinero(total)
+                                       End Sub
+            For Each n As NumericUpDown In cantidades.Values
+                AddHandler n.ValueChanged, Sub(s As Object, e As EventArgs) recalcular()
+                AddHandler n.Enter, Sub(s As Object, e As EventArgs) DirectCast(s, NumericUpDown).Select(0, 20)
+            Next
+            recalcular()
+
+            Dim ok As Button = Boton("Cerrar caja", EstiloBoton.Primario, 0, 130)
+            Dim cancelar As Button = Boton("Cancelar", EstiloBoton.Secundario, 0, 110)
+            cancelar.DialogResult = System.Windows.Forms.DialogResult.Cancel
+            Dim botones As New FlowLayoutPanel()
+            botones.Dock = DockStyle.Bottom : botones.Height = 40
+            botones.FlowDirection = FlowDirection.RightToLeft
+            botones.Controls.Add(ok) : botones.Controls.Add(cancelar)
+            f.AcceptButton = ok : f.CancelButton = cancelar
+            AddHandler ok.Click, Sub(s As Object, e As EventArgs)
+                                     If fondo.Value > total Then
+                                         lblError.Text = "No puede dejar de fondo más de lo que contó."
+                                         Return
+                                     End If
+                                     f.DialogResult = System.Windows.Forms.DialogResult.OK
+                                 End Sub
+
+            f.Controls.Add(botones)
+            f.Controls.Add(lblError)
+            f.Controls.Add(nota)
+            f.Controls.Add(lblNota)
+            f.Controls.Add(fondo)
+            f.Controls.Add(lblFondo)
+            f.Controls.Add(lblTotal)
+            f.Controls.Add(tabla)
+            f.Controls.Add(lbl)
+            f.AutoScaleDimensions = New SizeF(96.0F, 96.0F)
+            f.AutoScaleMode = AutoScaleMode.Dpi
+            f.ResumeLayout(False)
+            Tema.Aplicar(f)
+            AddHandler f.Shown, Sub(s As Object, e As EventArgs) cantidades(Caja.Denominaciones(0)).Focus()
+            If f.ShowDialog(propietario) <> System.Windows.Forms.DialogResult.OK Then Return Nothing
+            Return New ConteoEfectivo() With {.Contado = total, .Conteo = texto, .Fondo = fondo.Value, .Nota = nota.Text.Trim()}
+        End Using
+    End Function
+
+    ''' <summary>
+    ''' Tabla para elegir qué puede hacer cada rol (el administrador puede todo y no aparece).
+    ''' Guarda al presionar Guardar. Devuelve True si se guardó.
+    ''' </summary>
+    Public Function EditarPermisos(propietario As IWin32Window) As Boolean
+        Dim listaRoles As String() = Roles.Todos.Where(Function(r) r <> Roles.Administrador).ToArray()
+        Dim actuales As New Dictionary(Of String, HashSet(Of String))()
+        For Each r As String In listaRoles
+            actuales(r) = New HashSet(Of String)(Seguridad.PermisosDeRol(r))
+        Next
+        Using f As New Form()
+            f.SuspendLayout()
+            f.Text = "Permisos por rol"
+            f.FormBorderStyle = FormBorderStyle.Sizable
+            f.MaximizeBox = False : f.MinimizeBox = False : f.ShowIcon = False : f.ShowInTaskbar = False
+            f.StartPosition = FormStartPosition.CenterParent
+            f.BackColor = Color.White
+            f.Font = New Font("Segoe UI", 10.0F)
+            f.ClientSize = New Size(720, 520)
+            f.MinimumSize = New Size(560, 400)
+            f.Padding = New Padding(16, 12, 16, 12)
+            Dim lbl As Label = Etiqueta("Marque lo que puede hacer cada rol. El administrador siempre puede todo. " &
+                                        "Lo que un rol no puede hacer solo, lo autoriza un supervisor o un administrador con su PIN.", False, 10.0F)
+            lbl.Dock = DockStyle.Top : lbl.Height = 52 : lbl.TabStop = False
+            Dim g As New DataGridView()
+            g.Dock = DockStyle.Fill
+            g.AllowUserToAddRows = False : g.AllowUserToDeleteRows = False : g.AllowUserToResizeRows = False
+            g.RowHeadersVisible = False
+            g.BackgroundColor = Color.White
+            g.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
+            g.AccessibleName = "Permisos por rol"
+            Dim colPermiso As New DataGridViewTextBoxColumn() With {.HeaderText = "Permiso", .ReadOnly = True, .FillWeight = 220}
+            g.Columns.Add(colPermiso)
+            For Each r As String In listaRoles
+                g.Columns.Add(New DataGridViewCheckBoxColumn() With {.HeaderText = Roles.Mostrar(r), .Name = r, .FillWeight = 90})
+            Next
+            For Each p As KeyValuePair(Of String, String) In Permiso.Todos
+                Dim valores As New List(Of Object) From {p.Value}
+                For Each r As String In listaRoles
+                    valores.Add(actuales(r).Contains(p.Key))
+                Next
+                Dim i As Integer = g.Rows.Add(valores.ToArray())
+                g.Rows(i).Tag = p.Key
+            Next
+
+            Dim ok As Button = Boton("Guardar", EstiloBoton.Primario, 0, 110)
+            Dim cancelar As Button = Boton("Cancelar", EstiloBoton.Secundario, 0, 110)
+            cancelar.DialogResult = System.Windows.Forms.DialogResult.Cancel
+            Dim botones As New FlowLayoutPanel()
+            botones.Dock = DockStyle.Bottom : botones.Height = 44
+            botones.FlowDirection = FlowDirection.RightToLeft
+            botones.Padding = New Padding(0, 6, 0, 0)
+            botones.Controls.Add(ok) : botones.Controls.Add(cancelar)
+            f.CancelButton = cancelar
+            AddHandler ok.Click, Sub(s As Object, e As EventArgs)
+                                     g.EndEdit()
+                                     Try
+                                         For Each r As String In listaRoles
+                                             Dim lista As New List(Of String)()
+                                             For Each fila As DataGridViewRow In g.Rows
+                                                 If Convert.ToBoolean(If(fila.Cells(r).Value, False)) Then lista.Add(Convert.ToString(fila.Tag))
+                                             Next
+                                             If Not actuales(r).SetEquals(lista) Then Seguridad.GuardarPermisos(r, lista)
+                                         Next
+                                         f.DialogResult = System.Windows.Forms.DialogResult.OK
+                                     Catch ex As Exception
+                                         Util.Advertir(BD.MensajeError(ex), "Permisos")
+                                     End Try
+                                 End Sub
+            f.Controls.Add(g)
+            f.Controls.Add(botones)
+            f.Controls.Add(lbl)
+            f.AutoScaleDimensions = New SizeF(96.0F, 96.0F)
+            f.AutoScaleMode = AutoScaleMode.Dpi
+            f.ResumeLayout(False)
+            Tema.Aplicar(f)
+            Return f.ShowDialog(propietario) = System.Windows.Forms.DialogResult.OK
         End Using
     End Function
 

@@ -17,6 +17,8 @@ Sin activar esta opción, todo funciona como antes: el ticket es un comprobante 
 - [Varias cajas](#varias-cajas)
 - [Avisos](#avisos)
 - [Anular una factura](#anular-una-factura)
+- [Devoluciones y notas de crédito](#devoluciones-y-notas-de-crédito)
+- [Clientes exentos](#clientes-exentos)
 - [Libro de ventas](#libro-de-ventas)
 - [Lo que todavía no hace](#lo-que-todavía-no-hace)
 - [Cómo funciona por dentro](#cómo-funciona-por-dentro)
@@ -104,15 +106,36 @@ En **Ventas**, junto al total, se ve el número de la próxima factura o "Sin CA
 
 Se anula desde **Historial de ventas**, igual que una venta: devuelve el stock y, si fue en efectivo, el dinero sale de la caja. La factura queda marcada como **Anulada** (con usuario, fecha y motivo) y su número **no se vuelve a usar**. Al reimprimirla, el ticket dice "FACTURA ANULADA".
 
+Una factura **solo se anula el mismo día** en que se emitió. Después, lo que corresponde es una devolución con nota de crédito. Una venta que ya tiene devoluciones tampoco se anula.
+
+## Devoluciones y notas de crédito
+
+Desde **Historial de ventas → Devolver productos** se devuelve una parte de la venta o toda. Con facturación, cada devolución emite una **nota de crédito** (tipo de documento `06`):
+
+- Tiene **su propio CAI y su propio rango**. Regístrelo en **Agregar CAI…** eligiendo **Notas de crédito**. Sin un CAI de notas de crédito vigente para esta caja, el sistema no deja devolver (no se registra nada).
+- Indica la **factura que modifica** (número `000-001-01-…`), el cliente y su RTN, el detalle devuelto y el desglose de exento, gravado e ISV, con el mismo descuento y las mismas tasas de la factura.
+- Una venta puede tener varias notas de crédito, una por devolución. El total devuelto nunca pasa de lo vendido.
+- Si fue en efectivo, el dinero sale de la caja abierta y se descuenta en su corte.
+
+## Clientes exentos
+
+En **Clientes**, marque **Exento de ISV** a los clientes con orden de compra exenta, constancia de exonerado o registro (SAG, diplomáticos, etc.). Al venderles, la caja pide el número del documento; toda la venta va como **importe exonerado** sin ISV y el número sale en la factura. El servidor revisa que el cliente esté marcado como exento: no basta con escribir un número.
+
+Con facturación, una venta de **L 10,000 o más** debe llevar el RTN o el documento del cliente (el monto se cambia con el ajuste `fiscal.monto_identificar`).
+
 ## Libro de ventas
 
-En **Facturación**, elija las fechas y pulse **Exportar…**. Se guarda un archivo CSV para Excel con fecha, número, CAI, cliente, RTN, importe exento, gravado e ISV por tasa, descuento, total y estado de cada factura, en orden de número.
+En **Facturación**, elija las fechas y pulse **Exportar…**. Se guarda un archivo de Excel (.xlsx, no hace falta tener Excel instalado para crearlo) con tres hojas:
+
+- **Libro de ventas:** fecha, documento (factura o nota de crédito), número, CAI, cliente, RTN, importe exento, gravado e ISV por tasa, descuento, total, estado y factura de referencia de cada documento, en orden de número.
+- **Resumen ISV:** por mes, cuántas facturas y notas de crédito hubo y las bases e ISV de cada tasa, con las notas de crédito restando. Es lo que se lleva a la declaración.
+- **Numeración:** por cada CAI, cuántos números se emitieron, cuáles se anularon y cuántos quedan sin usar.
+
+También se puede guardar en .csv (solo el libro).
 
 ## Lo que todavía no hace
 
-- **Notas de crédito.** Las devoluciones se hacen anulando la factura completa; todavía no hay notas de crédito ni devoluciones parciales.
-- **Ventas a exonerados.** El renglón "Importe exonerado" sale siempre en cero y los datos de la orden de compra exenta, la constancia y el registro SAG se dejan en blanco para llenarlos a mano.
-- **Identificación del consumidor final** en ventas grandes: el sistema no exige el nombre ni el documento del cliente a partir de cierto monto.
+- **Notas de débito** ni otros documentos fiscales distintos de la factura y la nota de crédito.
 - **Factura electrónica.** No se envía nada al SAR; es una factura impresa por el sistema autorizado con CAI.
 - **Otras monedas.** El total en letras está en lempiras.
 

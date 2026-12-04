@@ -60,6 +60,7 @@
     <Reference Include="System" />
     <Reference Include="System.Configuration" />
     <Reference Include="System.Data" />
+    <Reference Include="System.IO.Compression" />
     <Reference Include="System.Deployment" />
     <Reference Include="System.Drawing" />
     <Reference Include="System.Security" />
@@ -102,6 +103,10 @@
     <Compile Include="Datos\Inventario.vb" />
     <Compile Include="Datos\Respaldo.vb" />
     <Compile Include="Datos\Seguridad.vb" />
+    <Compile Include="Datos\Permisos.vb" />
+    <Compile Include="Datos\Devoluciones.vb" />
+    <Compile Include="Datos\Xlsx.vb" />
+    <Compile Include="Datos\ColaImpresion.vb" />
     <Compile Include="Datos\Totales.vb" />
     <Compile Include="Datos\Ventas.vb" />
     <Compile Include="Escaner\DetectorRafaga.vb" />

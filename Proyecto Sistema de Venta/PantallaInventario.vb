@@ -55,7 +55,7 @@ Public Class PantallaInventario
         Dim ajuste As Button = Ui.Boton("Ajustar por conteo", Ui.EstiloBoton.Secundario, Tema.IcoEditar, 170)
         AddHandler entrada.Click, AddressOf RegistrarEntrada
         AddHandler ajuste.Click, AddressOf AjustarStock
-        ajuste.Visible = Seguridad.EsAdministrador
+        ajuste.Visible = Seguridad.Puede(Permiso.Inventario)
 
         Dim barra As New Panel()
         barra.Dock = DockStyle.Top
@@ -279,7 +279,7 @@ Public Class PantallaInventario
     End Sub
 
     Private Sub AjustarStock(sender As Object, e As EventArgs)
-        If Not Seguridad.EsAdministrador Then Return
+        If Not Seguridad.Puede(Permiso.Inventario) Then Return
         Dim codigo As String = ProductoParaMover("ajustar")
         If codigo Is Nothing Then Return
         Dim t As DataTable = BD.Consultar("SELECT descripcion, stock FROM productos WHERE codigo = @c", "@c", codigo)

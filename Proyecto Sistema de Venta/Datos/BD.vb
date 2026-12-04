@@ -333,13 +333,129 @@ Public Module BD
             ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci", cn)
             cmd.ExecuteNonQuery()
         End Using
+        MigrarVersion3(cn, nombreBd)
+    End Sub
+
+    ''' <summary>
+    ''' Versión 3: roles con permisos, PIN de autorización, bitácora encadenada, varias cajas,
+    ''' devoluciones (notas de crédito), clientes exentos y cola de impresión.
+    ''' </summary>
+    Private Sub MigrarVersion3(cn As MySqlConnection, nombreBd As String)
+        AsegurarColumna(cn, nombreBd, "usuarios", "pin_hash", "VARCHAR(200) NOT NULL DEFAULT ''")
+        AsegurarColumna(cn, nombreBd, "bitacora", "anterior", "CHAR(64) NULL")
+        AsegurarColumna(cn, nombreBd, "bitacora", "huella", "CHAR(64) NULL")
+        For Each sql As String In {
+            "CREATE TABLE IF NOT EXISTS roles_permisos (" &
+            "  rol VARCHAR(20) NOT NULL," &
+            "  permiso VARCHAR(30) NOT NULL," &
+            "  PRIMARY KEY (rol, permiso)" &
+            ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+            "CREATE TABLE IF NOT EXISTS bitacora_cadena (" &
+            "  id INT NOT NULL PRIMARY KEY," &
+            "  ultima CHAR(64) NOT NULL DEFAULT ''" &
+            ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+            "CREATE TABLE IF NOT EXISTS cajas (" &
+            "  id INT AUTO_INCREMENT PRIMARY KEY," &
+            "  nombre VARCHAR(60) NOT NULL," &
+            "  equipo VARCHAR(80) NOT NULL DEFAULT ''," &
+            "  activa TINYINT(1) NOT NULL DEFAULT 1," &
+            "  UNIQUE KEY ux_cajas_nombre (nombre)" &
+            ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+            "CREATE TABLE IF NOT EXISTS devoluciones (" &
+            "  id INT AUTO_INCREMENT PRIMARY KEY," &
+            "  venta_id INT NOT NULL," &
+            "  fecha DATETIME NOT NULL," &
+            "  usuario VARCHAR(80) NOT NULL DEFAULT ''," &
+            "  autorizado_por VARCHAR(80) NOT NULL DEFAULT ''," &
+            "  motivo VARCHAR(255) NOT NULL DEFAULT ''," &
+            "  turno_id INT NULL," &
+            "  metodo_pago VARCHAR(20) NOT NULL DEFAULT 'Efectivo'," &
+            "  subtotal DECIMAL(12,2) NOT NULL DEFAULT 0," &
+            "  descuento DECIMAL(12,2) NOT NULL DEFAULT 0," &
+            "  impuesto DECIMAL(12,2) NOT NULL DEFAULT 0," &
+            "  total DECIMAL(12,2) NOT NULL DEFAULT 0," &
+            "  base_general DECIMAL(12,2) NOT NULL DEFAULT 0," &
+            "  base_especial DECIMAL(12,2) NOT NULL DEFAULT 0," &
+            "  base_exenta DECIMAL(12,2) NOT NULL DEFAULT 0," &
+            "  isv_general DECIMAL(12,2) NOT NULL DEFAULT 0," &
+            "  isv_especial DECIMAL(12,2) NOT NULL DEFAULT 0," &
+            "  uid VARCHAR(36) NULL," &
+            "  UNIQUE KEY ux_devoluciones_uid (uid)," &
+            "  KEY ix_devoluciones_venta (venta_id)," &
+            "  KEY ix_devoluciones_turno (turno_id)" &
+            ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+            "CREATE TABLE IF NOT EXISTS detalle_devolucion (" &
+            "  id INT AUTO_INCREMENT PRIMARY KEY," &
+            "  devolucion_id INT NOT NULL," &
+            "  detalle_id INT NOT NULL," &
+            "  producto_codigo VARCHAR(50) NOT NULL," &
+            "  descripcion VARCHAR(200) NOT NULL DEFAULT ''," &
+            "  cantidad INT NOT NULL," &
+            "  precio DECIMAL(12,2) NOT NULL," &
+            "  impuesto VARCHAR(10) NOT NULL DEFAULT 'general'," &
+            "  importe DECIMAL(12,2) NOT NULL," &
+            "  devuelto_al_stock TINYINT(1) NOT NULL DEFAULT 1," &
+            "  KEY ix_detalle_devolucion (devolucion_id)," &
+            "  KEY ix_detalle_devolucion_linea (detalle_id)" &
+            ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+            "CREATE TABLE IF NOT EXISTS cola_impresion (" &
+            "  id INT AUTO_INCREMENT PRIMARY KEY," &
+            "  equipo VARCHAR(80) NOT NULL," &
+            "  tipo VARCHAR(20) NOT NULL," &
+            "  referencia INT NOT NULL," &
+            "  creado DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP," &
+            "  intentos INT NOT NULL DEFAULT 0," &
+            "  ultimo_error VARCHAR(255) NOT NULL DEFAULT ''," &
+            "  impreso DATETIME NULL," &
+            "  KEY ix_cola_pendiente (equipo, impreso)" &
+            ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"}
+            Using cmd As New MySqlCommand(sql, cn)
+                cmd.ExecuteNonQuery()
+            End Using
+        Next
+        ' Varias cajas: cada turno es de una caja (los de antes quedan en la caja 1).
+        AsegurarColumna(cn, nombreBd, "turnos_caja", "caja_id", "INT NOT NULL DEFAULT 1")
+        AsegurarColumna(cn, nombreBd, "turnos_caja", "fondo_siguiente", "DECIMAL(12,2) NULL")
+        AsegurarColumna(cn, nombreBd, "turnos_caja", "conteo", "VARCHAR(500) NOT NULL DEFAULT ''")
+        AsegurarIndice(cn, nombreBd, "turnos_caja", "ix_turnos_caja", "KEY `ix_turnos_caja` (`caja_id`, `cerrado`)")
+        Using cmd As New MySqlCommand("INSERT IGNORE INTO cajas (id, nombre, equipo) VALUES (1, 'Caja 1', '')", cn)
+            cmd.ExecuteNonQuery()
+        End Using
+        ' Clientes exentos de ISV (con orden de compra exenta, constancia o registro).
+        AsegurarColumna(cn, nombreBd, "clientes", "exento", "TINYINT(1) NOT NULL DEFAULT 0")
+        AsegurarColumna(cn, nombreBd, "ventas", "exento_documento", "VARCHAR(60) NOT NULL DEFAULT ''")
+        AsegurarColumna(cn, nombreBd, "detalle_venta", "devuelto", "INT NOT NULL DEFAULT 0")
+        ' Notas de crédito: una venta puede tener varias (una por devolución), así que la llave
+        ' única de fiscal_documentos pasa a incluir la devolución (0 en la factura).
+        AsegurarColumna(cn, nombreBd, "fiscal_documentos", "devolucion_id", "INT NOT NULL DEFAULT 0")
+        AsegurarColumna(cn, nombreBd, "fiscal_documentos", "documento_referencia", "VARCHAR(30) NOT NULL DEFAULT ''")
+        AsegurarIndice(cn, nombreBd, "fiscal_documentos", "uq_fiscal_documento",
+                       "UNIQUE KEY `uq_fiscal_documento` (`venta_id`, `tipo_documento`, `devolucion_id`)")
+        QuitarIndice(cn, nombreBd, "fiscal_documentos", "uq_fiscal_venta")
+        ' Permisos con que nace cada rol: solo la primera vez (después los cambia el administrador).
+        Using cmd As New MySqlCommand("SELECT COUNT(*) FROM ajustes WHERE clave = 'permisos.iniciales'", cn)
+            If Convert.ToInt64(cmd.ExecuteScalar()) = 0 Then
+                For Each rol As String In Roles.Todos
+                    For Each p As String In Roles.PorOmision(rol)
+                        Using ins As New MySqlCommand("INSERT IGNORE INTO roles_permisos (rol, permiso) VALUES (@r, @p)", cn)
+                            ins.Parameters.AddWithValue("@r", rol)
+                            ins.Parameters.AddWithValue("@p", p)
+                            ins.ExecuteNonQuery()
+                        End Using
+                    Next
+                Next
+                Using ins As New MySqlCommand("INSERT IGNORE INTO ajustes (clave, valor) VALUES ('permisos.iniciales', '1')", cn)
+                    ins.ExecuteNonQuery()
+                End Using
+            End If
+        End Using
     End Sub
 
     ''' <summary>
     ''' Versión de las reglas de la base. Sube cuando un cambio hace que un programa más viejo
     ''' guarde datos mal (por ejemplo, ventas sin revisar en el servidor).
     ''' </summary>
-    Public Const VersionEsquema As Integer = 2
+    Public Const VersionEsquema As Integer = 3
 
     Private Const MensajeVersionVieja As String =
         "Este programa es más viejo que la base de datos (otra computadora ya se actualizó). Instale la versión nueva en esta computadora."
@@ -393,6 +509,19 @@ Public Module BD
             If Convert.ToInt64(cmd.ExecuteScalar()) = 0 Then Return
         End Using
         Using cmd As New MySqlCommand("ALTER TABLE `" & tabla & "` DROP FOREIGN KEY `" & llave & "`", cn)
+            cmd.ExecuteNonQuery()
+        End Using
+    End Sub
+
+    Private Sub QuitarIndice(cn As MySqlConnection, nombreBd As String, tabla As String, indice As String)
+        Using cmd As New MySqlCommand(
+            "SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = @b AND TABLE_NAME = @t AND INDEX_NAME = @i", cn)
+            cmd.Parameters.AddWithValue("@b", nombreBd)
+            cmd.Parameters.AddWithValue("@t", tabla)
+            cmd.Parameters.AddWithValue("@i", indice)
+            If Convert.ToInt64(cmd.ExecuteScalar()) = 0 Then Return
+        End Using
+        Using cmd As New MySqlCommand("ALTER TABLE `" & tabla & "` DROP INDEX `" & indice & "`", cn)
             cmd.ExecuteNonQuery()
         End Using
     End Sub

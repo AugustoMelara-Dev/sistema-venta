@@ -21,6 +21,7 @@
   <ItemGroup>
     <Reference Include="System.Data" />
     <Reference Include="System.Security" />
+    <Reference Include="System.IO.Compression" />
     <ProjectReference Include="..\Proyecto Sistema de Venta\Proyecto Sistema de Venta.vbproj" />
   </ItemGroup>
 

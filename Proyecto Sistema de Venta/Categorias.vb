@@ -13,9 +13,9 @@ Public Class Categorias
     Private Sub Categorias_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         Util.PrepararGrilla(DataGridView1)
         Tema.SinSeleccionInicial(DataGridView1, Function() _codigo = "")
-        buttonGuardar.Visible = Seguridad.EsAdministrador
-        buttonEliminar.Visible = Seguridad.EsAdministrador
-        txtnombre.ReadOnly = Not Seguridad.EsAdministrador
+        buttonGuardar.Visible = Seguridad.Puede(Permiso.Inventario)
+        buttonEliminar.Visible = Seguridad.Puede(Permiso.Inventario)
+        txtnombre.ReadOnly = Not Seguridad.Puede(Permiso.Inventario)
 
         ' Sin campo de código: el nombre sube a su lugar y la tarjeta se achica.
         Dim delta As Integer = label12.Top - label4.Top
@@ -25,7 +25,7 @@ Public Class Categorias
             c.Top -= delta
         Next
         PanelForm.Height -= delta
-        If Not Seguridad.EsAdministrador Then PanelForm.Height = txtnombre.Bottom + (txtnombre.Top - label12.Bottom) * 3
+        If Not Seguridad.Puede(Permiso.Inventario) Then PanelForm.Height = txtnombre.Bottom + (txtnombre.Top - label12.Bottom) * 3
         CargarDatos()
         Limpiar()
     End Sub
@@ -61,7 +61,7 @@ Public Class Categorias
             Return
         End If
         Try
-            Seguridad.ExigirAdministrador("modificar categorías")
+            Seguridad.Exigir(Permiso.Inventario, "modificar categorías")
             Dim repetida As Long = Convert.ToInt64(BD.Escalar(
                 "SELECT COUNT(*) FROM genero WHERE nombre = @n AND codigo <> @c", "@n", nombre, "@c", _codigo))
             If repetida > 0 Then
@@ -98,7 +98,7 @@ Public Class Categorias
             Return
         End If
         Try
-            Seguridad.ExigirAdministrador("eliminar categorías")
+            Seguridad.Exigir(Permiso.Inventario, "eliminar categorías")
             Dim enUso As Long = Convert.ToInt64(BD.Escalar("SELECT COUNT(*) FROM productos WHERE genero = @n", "@n", _nombreAnterior))
             If enUso > 0 Then
                 Util.Advertir("No se puede eliminar """ & _nombreAnterior & """ porque tiene " & enUso.ToString() &

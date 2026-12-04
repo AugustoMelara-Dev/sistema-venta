@@ -53,6 +53,11 @@ Public Class DatosTicket
     Public YaExistia As Boolean
     ''' <summary>Factura emitida con CAI, o Nothing si no se factura con el SAR.</summary>
     Public Fiscal As DocumentoFiscal
+    ''' <summary>
+    ''' Número de la orden de compra exenta, constancia o registro con que el cliente está exonerado
+    ''' del ISV ("" = venta normal). Con esto, todas las líneas van como exentas.
+    ''' </summary>
+    Public ExentoDocumento As String = ""
     ''' <summary>DNI u otro documento del cliente (además del RTN).</summary>
     Public ClienteDocumento As String = ""
     ''' <summary>Porcentaje de descuento que se aplicó (0 = sin descuento).</summary>
@@ -282,14 +287,16 @@ Public NotInheritable Class ImpresorTicket
         Dim tasaE As String = t.ImpuestoEspecialPorc.ToString("0.##") & "%"
         If f IsNot Nothing Then
             ' Desglose que pide la factura, aunque algún importe sea cero.
-            r.Add(New RenglonTicket(DosColumnas("Importe exento:", Dinero(t.BaseExenta), c)))
-            r.Add(New RenglonTicket(DosColumnas("Importe exonerado:", Dinero(0D), c)))
+            ' A un cliente exonerado (orden de compra exenta, constancia) todo va como importe exonerado.
+            Dim exonerado As Boolean = Not String.IsNullOrWhiteSpace(t.ExentoDocumento)
+            r.Add(New RenglonTicket(DosColumnas("Importe exento:", Dinero(If(exonerado, 0D, t.BaseExenta)), c)))
+            r.Add(New RenglonTicket(DosColumnas("Importe exonerado:", Dinero(If(exonerado, t.BaseExenta, 0D)), c)))
             r.Add(New RenglonTicket(DosColumnas("Gravado " & tasaG & ":", Dinero(t.BaseGeneral), c)))
             r.Add(New RenglonTicket(DosColumnas("Gravado " & tasaE & ":", Dinero(t.BaseEspecial), c)))
             r.Add(New RenglonTicket(DosColumnas("ISV " & tasaG & ":", Dinero(t.ImpuestoGeneral), c)))
             r.Add(New RenglonTicket(DosColumnas("ISV " & tasaE & ":", Dinero(t.ImpuestoEspecial), c)))
         ElseIf t.BaseEspecial > 0D OrElse t.BaseExenta > 0D Then
-            If t.BaseExenta > 0D Then r.Add(New RenglonTicket(DosColumnas("Exento:", Dinero(t.BaseExenta), c)))
+            If t.BaseExenta > 0D Then r.Add(New RenglonTicket(DosColumnas(If(String.IsNullOrWhiteSpace(t.ExentoDocumento), "Exento:", "Exonerado:"), Dinero(t.BaseExenta), c)))
             If t.ImpuestoGeneral > 0D Then r.Add(New RenglonTicket(DosColumnas("Impuesto (" & tasaG & "):", Dinero(t.ImpuestoGeneral), c)))
             If t.ImpuestoEspecial > 0D Then r.Add(New RenglonTicket(DosColumnas("Impuesto (" & tasaE & "):", Dinero(t.ImpuestoEspecial), c)))
         ElseIf t.Impuesto > 0 Then
@@ -320,9 +327,11 @@ Public NotInheritable Class ImpresorTicket
             AgregarEnvuelto(r, "Del " & f.RangoDesde, c)
             AgregarEnvuelto(r, "al  " & f.RangoHasta, c)
             AgregarEnvuelto(r, "Fecha límite de emisión: " & f.FechaLimite.ToString("dd/MM/yyyy"), c)
-            AgregarEnvuelto(r, "N° orden de compra exenta:", c)
+            AgregarEnvuelto(r, "N° orden de compra exenta: " & If(t.ExentoDocumento, "").Trim(), c)
             AgregarEnvuelto(r, "N° constancia de registro de exonerado:", c)
             AgregarEnvuelto(r, "N° registro SAG:", c)
+        ElseIf Not String.IsNullOrWhiteSpace(t.ExentoDocumento) Then
+            AgregarEnvuelto(r, "Cliente exonerado. Documento: " & t.ExentoDocumento.Trim(), c)
             AgregarCentrado(r, "Original: cliente  Copia: emisor", c)
             AgregarCentrado(r, "La factura es beneficio de todos. ¡Exíjala!", c)
         End If

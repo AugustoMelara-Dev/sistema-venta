@@ -14,7 +14,7 @@ Public Class VentanaPrincipal
         Me.Text = AppConfig.NegocioNombre & " - Sistema de Venta"
         lblMarca.Text = AppConfig.NegocioNombre
         lblUsuario.Text = Seguridad.UsuarioActual
-        lblRol.Text = Seguridad.TipoActual
+        lblRol.Text = Roles.Mostrar(Seguridad.TipoActual)
 
         PrepararBotonMenu(btnInicio, "Inicio")
         PrepararBotonMenu(btnCaja, "Caja")
@@ -26,7 +26,7 @@ Public Class VentanaPrincipal
                                         If Seguridad.EsAdministrador Then Abrir(btnCopias, New PantallaRespaldos())
                                     End Sub
         AddHandler btnFiscal.Click, Sub(s As Object, ev As EventArgs)
-                                        If Seguridad.EsAdministrador Then Abrir(btnFiscal, New PantallaFiscal())
+                                        If Seguridad.Puede(Permiso.Fiscal) Then Abrir(btnFiscal, New PantallaFiscal())
                                     End Sub
         btnLista.Text = "Inventario"
         btnReportes.Text = "Historial de ventas"
@@ -36,14 +36,17 @@ Public Class VentanaPrincipal
         _iconos = New Integer() {Tema.IcoInicio, Tema.IcoVentas, Tema.IcoCaja, Tema.IcoProductos, Tema.IcoLista, Tema.IcoClientes,
                                  Tema.IcoCategorias, Tema.IcoCelular, Tema.IcoHistorial, Tema.IcoUsuarios, Tema.IcoReportes, Tema.IcoGuardar, Tema.IcoAjustes}
 
-        ' Los empleados no ven la sección de administración.
+        ' Cada rol ve solo lo que puede usar.
         Dim admin As Boolean = Seguridad.EsAdministrador
-        lblAdmin.Visible = admin
-        btnReportes.Visible = admin
+        Dim vende As Boolean = Seguridad.Puede(Permiso.Vender)
+        btnVentas.Visible = vende
+        btnCaja.Visible = vende
+        btnReportes.Visible = Seguridad.Puede(Permiso.Reportes)
+        btnFiscal.Visible = Seguridad.Puede(Permiso.Fiscal)
         btnUsuarios.Visible = admin
         btnCopias.Visible = admin
-        btnFiscal.Visible = admin
         btnConfig.Visible = admin
+        lblAdmin.Visible = btnReportes.Visible OrElse btnFiscal.Visible OrElse admin
 
         ' Copia de seguridad automática una vez al día, sin hacer esperar a nadie.
         Task.Run(AddressOf Respaldo.CopiaDiariaSiToca)
@@ -53,8 +56,8 @@ Public Class VentanaPrincipal
         Ui.EncajarTexto(lblMarca, 9.0F)
         Tema.PonerIcono(btnCerrarSesion, Tema.IcoSalir)
 
-        ' El administrador empieza en el panel de inicio; el cajero directo en Ventas.
-        If admin Then
+        ' El administrador empieza en el panel de inicio; quien vende, directo en Ventas.
+        If admin OrElse Not vende Then
             Abrir(btnInicio, New PantallaInicio())
         Else
             Abrir(btnVentas, New PuntoDeVenta())
@@ -87,16 +90,20 @@ Public Class VentanaPrincipal
         ' Con la ventana en su tamaño mínimo, el menú no debe tapar al usuario ni "Cerrar sesión": si no cabe, se compacta.
         Dim minCliente As Integer = MinimumSize.Height - (Height - ClientSize.Height)
         Dim tope As Integer = Math.Min(lblUsuario.Top, btnCerrarSesion.Top) - Math.Max(0, ClientSize.Height - minCliente) - CInt(Math.Round(10 * esc))
-        Dim visibles As Integer = If(Seguridad.EsAdministrador, _botones.Length, Array.IndexOf(_botones, btnReportes))
-        Dim extra As Integer = If(Seguridad.EsAdministrador, lblAdmin.Height + CInt(Math.Round(16 * esc)), 0)
+        ' Se cuenta con los permisos (Visible es False mientras el formulario no se muestra).
+        Dim visibles As Integer = _botones.Count(AddressOf EstaPermitido)
+        Dim hayAdmin As Boolean = _botones.Skip(Array.IndexOf(_botones, btnReportes)).Any(AddressOf EstaPermitido)
+        Dim extra As Integer = If(hayAdmin, lblAdmin.Height + CInt(Math.Round(16 * esc)), 0)
         If visibles > 0 AndAlso y + extra + visibles * paso > tope Then
             paso = Math.Max(CInt(Math.Round(30 * esc)), (tope - y - extra) \ visibles)
             alto = Math.Min(alto, paso - CInt(Math.Round(3 * esc)))
         End If
 
+        Dim tituloPuesto As Boolean = False
         For Each b As Button In _botones
-            If b Is btnReportes Then
-                If Not Seguridad.EsAdministrador Then Exit For
+            If Not EstaPermitido(b) Then Continue For
+            If Not tituloPuesto AndAlso Array.IndexOf(_botones, b) >= Array.IndexOf(_botones, btnReportes) Then
+                tituloPuesto = True
                 lblAdmin.Top = y + CInt(Math.Round(10 * esc))
                 y = lblAdmin.Bottom + CInt(Math.Round(6 * esc))
             End If
@@ -143,17 +150,49 @@ Public Class VentanaPrincipal
         ActualizarEstado()
     End Sub
 
+    Private _pendientes As Integer
+
+    ''' <summary>Clic en la barra de abajo: imprime los comprobantes que quedaron pendientes.</summary>
+    Private Sub lblEstado_Click(sender As Object, e As EventArgs) Handles lblEstado.Click
+        If _pendientes = 0 Then Return
+        Try
+            Dim n As Integer = ColaImpresion.Reintentar()
+            If n < _pendientes Then
+                Util.Advertir("Se imprimieron " & n & " de " & _pendientes & ". Revise la impresora y vuelva a intentar.", "Impresión")
+            End If
+        Catch ex As Exception
+            Util.Advertir(BD.MensajeError(ex), "Impresión")
+        End Try
+        ActualizarEstado()
+    End Sub
+
+    ''' <summary>True si el rol de la sesión puede usar el botón del menú.</summary>
+    Private Function EstaPermitido(b As Button) As Boolean
+        If b Is btnVentas OrElse b Is btnCaja Then Return Seguridad.Puede(Permiso.Vender)
+        If b Is btnReportes Then Return Seguridad.Puede(Permiso.Reportes)
+        If b Is btnFiscal Then Return Seguridad.Puede(Permiso.Fiscal)
+        If b Is btnUsuarios OrElse b Is btnCopias OrElse b Is btnConfig Then Return Seguridad.EsAdministrador
+        Return True
+    End Function
+
     ''' <summary>Barra inferior: solo lo que le sirve a quien vende (nada de datos técnicos).</summary>
     Private Sub ActualizarEstado()
         Dim partes As New List(Of String)()
         Try
-            partes.Add(If(Caja.TurnoAbiertoId() > 0, "Caja abierta", "Caja cerrada"))
+            partes.Add(Caja.NombreCajaActual & If(Caja.TurnoAbiertoId() > 0, " abierta", " cerrada"))
         Catch
             partes.Add("Sin conexión con el servidor")
         End Try
         partes.Add(If(AppConfig.ImpresoraNombre = "", "Sin impresora de tickets", "Impresora lista"))
         If ServidorEscaner.Activo Then partes.Add("Lector con celular encendido")
+        _pendientes = 0
+        Try
+            _pendientes = ColaImpresion.CantidadPendiente()
+        Catch
+        End Try
+        If _pendientes > 0 Then partes.Add(_pendientes & If(_pendientes = 1, " comprobante", " comprobantes") & " sin imprimir (clic aquí para imprimir)")
         lblEstado.Text = String.Join("     ·     ", partes)
+        lblEstado.Cursor = If(_pendientes > 0, Cursors.Hand, Cursors.Default)
     End Sub
 
     ''' <summary>
@@ -209,7 +248,7 @@ Public Class VentanaPrincipal
     End Sub
 
     Private Sub btnReportes_Click(sender As Object, e As EventArgs) Handles btnReportes.Click
-        If Seguridad.EsAdministrador Then Abrir(btnReportes, New ReporteVentas())
+        If Seguridad.Puede(Permiso.Reportes) Then Abrir(btnReportes, New ReporteVentas())
     End Sub
 
     Private Sub btnUsuarios_Click(sender As Object, e As EventArgs) Handles btnUsuarios.Click
