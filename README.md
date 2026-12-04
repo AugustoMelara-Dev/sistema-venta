@@ -1,4 +1,4 @@
-﻿# Sistema de Venta (POS) — PcPlanet
+# Sistema de Venta (POS) — PcPlanet
 
 Punto de venta de escritorio para Windows hecho en **VB.NET (WinForms, .NET Framework 4.8.1)** con base de datos **MySQL / MariaDB**.
 Pensado para una tienda pequeña: se vende con lector de código de barras, se imprime el ticket en impresora térmica y se controla la caja y el inventario.
@@ -15,7 +15,7 @@ Pensado para una tienda pequeña: se vende con lector de código de barras, se i
 | [Base de datos](docs/base-de-datos.md) | Diagrama, tablas y migraciones |
 | [Seguridad](docs/seguridad.md) | Permisos, contraseñas y modelo de amenazas |
 | [Facturación con CAI](docs/facturacion.md) | Facturas del SAR (Honduras): CAI, numeración, ISV 15/18 % y exentos |
-| [Pruebas](docs/pruebas.md) | Las 178 pruebas automáticas y cómo correrlas |
+| [Pruebas](docs/pruebas.md) | Las 184 pruebas automáticas y cómo correrlas |
 | [Cambios](CHANGELOG.md) | Qué cambió en cada versión |
 
 ## Capturas
@@ -129,7 +129,7 @@ El programa queda en `Proyecto Sistema de Venta/bin/Release/`. El flujo de GitHu
 
 ### Pruebas automáticas
 
-El proyecto `Pruebas/` (MSTest) tiene 178 pruebas:
+El proyecto `Pruebas/` (MSTest) tiene 184 pruebas:
 
 | Qué se prueba | Ejemplos |
 | --- | --- |

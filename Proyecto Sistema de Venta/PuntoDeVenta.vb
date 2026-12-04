@@ -200,10 +200,18 @@ Public Class PuntoDeVenta
         _carrito.Columns.Add("Importe", GetType(Decimal), "Cantidad * Precio")
         _carrito.Columns.Add("Stock", GetType(Integer))
         _carrito.Columns.Add("Impuesto", GetType(String))
+        ' Para el precio por mayor (se cambia solo según la cantidad) y los servicios (sin stock).
+        _carrito.Columns.Add("PrecioNormal", GetType(Decimal))
+        _carrito.Columns.Add("PrecioMayoreo", GetType(Decimal))
+        _carrito.Columns.Add("MayoreoDesde", GetType(Integer))
+        _carrito.Columns.Add("ControlaStock", GetType(Boolean))
 
         DataGridView1.AutoGenerateColumns = True
         DataGridView1.DataSource = _carrito
         DataGridView1.Columns("Stock").Visible = False
+        For Each oculta As String In {"PrecioNormal", "PrecioMayoreo", "MayoreoDesde", "ControlaStock"}
+            DataGridView1.Columns(oculta).Visible = False
+        Next
         DataGridView1.Columns("Impuesto").Visible = False
         DataGridView1.Columns("Codigo").HeaderText = "Código"
         DataGridView1.Columns("Codigo").FillWeight = 18
@@ -393,16 +401,15 @@ Public Class PuntoDeVenta
         If texto = "" Then Return New ResultadoLectura(False, "Escriba o escanee un código.")
         If CarritoBloqueado() Then Return New ResultadoLectura(False, "Primero hay que saber si el cobro anterior se guardó. Cobre de nuevo cuando vuelva la conexión.")
 
-        Dim encontrados As DataTable
+        Dim p As DataRow
         Try
-            encontrados = BD.Consultar(
-                "SELECT codigo, descripcion, precio, stock, impuesto FROM productos WHERE (codigo = @c OR codigo_barras = @c) AND activo = 1 LIMIT 1", "@c", texto)
+            ' Por código, código de barras o cualquiera de sus otros códigos.
+            p = Catalogo.BuscarParaVender(texto)
         Catch ex As Exception
             Return New ResultadoLectura(False, BD.MensajeError(ex))
         End Try
-        If encontrados.Rows.Count = 0 Then Return New ResultadoLectura(False, "No existe un producto con el código " & texto)
+        If p Is Nothing Then Return New ResultadoLectura(False, "No existe un producto con el código " & texto)
 
-        Dim p As DataRow = encontrados.Rows(0)
         Dim codigo As String = Convert.ToString(p("codigo"))
         Dim descripcion As String = Convert.ToString(p("descripcion"))
         Dim precio As Decimal = Convert.ToDecimal(p("precio"))
@@ -414,23 +421,44 @@ Public Class PuntoDeVenta
             If String.Equals(Convert.ToString(f("Codigo")), codigo, StringComparison.OrdinalIgnoreCase) Then fila = f
         Next
         Dim enCarrito As Integer = If(fila Is Nothing, 0, Convert.ToInt32(fila("Cantidad")))
+        Dim controla As Boolean = Convert.ToBoolean(p("controla_stock"))
 
-        If stock <= 0 Then Return New ResultadoLectura(False, descripcion & ": producto agotado.")
-        If enCarrito + cantidad > stock Then
-            Return New ResultadoLectura(False, descripcion & ": solo hay " & stock.ToString() & " en stock.")
+        If controla Then
+            If stock <= 0 Then Return New ResultadoLectura(False, descripcion & ": producto agotado.")
+            If enCarrito + cantidad > stock Then
+                Return New ResultadoLectura(False, descripcion & ": solo hay " & stock.ToString() & " en stock.")
+            End If
         End If
 
         If fila Is Nothing Then
-            _carrito.Rows.Add(codigo, descripcion, cantidad, precio, Nothing, stock, impuesto)
+            fila = _carrito.Rows.Add(codigo, descripcion, cantidad, precio, Nothing, stock, impuesto)
         Else
             fila("Cantidad") = enCarrito + cantidad
-            fila("Precio") = precio
             fila("Stock") = stock
             fila("Impuesto") = impuesto
         End If
+        PonerDatosDePrecio(fila, p)
         Recalcular()
-        Return New ResultadoLectura(True, descripcion & "  x" & (enCarrito + cantidad).ToString() & "  " & ImpresorTicket.Dinero(precio))
+        Return New ResultadoLectura(True, descripcion & "  x" & (enCarrito + cantidad).ToString() & "  " & ImpresorTicket.Dinero(Convert.ToDecimal(fila("Precio"))))
     End Function
+
+    ''' <summary>Guarda en la fila del carrito el precio normal, el de mayoreo y si lleva stock.</summary>
+    Private Shared Sub PonerDatosDePrecio(fila As DataRow, p As DataRow)
+        fila("PrecioNormal") = Convert.ToDecimal(p("precio"))
+        fila("PrecioMayoreo") = If(p.IsNull("precio_mayoreo"), CObj(DBNull.Value), p("precio_mayoreo"))
+        fila("MayoreoDesde") = Convert.ToInt32(p("mayoreo_desde"))
+        fila("ControlaStock") = Convert.ToBoolean(p("controla_stock"))
+        AplicarPrecio(fila)
+    End Sub
+
+    ''' <summary>Pone el precio que corresponde a la cantidad (el de mayoreo desde cierta cantidad).</summary>
+    Private Shared Sub AplicarPrecio(fila As DataRow)
+        If fila.IsNull("PrecioNormal") Then Return
+        Dim mayoreo As Decimal? = If(fila.IsNull("PrecioMayoreo"), CType(Nothing, Decimal?), Convert.ToDecimal(fila("PrecioMayoreo")))
+        Dim cantidad As Integer = If(fila.IsNull("Cantidad"), 1, Convert.ToInt32(fila("Cantidad")))
+        Dim precio As Decimal = Catalogo.PrecioPara(Convert.ToDecimal(fila("PrecioNormal")), mayoreo, Convert.ToInt32(fila("MayoreoDesde")), cantidad)
+        If fila.IsNull("Precio") OrElse Convert.ToDecimal(fila("Precio")) <> precio Then fila("Precio") = precio
+    End Sub
 
     ''' <summary>Agrega lo que está escrito en la caja de código (Enter, botón Agregar o lector USB).</summary>
     Private Sub AgregarDesdeCaja()
@@ -510,7 +538,7 @@ Public Class PuntoDeVenta
         Dim cantidad As Integer = If(fila.IsNull("Cantidad"), 1, Convert.ToInt32(fila("Cantidad")))
         Dim stock As Integer = Convert.ToInt32(fila("Stock"))
         If cantidad < 1 Then cantidad = 1
-        If cantidad > stock Then
+        If (fila.IsNull("ControlaStock") OrElse Convert.ToBoolean(fila("ControlaStock"))) AndAlso cantidad > stock Then
             cantidad = stock
             Avisar(Convert.ToString(fila("Producto")) & ": solo hay " & stock.ToString() & " en stock.", False)
         End If
@@ -658,6 +686,10 @@ Public Class PuntoDeVenta
     End Function
 
     Private Sub Recalcular()
+        ' Al cambiar una cantidad, el precio por mayor entra o sale solo.
+        For Each fila As DataRow In _carrito.Rows
+            AplicarPrecio(fila)
+        Next
         Dim t As TotalesVenta = TotalesVenta.Calcular(LineasDelCarrito(),
                                                       If(CheckBox1.Checked, _descuentoPorc, 0D), _tasaGeneral, _tasaEspecial)
         _totales = t
@@ -960,11 +992,11 @@ Public Class PuntoDeVenta
     Private Sub ActualizarPrecios()
         Try
             For Each f As DataRow In _carrito.Rows
-                Dim p As DataTable = BD.Consultar("SELECT precio, impuesto, stock FROM productos WHERE codigo = @c", "@c", Convert.ToString(f("Codigo")))
+                Dim p As DataTable = BD.Consultar("SELECT " & Catalogo.ColumnasVenta & " FROM productos p WHERE p.codigo = @c", "@c", Convert.ToString(f("Codigo")))
                 If p.Rows.Count = 0 Then Continue For
-                f("Precio") = Convert.ToDecimal(p.Rows(0)("precio"))
                 f("Impuesto") = Impuestos.Normalizar(Convert.ToString(p.Rows(0)("impuesto")))
                 f("Stock") = Convert.ToInt32(p.Rows(0)("stock"))
+                PonerDatosDePrecio(f, p.Rows(0))
             Next
         Catch ex As Exception
             Avisar(BD.MensajeError(ex), False)

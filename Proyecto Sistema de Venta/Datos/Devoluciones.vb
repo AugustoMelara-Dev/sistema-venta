@@ -159,7 +159,7 @@ Public Module Devoluciones
                             "@d", id, "@det", l.DetalleId, "@c", lv.Codigo, "@desc", lv.Descripcion, "@n", lv.Cantidad, "@p", lv.Precio,
                             "@imp", lv.Impuesto, "@i", lv.Importe, "@s", If(l.AlStock, 1, 0))
                         BD.EjecutarEn(cn, tx, "UPDATE detalle_venta SET devuelto = devuelto + @n WHERE id = @id", "@n", lv.Cantidad, "@id", l.DetalleId)
-                        If l.AlStock AndAlso BD.EjecutarEn(cn, tx, "UPDATE productos SET stock = stock + @n WHERE codigo = @c", "@n", lv.Cantidad, "@c", lv.Codigo) > 0 Then
+                        If l.AlStock AndAlso BD.EjecutarEn(cn, tx, "UPDATE productos SET stock = stock + @n WHERE codigo = @c AND controla_stock = 1", "@n", lv.Cantidad, "@c", lv.Codigo) > 0 Then
                             Ventas.RegistrarMovimiento(cn, tx, lv.Codigo, "Devolución", lv.Cantidad, referencia)
                         End If
                     Next

@@ -4,6 +4,16 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 
 ## [Sin publicar]
 
+### Catálogo para más tipos de negocio (lote 5 del plan completo, primera parte)
+
+- **Servicios:** en **Productos → Más opciones…** se desmarca **Lleva stock** para mano de obra, envíos, recargas y similares. Se venden sin existencias, no aparecen como agotados, no van al kardex ni a Inventario, y anularlos o devolverlos no les suma stock. Un producto con existencias no pasa a servicio hasta ajustar su stock a cero.
+- **Precio por mayor:** precio distinto desde cierta cantidad (por ejemplo, 22.00 desde 12 unidades). La caja lo aplica sola al cambiar la cantidad y el servidor lo vuelve a calcular: no se puede cobrar el precio por mayor con menos unidades.
+- **Varios códigos de barras por producto** (el de otro proveedor, la caja y la unidad suelta…): la caja encuentra el producto con cualquiera. Ningún código se repite entre productos, y al eliminar un producto sus códigos quedan libres.
+- **Costo** editable en **Más opciones…** (la lista ya mostraba el margen).
+- **Importar productos desde Excel (.xlsx) o CSV** (**Productos → Importar…**), con una plantilla para llenar: crea los nuevos con su stock (queda como entrada en el kardex), actualiza los existentes sin tocar su stock, crea las categorías que falten y dice qué renglones no se importaron y por qué.
+- Versión de la base 5: columnas `controla_stock`, `precio_mayoreo` y `mayoreo_desde` en `productos` y tabla `codigos_producto` (va en las copias de seguridad).
+- 6 pruebas nuevas (184 en total).
+
 ### Copias y soporte más seguros (lote 4 del plan completo)
 
 - **Restaurar con red de seguridad.** Antes de reemplazar los datos, el sistema dice qué se va a perder (ventas, facturas y movimientos hechos después de la copia) y pide confirmarlo. Mientras restaura, ninguna caja puede vender (la base queda en mantenimiento) y, si algo falla, los datos quedan como estaban.

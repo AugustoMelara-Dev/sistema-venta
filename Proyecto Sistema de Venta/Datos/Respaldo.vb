@@ -19,7 +19,7 @@ Public Module Respaldo
 
     ''' <summary>Tablas del sistema, en orden (las que dependen de otras van después).</summary>
     Private ReadOnly Tablas As String() = {
-        "usuarios", "roles_permisos", "cajas", "genero", "productos", "clientes", "turnos_caja", "ventas",
+        "usuarios", "roles_permisos", "cajas", "genero", "productos", "codigos_producto", "clientes", "turnos_caja", "ventas",
         "detalle_venta", "pagos", "devoluciones", "detalle_devolucion", "movimientos_caja", "movimientos_inventario",
         "ajustes", "fiscal_autorizaciones", "fiscal_documentos", "bitacora"}
 
@@ -327,7 +327,7 @@ Public Module Respaldo
         For Each l As DataRow In lineas.Rows
             Dim codigo As String = Convert.ToString(l("producto_codigo"))
             Dim cantidad As Integer = Convert.ToInt32(l("cantidad"))
-            If BD.EjecutarEn(cn, tx, "UPDATE productos SET stock = stock + @n WHERE codigo = @c", "@n", cantidad, "@c", codigo) > 0 Then
+            If BD.EjecutarEn(cn, tx, "UPDATE productos SET stock = stock + @n WHERE codigo = @c AND controla_stock = 1", "@n", cantidad, "@c", codigo) > 0 Then
                 Ventas.RegistrarMovimiento(cn, tx, codigo, "Anulación", cantidad, "Ticket " & venta.ToString("000000") & " (anulada después de la copia)")
             End If
         Next

@@ -269,7 +269,7 @@ Public Class PantallaInicio
             _gBajo.DataSource = BD.Consultar(
                 "SELECT codigo AS 'Código', descripcion AS 'Producto', stock AS 'Stock', stock_minimo AS 'Mínimo', " &
                 "CASE WHEN stock <= 0 THEN 'Agotado' WHEN stock <= stock_minimo THEN 'Bajo' ELSE 'Disponible' END AS 'Estado' FROM productos " &
-                "WHERE activo = 1 AND stock <= stock_minimo ORDER BY stock, descripcion LIMIT 50")
+                "WHERE activo = 1 AND controla_stock = 1 AND stock <= stock_minimo ORDER BY stock, descripcion LIMIT 50")
             Ui.ColumnasNumero(_gBajo, "Stock", "Mínimo")
             If _gBajo.Columns.Contains("Producto") Then _gBajo.Columns("Producto").FillWeight = 220
             ' Aquí basta el nombre: el código interno solo quita espacio.

@@ -24,6 +24,7 @@ Public Class Productos
         Dim admin As Boolean = Seguridad.Puede(Permiso.Inventario)
         buttonGuardar.Visible = admin
         buttonEliminar.Visible = admin
+        If admin Then PrepararBotonesCatalogo()
         PrepararImpuesto()
         LlenarCombo()
         CargarDatos()
@@ -44,7 +45,8 @@ Public Class Productos
                 "SELECT codigo AS 'Código', codigo_barras AS 'Código de barras', descripcion AS 'Descripción', nombre AS 'Nombre', " &
                 "genero AS 'Género', precio AS 'Precio', costo AS 'Costo', " &
                 "IF(costo > 0 AND precio > 0, ROUND((precio - costo) * 100 / precio, 1), NULL) AS 'Margen %', stock AS 'Stock', stock_minimo AS 'Mínimo', " &
-                "CASE WHEN stock <= 0 THEN 'Agotado' WHEN stock <= stock_minimo THEN 'Bajo mínimo' ELSE 'Disponible' END AS 'Estado' FROM productos WHERE activo = 1 ORDER BY codigo")
+                "CASE WHEN controla_stock = 0 THEN 'Servicio' WHEN stock <= 0 THEN 'Agotado' WHEN stock <= stock_minimo THEN 'Bajo mínimo' ELSE 'Disponible' END AS 'Estado' " &
+                "FROM productos WHERE activo = 1 ORDER BY codigo")
             DataGridView1.Columns("Precio").DefaultCellStyle.Format = "N2"
             DataGridView1.Columns("Género").HeaderText = "Categoría"
             DataGridView1.Columns("Código de barras").HeaderText = "Cód. barras"
@@ -116,6 +118,7 @@ Public Class Productos
     ''' <summary>Pinta de rojo claro los productos agotados y de amarillo los que están por agotarse.</summary>
     Private Sub DataGridView1_DataBindingComplete(sender As Object, e As DataGridViewBindingCompleteEventArgs) Handles DataGridView1.DataBindingComplete
         For Each fila As DataGridViewRow In DataGridView1.Rows
+            If Convert.ToString(fila.Cells("Estado").Value) = "Servicio" Then Continue For
             Dim stock As Integer = Convert.ToInt32(fila.Cells("Stock").Value)
             Dim minimo As Integer = Convert.ToInt32(fila.Cells("Mínimo").Value)
             If stock <= 0 Then
@@ -213,6 +216,75 @@ Public Class Productos
         Catch ex As Exception
             Util.Advertir("No se pudo guardar el producto." & vbCrLf & BD.MensajeError(ex), "Productos")
         End Try
+    End Sub
+
+    ''' <summary>
+    ''' "Más opciones…" (servicio, costo, precio por mayor, otros códigos) e "Importar…" (Excel o
+    ''' CSV). Ocupan la mitad derecha de las filas de Eliminar y Etiqueta, que se angostan.
+    ''' </summary>
+    Private Sub PrepararBotonesCatalogo()
+        Dim ancho As Integer = buttonGuardar.Width
+        buttonEliminar.Width = ancho
+        btnEtiqueta.Width = ancho
+        Dim opciones As Button = Ui.Boton("Más opciones…", EstiloBoton.Secundario, 0, ancho)
+        opciones.SetBounds(buttonNuevo.Left, buttonEliminar.Top, ancho, buttonEliminar.Height)
+        Dim importar As Button = Ui.Boton("Importar…", EstiloBoton.Secundario, 0, ancho)
+        importar.SetBounds(buttonNuevo.Left, btnEtiqueta.Top, ancho, btnEtiqueta.Height)
+        buttonEliminar.Parent.Controls.Add(opciones)
+        buttonEliminar.Parent.Controls.Add(importar)
+        AddHandler opciones.Click, AddressOf MasOpciones
+        Dim menu As New ContextMenuStrip()
+        menu.Items.Add("Importar productos desde Excel o CSV…", Nothing, AddressOf ImportarArchivo)
+        menu.Items.Add("Guardar plantilla de Excel…", Nothing, AddressOf GuardarPlantilla)
+        AddHandler importar.Click, Sub() menu.Show(importar, New Point(0, importar.Height))
+    End Sub
+
+    Private Sub MasOpciones(sender As Object, e As EventArgs)
+        If Not _editando Then
+            Util.Advertir("Elija primero un producto de la lista (o guárdelo si es nuevo).", "Más opciones")
+            Return
+        End If
+        If DialogoOpcionesProducto.Editar(Me, txtcodigo.Text.Trim(), txtdescripcion.Text.Trim()) Then CargarDatos()
+    End Sub
+
+    Private Sub GuardarPlantilla(sender As Object, e As EventArgs)
+        Using d As New SaveFileDialog() With {.Title = "Guardar plantilla", .Filter = "Libro de Excel (*.xlsx)|*.xlsx", .FileName = "plantilla-productos.xlsx"}
+            If d.ShowDialog(Me) <> DialogResult.OK Then Return
+            Try
+                Catalogo.GuardarPlantilla(d.FileName)
+                Util.Informar("Plantilla guardada. Llénela en Excel (una fila por producto) y luego use Importar.", "Importar")
+            Catch ex As Exception
+                Util.Advertir("No se pudo guardar la plantilla." & vbCrLf & ex.Message, "Importar")
+            End Try
+        End Using
+    End Sub
+
+    Private Sub ImportarArchivo(sender As Object, e As EventArgs)
+        Using d As New OpenFileDialog() With {.Title = "Importar productos", .Filter = "Excel o CSV (*.xlsx;*.csv)|*.xlsx;*.csv"}
+            If d.ShowDialog(Me) <> DialogResult.OK Then Return
+            Try
+                Cursor = Cursors.WaitCursor
+                Dim filas As List(Of String()) = Catalogo.LeerArchivo(d.FileName)
+                If Not Util.Confirmar("El archivo tiene " & Math.Max(0, filas.Count - 1).ToString() & " renglones." & vbCrLf &
+                                      "Los productos nuevos se crean con su stock; los que ya existen (mismo código) se actualizan, sin tocar su stock.",
+                                      "Importar", "Importar", False) Then Return
+                Dim r As ResultadoImportacion = Catalogo.Importar(filas)
+                CargarDatos()
+                LlenarCombo()
+                Dim texto As String = r.Creados.ToString() & " productos creados y " & r.Actualizados.ToString() & " actualizados."
+                If r.Errores.Count > 0 Then
+                    texto &= vbCrLf & vbCrLf & r.Errores.Count.ToString() & " renglones no se importaron:" & vbCrLf &
+                             String.Join(vbCrLf, r.Errores.Take(15)) & If(r.Errores.Count > 15, vbCrLf & "…", "")
+                    Util.Advertir(texto, "Importar")
+                Else
+                    Util.Informar(texto, "Importar")
+                End If
+            Catch ex As Exception
+                Util.Advertir("No se pudo importar." & vbCrLf & BD.MensajeError(ex), "Importar")
+            Finally
+                Cursor = Cursors.Default
+            End Try
+        End Using
     End Sub
 
     Private Sub buttonEliminar_Click(sender As Object, e As EventArgs) Handles buttonEliminar.Click

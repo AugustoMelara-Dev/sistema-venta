@@ -335,6 +335,25 @@ Public Module BD
         End Using
         MigrarVersion3(cn, nombreBd)
         MigrarVersion4(cn)
+        MigrarVersion5(cn, nombreBd)
+    End Sub
+
+    ''' <summary>
+    ''' Versión 5: servicios (sin control de stock), precio por mayor desde cierta cantidad y otros
+    ''' códigos de barras por producto.
+    ''' </summary>
+    Private Sub MigrarVersion5(cn As MySqlConnection, nombreBd As String)
+        AsegurarColumna(cn, nombreBd, "productos", "controla_stock", "TINYINT(1) NOT NULL DEFAULT 1")
+        AsegurarColumna(cn, nombreBd, "productos", "precio_mayoreo", "DECIMAL(12,2) NULL")
+        AsegurarColumna(cn, nombreBd, "productos", "mayoreo_desde", "INT NOT NULL DEFAULT 0")
+        Using cmd As New MySqlCommand(
+            "CREATE TABLE IF NOT EXISTS codigos_producto (" &
+            "  codigo VARCHAR(64) NOT NULL PRIMARY KEY," &
+            "  producto_codigo VARCHAR(30) NOT NULL," &
+            "  KEY ix_codigos_producto (producto_codigo)" &
+            ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4", cn)   ' La misma intercalación que productos (se juntan por código).
+            cmd.ExecuteNonQuery()
+        End Using
     End Sub
 
     ''' <summary>Versión 4: pagos mixtos (tabla pagos) y ventas en espera.</summary>
@@ -496,7 +515,7 @@ Public Module BD
     ''' Versión de las reglas de la base. Sube cuando un cambio hace que un programa más viejo
     ''' guarde datos mal (por ejemplo, ventas sin revisar en el servidor).
     ''' </summary>
-    Public Const VersionEsquema As Integer = 4
+    Public Const VersionEsquema As Integer = 5
 
     Private Const MensajeVersionVieja As String =
         "Este programa es más viejo que la base de datos (otra computadora ya se actualizó). Instale la versión nueva en esta computadora."
