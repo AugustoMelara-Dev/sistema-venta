@@ -6,7 +6,7 @@ Public Class VentaEnEspera
     Public Nota As String = ""
     Public ClienteCodigo As String = ""
     ''' <summary>Código del producto y cantidad, en el orden en que se agregaron.</summary>
-    Public Lineas As New List(Of KeyValuePair(Of String, Integer))()
+    Public Lineas As New List(Of KeyValuePair(Of String, Decimal))()
 End Class
 
 ''' <summary>
@@ -17,8 +17,8 @@ End Class
 Public Module VentasEnEspera
 
     ''' <summary>Deja el carrito en espera y devuelve su número.</summary>
-    Public Function Guardar(lineas As IEnumerable(Of KeyValuePair(Of String, Integer)), clienteCodigo As String, nota As String, total As Decimal) As Integer
-        Dim lista As List(Of KeyValuePair(Of String, Integer)) = If(lineas, Enumerable.Empty(Of KeyValuePair(Of String, Integer))()).
+    Public Function Guardar(lineas As IEnumerable(Of KeyValuePair(Of String, Decimal)), clienteCodigo As String, nota As String, total As Decimal) As Integer
+        Dim lista As List(Of KeyValuePair(Of String, Decimal)) = If(lineas, Enumerable.Empty(Of KeyValuePair(Of String, Decimal))()).
             Where(Function(l) Not String.IsNullOrWhiteSpace(l.Key) AndAlso l.Value > 0).ToList()
         If lista.Count = 0 Then Throw New ArgumentException("No hay productos para dejar en espera.")
         Seguridad.Exigir(Permiso.Vender, "dejar ventas en espera")
@@ -74,9 +74,9 @@ Public Module VentasEnEspera
                     Dim v As New VentaEnEspera() With {.Id = id, .Nota = Convert.ToString(f("nota")), .ClienteCodigo = Convert.ToString(f("cliente_codigo"))}
                     For Each renglon As String In Convert.ToString(f("lineas")).Split({vbLf}, StringSplitOptions.RemoveEmptyEntries)
                         Dim partes As String() = renglon.Split(CChar(vbTab))
-                        Dim n As Integer
-                        If partes.Length = 2 AndAlso Integer.TryParse(partes(1), Globalization.NumberStyles.Integer, Globalization.CultureInfo.InvariantCulture, n) AndAlso n > 0 Then
-                            v.Lineas.Add(New KeyValuePair(Of String, Integer)(partes(0), n))
+                        Dim n As Decimal
+                        If partes.Length = 2 AndAlso Decimal.TryParse(partes(1), Globalization.NumberStyles.AllowDecimalPoint, Globalization.CultureInfo.InvariantCulture, n) AndAlso n > 0 Then
+                            v.Lineas.Add(New KeyValuePair(Of String, Decimal)(partes(0), n))
                         End If
                     Next
                     Return v

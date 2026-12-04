@@ -23,7 +23,7 @@ Public Module DialogoOpcionesProducto
             f.BackColor = Color.White
             f.Font = New Font("Segoe UI", 10.0F)
             f.Padding = New Padding(24, 18, 24, 16)
-            f.ClientSize = New Size(460, 440)
+            f.ClientSize = New Size(460, 500)
 
             Dim tabla As New TableLayoutPanel() With {.Dock = DockStyle.Fill, .ColumnCount = 2, .AutoSize = False}
             tabla.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 50.0F))
@@ -36,18 +36,24 @@ Public Module DialogoOpcionesProducto
             Dim txtDesde As New TextBox() With {.Text = If(o.MayoreoDesde > 0, o.MayoreoDesde.ToString(), ""), .Dock = DockStyle.Fill, .TextAlign = HorizontalAlignment.Right}
             Dim txtCodigos As New TextBox() With {.Multiline = True, .ScrollBars = ScrollBars.Vertical, .Dock = DockStyle.Fill,
                                                   .Text = String.Join(Environment.NewLine, o.CodigosExtra)}
+            Dim chkFraccion As New CheckBox() With {.Text = "Se vende por peso o medida (acepta decimales: 1.5 kg)",
+                                                    .Checked = o.Fraccionable, .AutoSize = False, .Dock = DockStyle.Fill}
+            Dim txtUnidad As New TextBox() With {.Text = o.Unidad, .Dock = DockStyle.Fill, .MaxLength = 10}
 
             tabla.Controls.Add(chkStock, 0, 0) : tabla.SetColumnSpan(chkStock, 2)
             tabla.Controls.Add(Ui.Etiqueta("Costo", True, 9.0F), 0, 1)
+            tabla.Controls.Add(Ui.Etiqueta("Unidad (kg, lb, m, l… opcional)", True, 9.0F), 1, 1)
             tabla.Controls.Add(txtCosto, 0, 2)
-            tabla.Controls.Add(Ui.Etiqueta("Precio por mayor", True, 9.0F), 0, 3)
-            tabla.Controls.Add(Ui.Etiqueta("Desde (unidades)", True, 9.0F), 1, 3)
-            tabla.Controls.Add(txtMayoreo, 0, 4)
-            tabla.Controls.Add(txtDesde, 1, 4)
+            tabla.Controls.Add(txtUnidad, 1, 2)
+            tabla.Controls.Add(chkFraccion, 0, 3) : tabla.SetColumnSpan(chkFraccion, 2)
+            tabla.Controls.Add(Ui.Etiqueta("Precio por mayor", True, 9.0F), 0, 4)
+            tabla.Controls.Add(Ui.Etiqueta("Desde (unidades)", True, 9.0F), 1, 4)
+            tabla.Controls.Add(txtMayoreo, 0, 5)
+            tabla.Controls.Add(txtDesde, 1, 5)
             Dim lblCodigos As Label = Ui.Etiqueta("Otros códigos de barras (uno por renglón)", True, 9.0F)
-            tabla.Controls.Add(lblCodigos, 0, 5) : tabla.SetColumnSpan(lblCodigos, 2)
-            tabla.Controls.Add(txtCodigos, 0, 6) : tabla.SetColumnSpan(txtCodigos, 2)
-            For Each fila As Single In {50.0F, 24.0F, 34.0F, 24.0F, 34.0F, 24.0F}
+            tabla.Controls.Add(lblCodigos, 0, 6) : tabla.SetColumnSpan(lblCodigos, 2)
+            tabla.Controls.Add(txtCodigos, 0, 7) : tabla.SetColumnSpan(txtCodigos, 2)
+            For Each fila As Single In {50.0F, 24.0F, 34.0F, 36.0F, 24.0F, 34.0F, 24.0F}
                 tabla.RowStyles.Add(New RowStyle(SizeType.Absolute, fila))
             Next
             tabla.RowStyles.Add(New RowStyle(SizeType.Percent, 100.0F))
@@ -66,7 +72,8 @@ Public Module DialogoOpcionesProducto
 
             AddHandler guardar.Click,
                 Sub()
-                    Dim nuevo As New OpcionesProducto() With {.ControlaStock = chkStock.Checked}
+                    Dim nuevo As New OpcionesProducto() With {.ControlaStock = chkStock.Checked,
+                                                              .Fraccionable = chkFraccion.Checked, .Unidad = txtUnidad.Text.Trim()}
                     Dim costo As Decimal
                     If txtCosto.Text.Trim() = "" Then
                         nuevo.Costo = 0D

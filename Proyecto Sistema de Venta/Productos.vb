@@ -136,8 +136,8 @@ Public Class Productos
     Private Sub DataGridView1_DataBindingComplete(sender As Object, e As DataGridViewBindingCompleteEventArgs) Handles DataGridView1.DataBindingComplete
         For Each fila As DataGridViewRow In DataGridView1.Rows
             If Convert.ToString(fila.Cells("Estado").Value) = "Servicio" Then Continue For
-            Dim stock As Integer = Convert.ToInt32(fila.Cells("Stock").Value)
-            Dim minimo As Integer = Convert.ToInt32(fila.Cells("Mínimo").Value)
+            Dim stock As Decimal = Convert.ToDecimal(fila.Cells("Stock").Value)
+            Dim minimo As Decimal = Convert.ToDecimal(fila.Cells("Mínimo").Value)
             If stock <= 0 Then
                 fila.DefaultCellStyle.BackColor = Tema.FilaAgotada
             ElseIf stock <= minimo Then
@@ -159,8 +159,8 @@ Public Class Productos
         txtnombre.Text = Convert.ToString(f("nombre"))
         cmbgenero.SelectedValue = Convert.ToString(f("genero"))
         txtprecio.Text = Convert.ToDecimal(f("precio")).ToString("0.00")
-        txtstock.Text = Convert.ToString(f("stock"))
-        txtstockminimo.Text = Convert.ToString(f("stock_minimo"))
+        txtstock.Text = Convert.ToDecimal(f("stock")).ToString("0.###", Globalization.CultureInfo.InvariantCulture)
+        txtstockminimo.Text = Convert.ToDecimal(f("stock_minimo")).ToString("0.###", Globalization.CultureInfo.InvariantCulture)
         cmbImpuesto.SelectedValue = Impuestos.Normalizar(Convert.ToString(f("impuesto")))
         _editando = True
         txtcodigo.ReadOnly = True
@@ -182,7 +182,7 @@ Public Class Productos
     ' ------------------------------------------------------------------
 
     ''' <summary>Revisa los campos y devuelve los valores numéricos ya convertidos.</summary>
-    Private Function Validar(ByRef precio As Decimal, ByRef stock As Integer, ByRef minimo As Integer) As Boolean
+    Private Function Validar(ByRef precio As Decimal, ByRef stock As Decimal, ByRef minimo As Decimal) As Boolean
         If txtcodigo.Text.Trim() = "" Then
             Util.Advertir("Escriba el código del producto.", "Productos")
             txtcodigo.Focus()
@@ -198,12 +198,13 @@ Public Class Productos
             txtprecio.Focus()
             Return False
         End If
-        If Not Integer.TryParse(txtstock.Text.Trim(), stock) OrElse stock < 0 Then
+        ' Al editar, el stock no se cambia aquí (se cambia en Inventario) y puede tener decimales.
+        If Not Cantidades.Leer(txtstock.Text, stock) OrElse stock < 0D OrElse (Not _editando AndAlso Not Cantidades.EsEntera(stock)) Then
             Util.Advertir("El stock debe ser un número entero (0 o más).", "Productos")
             txtstock.Focus()
             Return False
         End If
-        If Not Integer.TryParse(txtstockminimo.Text.Trim(), minimo) OrElse minimo < 0 Then minimo = 0
+        If Not Cantidades.Leer(txtstockminimo.Text, minimo) OrElse minimo < 0D Then minimo = 0D
         Return True
     End Function
 
@@ -218,7 +219,7 @@ Public Class Productos
     ' ------------------------------------------------------------------
 
     Private Sub buttonGuardar_Click(sender As Object, e As EventArgs) Handles buttonGuardar.Click
-        Dim precio As Decimal, stock As Integer, minimo As Integer
+        Dim precio As Decimal, stock As Decimal, minimo As Decimal
         If Not Validar(precio, stock, minimo) Then Return
         Try
             If Not Inventario.GuardarProducto(Not _editando, txtcodigo.Text.Trim(), BarrasONulo(), txtdescripcion.Text.Trim(),
@@ -410,7 +411,16 @@ Public Class Productos
         Return RevisarBarras(codigo.Trim())
     End Function
 
-    Private Sub txtstock_KeyPress(sender As Object, e As KeyPressEventArgs) Handles txtstock.KeyPress, txtstockminimo.KeyPress
+    Private Sub txtstock_KeyPress(sender As Object, e As KeyPressEventArgs) Handles txtstock.KeyPress
+        Util.SoloDigitos(e)
+    End Sub
+
+    Private Sub txtstockminimo_KeyPress(sender As Object, e As KeyPressEventArgs) Handles txtstockminimo.KeyPress
+        ' El mínimo de un producto por peso puede llevar decimales (2.5 kg).
+        If e.KeyChar = "."c OrElse e.KeyChar = ","c Then
+            If txtstockminimo.Text.Contains(".") OrElse txtstockminimo.Text.Contains(",") Then e.Handled = True
+            Return
+        End If
         Util.SoloDigitos(e)
     End Sub
 

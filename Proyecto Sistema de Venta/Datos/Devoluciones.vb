@@ -4,7 +4,7 @@ Imports MySql.Data.MySqlClient
 Public Class LineaDevolucion
     ''' <summary>Id de la línea en detalle_venta.</summary>
     Public DetalleId As Integer
-    Public Cantidad As Integer
+    Public Cantidad As Decimal
     ''' <summary>False si el producto vuelve dañado y no se puede volver a vender.</summary>
     Public AlStock As Boolean = True
 End Class
@@ -84,10 +84,12 @@ Public Module Devoluciones
                             "WHERE id = @id AND venta_id = @v FOR UPDATE", "@id", l.DetalleId, "@v", ventaId)
                         If d.Rows.Count = 0 Then Throw New InvalidOperationException("Ese producto no es de esta venta.")
                         Dim fd As DataRow = d.Rows(0)
-                        Dim disponible As Integer = Convert.ToInt32(fd("cantidad")) - Convert.ToInt32(fd("devuelto"))
+                        Dim disponible As Decimal = Convert.ToDecimal(fd("cantidad")) - Convert.ToDecimal(fd("devuelto"))
+                        If Not Cantidades.Valida(l.Cantidad) Then Throw New ArgumentException("La cantidad a devolver tiene más de 3 decimales.")
+                        Inventario.ExigirCantidadEn(cn, tx, Convert.ToString(fd("producto_codigo")), l.Cantidad)
                         If l.Cantidad > disponible Then
                             Throw New InvalidOperationException("De """ & Convert.ToString(fd("descripcion")) & """ solo se pueden devolver " &
-                                                                disponible & " (el resto ya se devolvió).")
+                                                                Cantidades.Texto(disponible) & " (el resto ya se devolvió).")
                         End If
                         Dim lv As New LineaVenta() With {
                             .Codigo = Convert.ToString(fd("producto_codigo")),
@@ -219,7 +221,7 @@ Public Module Devoluciones
         For Each d As DataRow In BD.Consultar("SELECT * FROM detalle_devolucion WHERE devolucion_id = @id ORDER BY id", "@id", id).Rows
             ticket.Lineas.Add(New LineaVenta() With {
                 .Codigo = Convert.ToString(d("producto_codigo")), .Descripcion = Convert.ToString(d("descripcion")),
-                .Cantidad = Convert.ToInt32(d("cantidad")), .Precio = Convert.ToDecimal(d("precio")),
+                .Cantidad = Convert.ToDecimal(d("cantidad")), .Precio = Convert.ToDecimal(d("precio")),
                 .Impuesto = Impuestos.Normalizar(Convert.ToString(d("impuesto")))})
         Next
         r.Ticket = ticket
@@ -251,7 +253,7 @@ Public Module Devoluciones
         l.Add(New RenglonTicket(raya))
         For Each lv As LineaVenta In r.Ticket.Lineas
             l.Add(New RenglonTicket(lv.Descripcion))
-            l.Add(New RenglonTicket(ImpresorTicket.DosColumnas("  " & lv.Cantidad & " x " & d(lv.Precio), d(lv.Importe), c)))
+            l.Add(New RenglonTicket(ImpresorTicket.DosColumnas("  " & Cantidades.Texto(lv.Cantidad) & " x " & d(lv.Precio), d(lv.Importe), c)))
         Next
         l.Add(New RenglonTicket(raya))
         l.Add(New RenglonTicket(ImpresorTicket.DosColumnas("Subtotal:", d(r.Ticket.Subtotal), c)))

@@ -523,7 +523,7 @@ Public Module Respaldo
             "SELECT producto_codigo, cantidad FROM detalle_venta WHERE venta_id = @v ORDER BY producto_codigo", "@v", venta)
         For Each l As DataRow In lineas.Rows
             Dim codigo As String = Convert.ToString(l("producto_codigo"))
-            Dim cantidad As Integer = Convert.ToInt32(l("cantidad"))
+            Dim cantidad As Decimal = Convert.ToDecimal(l("cantidad"))
             If BD.EjecutarEn(cn, tx, "UPDATE productos SET stock = stock + @n WHERE codigo = @c AND controla_stock = 1", "@n", cantidad, "@c", codigo) > 0 Then
                 Ventas.RegistrarMovimiento(cn, tx, codigo, "Anulación", cantidad, "Ticket " & venta.ToString("000000") & " (anulada después de la copia)")
             End If

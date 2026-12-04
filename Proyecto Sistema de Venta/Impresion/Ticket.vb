@@ -5,7 +5,8 @@ Imports System.Text
 Public Class LineaVenta
     Public Codigo As String = ""
     Public Descripcion As String = ""
-    Public Cantidad As Integer
+    ''' <summary>Cantidad vendida: entera, o con hasta 3 decimales si el producto se vende fraccionado (1.5 kg).</summary>
+    Public Cantidad As Decimal
     Public Precio As Decimal
     ''' <summary>Tipo de impuesto del producto: general, especial o exento (ver Impuestos).</summary>
     Public Impuesto As String = Impuestos.General
@@ -15,12 +16,55 @@ Public Class LineaVenta
     ''' </summary>
     Public PrecioLista As Decimal
 
+    ''' <summary>Cantidad × precio, redondeado a centavos (con 1.255 kg no da un número exacto).</summary>
     Public ReadOnly Property Importe As Decimal
         Get
-            Return Cantidad * Precio
+            Return TotalesVenta.Redondear(Cantidad * Precio)
         End Get
     End Property
 End Class
+
+''' <summary>
+''' Cantidades de producto. Son enteras salvo en los productos que se venden fraccionados
+''' (por peso o por medida), que admiten hasta 3 decimales.
+''' </summary>
+Public Module Cantidades
+    Public Const Decimales As Integer = 3
+
+    ''' <summary>Texto corto de una cantidad: 2 → "2", 1.5 → "1.5", 0.125 → "0.125".</summary>
+    Public Function Texto(cantidad As Decimal) As String
+        Return cantidad.ToString("#,##0.###", Globalization.CultureInfo.CurrentCulture)
+    End Function
+
+    ''' <summary>Cantidad con su unidad, si tiene: "1.5 kg", "3".</summary>
+    Public Function ConUnidad(cantidad As Decimal, unidad As String) As String
+        Dim u As String = If(unidad, "").Trim()
+        Return Texto(cantidad) & If(u = "", "", " " & u)
+    End Function
+
+    ''' <summary>True si la cantidad no tiene más decimales de los permitidos.</summary>
+    Public Function Valida(cantidad As Decimal) As Boolean
+        Return cantidad = Math.Round(cantidad, Decimales)
+    End Function
+
+    Public Function EsEntera(cantidad As Decimal) As Boolean
+        Return cantidad = Math.Truncate(cantidad)
+    End Function
+
+    ''' <summary>
+    ''' Lee una cantidad escrita. El punto o la coma son siempre el separador decimal (una cantidad
+    ''' no lleva separador de miles): "1.250" y "1,250" son 1.25. False si no es un número válido
+    ''' o tiene más de 3 decimales.
+    ''' </summary>
+    Public Function Leer(texto As String, ByRef cantidad As Decimal) As Boolean
+        cantidad = 0D
+        Dim t As String = If(texto, "").Trim().Replace(","c, "."c)
+        If t = "" OrElse t.Count(Function(ch) ch = "."c) > 1 Then Return False
+        If Not Decimal.TryParse(t, Globalization.NumberStyles.AllowDecimalPoint Or Globalization.NumberStyles.AllowLeadingSign,
+                                Globalization.CultureInfo.InvariantCulture, cantidad) Then Return False
+        Return Valida(cantidad)
+    End Function
+End Module
 
 ''' <summary>
 ''' Una parte del pago de una venta. En una venta mixta hay varias (por ejemplo, una parte con
@@ -311,7 +355,7 @@ Public NotInheritable Class ImpresorTicket
         End If
         r.Add(New RenglonTicket(raya))
 
-        Dim articulos As Integer = 0
+        Dim articulos As Decimal = 0D
         For Each l As LineaVenta In t.Lineas
             AgregarEnvuelto(r, l.Descripcion, c)
             Dim marca As String = ""
@@ -319,7 +363,7 @@ Public NotInheritable Class ImpresorTicket
                 Case Impuestos.Exento : marca = " E"
                 Case Impuestos.Especial : marca = " *"
             End Select
-            r.Add(New RenglonTicket(DosColumnas("  " & l.Cantidad.ToString() & " x " & l.Precio.ToString("N2") & marca, l.Importe.ToString("N2"), c)))
+            r.Add(New RenglonTicket(DosColumnas("  " & Cantidades.Texto(l.Cantidad) & " x " & l.Precio.ToString("N2") & marca, l.Importe.ToString("N2"), c)))
             If l.PrecioLista > l.Precio Then AgregarEnvuelto(r, "  Rebajado, antes " & l.PrecioLista.ToString("N2"), c)
             articulos += l.Cantidad
         Next
@@ -371,7 +415,7 @@ Public NotInheritable Class ImpresorTicket
             End If
         End If
         r.Add(New RenglonTicket(raya))
-        AgregarCentrado(r, "Artículos: " & articulos.ToString(), c)
+        AgregarCentrado(r, "Artículos: " & Cantidades.Texto(articulos), c)
         If t.Lineas.Any(Function(l) Impuestos.Normalizar(l.Impuesto) <> Impuestos.General) Then
             AgregarCentrado(r, "E = exento   * = impuesto " & tasaE, c)
         End If

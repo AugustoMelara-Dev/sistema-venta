@@ -125,13 +125,15 @@ En la interfaz se llama **Categoría**. Los productos guardan el **nombre** de l
 | `genero` | VARCHAR(80) | Nombre de la categoría |
 | `precio` | DECIMAL(12,2) | Precio de venta |
 | `costo` | DECIMAL(12,2) | Costo para el margen (se pone en **Más opciones…** o al importar) |
-| `stock` | INT | Nunca queda negativo (las sentencias lo impiden) |
-| `stock_minimo` | INT | Por omisión 5 |
+| `stock` | DECIMAL(12,3) | Nunca queda negativo (las sentencias lo impiden). Con decimales solo si el producto es `fraccionable` (versión 11; antes INT) |
+| `stock_minimo` | DECIMAL(12,3) | Por omisión 5 (versión 11; antes INT) |
 | `impuesto` | VARCHAR(10) | `general`, `especial` o `exento` (migración) |
 | `activo` | TINYINT(1) | 0 = dado de baja: no se vende ni se lista, pero conserva su historial (migración) |
 | `controla_stock` | TINYINT(1) | 0 = servicio: se vende sin stock y no va al kardex (versión 5) |
 | `precio_mayoreo` | DECIMAL(12,2), nulo | Precio desde `mayoreo_desde` unidades; nulo si no tiene (versión 5) |
 | `mayoreo_desde` | INT | Cantidad desde la que vale `precio_mayoreo` (versión 5) |
+| `fraccionable` | TINYINT(1) | 1 = se vende por peso o medida: acepta cantidades con hasta 3 decimales (1.5 kg). 0 = solo unidades enteras; el servidor rechaza decimales en ventas, compras, entradas y devoluciones (versión 11) |
+| `unidad` | VARCHAR(10) | Unidad que se muestra junto a la cantidad: `kg`, `lb`, `m`… Vacía = unidades (versión 11) |
 
 ### `proveedores`, `compras` y `detalle_compra`
 
@@ -202,10 +204,10 @@ Otros códigos de barras de un producto (versión 5): `codigo` (VARCHAR(64), cla
 | `venta_id` | INT | FK a `ventas.id`, `ON DELETE CASCADE` |
 | `producto_codigo` | VARCHAR(30) | |
 | `descripcion` | VARCHAR(255) | Copia al momento de la venta |
-| `cantidad` | INT | |
+| `cantidad` | DECIMAL(12,3) | Versión 11 (antes INT) |
 | `precio`, `importe` | DECIMAL(12,2) | `importe = cantidad × precio` |
 | `impuesto` | VARCHAR(10) | Tipo de impuesto del producto al venderlo (migración) |
-| `devuelto` | INT | Unidades ya devueltas. Nunca pasa de `cantidad` (migración) |
+| `devuelto` | DECIMAL(12,3) | Unidades ya devueltas. Nunca pasa de `cantidad` (migración; DECIMAL desde la versión 11) |
 | `precio_lista` | DECIMAL(12,2), nulo | Versión 10. Precio de lista cuando el renglón se vendió más barato con autorización (`precio` es el rebajado); NULL si no. La rebaja queda en la bitácora (`Precio rebajado`) con quién la autorizó |
 
 ### `turnos_caja`
@@ -245,8 +247,8 @@ Cada cambio de stock, con el saldo que dejó.
 | `fecha` | DATETIME | |
 | `producto_codigo` | VARCHAR(30) | Índice por producto y fecha |
 | `tipo` | VARCHAR(20) | `Venta`, `Entrada`, `Ajuste` o `Anulación` |
-| `cantidad` | INT | Negativa si sale stock |
-| `stock_resultante` | INT | Stock después del movimiento |
+| `cantidad` | DECIMAL(12,3) | Negativa si sale stock (versión 11; antes INT) |
+| `stock_resultante` | DECIMAL(12,3) | Stock después del movimiento (versión 11; antes INT) |
 | `referencia` | VARCHAR(150) | Por ejemplo "Ticket 000053" o el motivo del ajuste |
 | `usuario` | VARCHAR(80) | |
 
@@ -401,11 +403,11 @@ Al iniciar, `BD.AsegurarEsquema`:
 | `bitacora` | `anterior`, `huella` |
 | `fiscal_documentos` | `devolucion_id`, `documento_referencia` |
 
-La versión 3 además crea `roles_permisos`, `bitacora_cadena`, `cajas`, `devoluciones`, `detalle_devolucion` y `cola_impresion`, agrega `ventas.exento_documento` y `detalle_venta.devuelto`, cambia el índice único de `fiscal_documentos` (`uq_fiscal_venta` por `uq_fiscal_documento`, para que una venta tenga varias notas de crédito) y carga los permisos de fábrica de cada rol una sola vez. La versión 4 crea `pagos` (y completa las ventas anteriores) y `ventas_espera`. La versión 5 agrega `controla_stock`, `precio_mayoreo` y `mayoreo_desde` a `productos` y crea `codigos_producto`. La versión 6 crea `proveedores`, `compras` y `detalle_compra` y agrega `detalle_venta.costo`. La versión 7 agrega `clientes.limite_credito` y crea `cuenta_cliente`. La versión 8 crea `cotizaciones`, `detalle_cotizacion`, `apartados`, `detalle_apartado`, `abonos_apartado` y `pagos_proveedor` y agrega `compras.al_credito`. La versión 10 agrega `detalle_venta.precio_lista`. La versión 9 solo agrega índices para bases grandes (`ix_ventas_fecha_estado`, `ix_ventas_cajero`, `ix_pagos_venta_monto`, `ix_productos_descripcion`, `ix_clientes_nombre` e `ix_movcaja_fecha`) y quita `ix_ventas_fecha` e `ix_pagos_venta`, que quedan cubiertos por los nuevos.
+La versión 3 además crea `roles_permisos`, `bitacora_cadena`, `cajas`, `devoluciones`, `detalle_devolucion` y `cola_impresion`, agrega `ventas.exento_documento` y `detalle_venta.devuelto`, cambia el índice único de `fiscal_documentos` (`uq_fiscal_venta` por `uq_fiscal_documento`, para que una venta tenga varias notas de crédito) y carga los permisos de fábrica de cada rol una sola vez. La versión 4 crea `pagos` (y completa las ventas anteriores) y `ventas_espera`. La versión 5 agrega `controla_stock`, `precio_mayoreo` y `mayoreo_desde` a `productos` y crea `codigos_producto`. La versión 6 crea `proveedores`, `compras` y `detalle_compra` y agrega `detalle_venta.costo`. La versión 7 agrega `clientes.limite_credito` y crea `cuenta_cliente`. La versión 8 crea `cotizaciones`, `detalle_cotizacion`, `apartados`, `detalle_apartado`, `abonos_apartado` y `pagos_proveedor` y agrega `compras.al_credito`. La versión 10 agrega `detalle_venta.precio_lista`. La versión 11 pasa las cantidades y el stock a DECIMAL(12,3) (`productos.stock` y `stock_minimo`, `cantidad` de `detalle_venta`, `detalle_devolucion`, `detalle_compra`, `detalle_cotizacion`, `detalle_apartado` y `movimientos_inventario`, `detalle_venta.devuelto` y `movimientos_inventario.stock_resultante`) y agrega `productos.fraccionable` y `productos.unidad`; con una base grande, el cambio de tipo de columnas puede tardar unos minutos la primera vez. La versión 9 solo agrega índices para bases grandes (`ix_ventas_fecha_estado`, `ix_ventas_cajero`, `ix_pagos_venta_monto`, `ix_productos_descripcion`, `ix_clientes_nombre` e `ix_movcaja_fecha`) y quita `ix_ventas_fecha` e `ix_pagos_venta`, que quedan cubiertos por los nuevos.
 
 Los índices nuevos se agregan consultando `information_schema.STATISTICS`. Las migraciones solo agregan; nunca borran ni renombran columnas.
 
-La migración corre bajo un candado de MySQL (`GET_LOCK`): si varias cajas abren a la vez el programa nuevo, migran de a una. Al terminar se anota `esquema.version` en `ajustes` (hoy, 10). Un programa con una versión menor que la de la base no migra ni vende, y pide instalar la versión nueva. También se crean `venta.impuesto` y `venta.descuento` con los valores del `config.ini` de la primera caja que migra.
+La migración corre bajo un candado de MySQL (`GET_LOCK`): si varias cajas abren a la vez el programa nuevo, migran de a una. Al terminar se anota `esquema.version` en `ajustes` (hoy, 11). Un programa con una versión menor que la de la base no migra ni vende, y pide instalar la versión nueva. También se crean `venta.impuesto` y `venta.descuento` con los valores del `config.ini` de la primera caja que migra.
 
 ## Copias de seguridad
 

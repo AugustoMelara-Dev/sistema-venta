@@ -179,13 +179,13 @@ Public Class PantallaInventario
 
             Dim suma As DataRow = BD.Consultar("SELECT COUNT(*) AS n, COALESCE(SUM(stock), 0) AS u, COALESCE(SUM(precio * stock), 0) AS v FROM productos " & donde, "@f", f).Rows(0)
             Dim cuantos As Long = Convert.ToInt64(suma("n"))
-            Dim unidades As Long = Convert.ToInt64(suma("u"))
+            Dim unidades As Decimal = Convert.ToDecimal(suma("u"))
             Dim valor As Decimal = Convert.ToDecimal(suma("v"))
             Dim totales As DataTable = BD.Consultar(
                 "SELECT SUM(stock <= 0) AS agotados, SUM(stock > 0 AND stock <= stock_minimo) AS bajos FROM productos WHERE activo = 1 AND controla_stock = 1")
             _resumen.ForeColor = Tema.Tenue
             _resumen.Text = cuantos.ToString("N0") & " productos" & If(hayMas, " (se muestran " & Ui.FilasMaximas.ToString("N0") & ": busque para ver otros)", "") &
-                            "  ·  " & unidades.ToString("N0") & " unidades  ·  Valor a precio de venta: " &
+                            "  ·  " & Cantidades.Texto(unidades) & " unidades  ·  Valor a precio de venta: " &
                             ImpresorTicket.Dinero(valor) & "      |      Agotados: " & Convert.ToString(totales.Rows(0)("agotados")) &
                             "  ·  Bajo mínimo: " & Convert.ToString(totales.Rows(0)("bajos"))
 
@@ -230,8 +230,8 @@ Public Class PantallaInventario
 
     Private Sub PintarProductos(sender As Object, e As DataGridViewBindingCompleteEventArgs)
         For Each fila As DataGridViewRow In _gProductos.Rows
-            Dim stock As Integer = Convert.ToInt32(fila.Cells("Stock").Value)
-            Dim minimo As Integer = Convert.ToInt32(fila.Cells("Mínimo").Value)
+            Dim stock As Decimal = Convert.ToDecimal(fila.Cells("Stock").Value)
+            Dim minimo As Decimal = Convert.ToDecimal(fila.Cells("Mínimo").Value)
             If stock <= 0 Then
                 fila.DefaultCellStyle.BackColor = Tema.FilaAgotada
             ElseIf stock <= minimo Then
@@ -242,7 +242,7 @@ Public Class PantallaInventario
 
     Private Sub PintarKardex(sender As Object, e As DataGridViewBindingCompleteEventArgs)
         For Each fila As DataGridViewRow In _gKardex.Rows
-            Dim n As Integer = Convert.ToInt32(fila.Cells("Cant.").Value)
+            Dim n As Decimal = Convert.ToDecimal(fila.Cells("Cant.").Value)
             fila.Cells("Cant.").Style.ForeColor = If(n < 0, Tema.Peligro, Tema.Exito)
         Next
     End Sub
@@ -262,19 +262,24 @@ Public Class PantallaInventario
     Private Sub RegistrarEntrada(sender As Object, e As EventArgs)
         Dim codigo As String = ProductoParaMover("registrar la entrada")
         If codigo Is Nothing Then Return
-        Dim descripcion As String = Convert.ToString(BD.Escalar("SELECT descripcion FROM productos WHERE codigo = @c", "@c", codigo))
+        Dim datos As DataTable = BD.Consultar("SELECT descripcion, unidad, fraccionable FROM productos WHERE codigo = @c", "@c", codigo)
+        If datos.Rows.Count = 0 Then Return
+        Dim descripcion As String = Convert.ToString(datos.Rows(0)("descripcion"))
+        Dim unidad As String = Convert.ToString(datos.Rows(0)("unidad"))
+        Dim fraccionable As Boolean = Convert.ToBoolean(datos.Rows(0)("fraccionable"))
         Dim referencia As String = ""
         Dim cantidad As Decimal? = Ui.PedirMonto(Me, "Entrada de mercadería",
-            "¿Cuántas unidades de """ & descripcion & """ llegaron?", referencia, True, "", "Referencia (proveedor, factura de compra...)")
+            "¿Cuánto llegó de """ & descripcion & """" & If(unidad = "", "", " (en " & unidad & ")") & "?", referencia, True, "", "Referencia (proveedor, factura de compra...)",
+            esCantidad:=True)
         If Not cantidad.HasValue Then Return
-        If cantidad.Value <= 0 OrElse cantidad.Value <> Math.Floor(cantidad.Value) Then
-            Util.Advertir("La cantidad debe ser un número entero mayor que cero.", "Inventario")
+        If cantidad.Value <= 0 OrElse (Not fraccionable AndAlso Not Cantidades.EsEntera(cantidad.Value)) Then
+            Util.Advertir(If(fraccionable, "La cantidad debe ser mayor que cero.", "La cantidad debe ser un número entero mayor que cero (este producto no se vende por peso o medida)."), "Inventario")
             Return
         End If
         Try
-            Dim nuevo As Integer = Inventario.Mover(codigo, "Entrada", CInt(cantidad.Value), If(referencia = "", "Entrada de mercadería", referencia))
+            Dim nuevo As Decimal = Inventario.Mover(codigo, "Entrada", cantidad.Value, If(referencia = "", "Entrada de mercadería", referencia))
             CargarProductos(codigo)
-            _resumen.Text = "Entrada registrada: +" & CInt(cantidad.Value).ToString() & " de " & descripcion & ". Stock ahora: " & nuevo.ToString() & "."
+            _resumen.Text = "Entrada registrada: +" & Cantidades.ConUnidad(cantidad.Value, unidad) & " de " & descripcion & ". Stock ahora: " & Cantidades.ConUnidad(nuevo, unidad) & "."
             _resumen.ForeColor = Tema.Exito
         Catch ex As Exception
             Util.Advertir(BD.MensajeError(ex), "Inventario")
@@ -285,29 +290,31 @@ Public Class PantallaInventario
         If Not Seguridad.Puede(Permiso.Inventario) Then Return
         Dim codigo As String = ProductoParaMover("ajustar")
         If codigo Is Nothing Then Return
-        Dim t As DataTable = BD.Consultar("SELECT descripcion, stock FROM productos WHERE codigo = @c", "@c", codigo)
+        Dim t As DataTable = BD.Consultar("SELECT descripcion, stock, unidad, fraccionable FROM productos WHERE codigo = @c", "@c", codigo)
         If t.Rows.Count = 0 Then Return
         Dim descripcion As String = Convert.ToString(t.Rows(0)("descripcion"))
-        Dim actual As Integer = Convert.ToInt32(t.Rows(0)("stock"))
+        Dim actual As Decimal = Convert.ToDecimal(t.Rows(0)("stock"))
+        Dim unidad As String = Convert.ToString(t.Rows(0)("unidad"))
+        Dim fraccionable As Boolean = Convert.ToBoolean(t.Rows(0)("fraccionable"))
         Dim motivo As String = ""
         Dim contado As Decimal? = Ui.PedirMonto(Me, "Ajustar por conteo",
-            """" & descripcion & """: el sistema dice " & actual.ToString() & ". ¿Cuántas unidades contó?", motivo, True, actual.ToString(),
-            "Motivo (conteo físico, merma, daño...)")
+            """" & descripcion & """: el sistema dice " & Cantidades.ConUnidad(actual, unidad) & ". ¿Cuánto contó?", motivo, True,
+            actual.ToString("0.###", Globalization.CultureInfo.InvariantCulture), "Motivo (conteo físico, merma, daño...)", esCantidad:=True)
         If Not contado.HasValue Then Return
-        If contado.Value < 0 OrElse contado.Value <> Math.Floor(contado.Value) Then
-            Util.Advertir("La cantidad contada debe ser un número entero (0 o más).", "Inventario")
+        If contado.Value < 0 OrElse (Not fraccionable AndAlso Not Cantidades.EsEntera(contado.Value)) Then
+            Util.Advertir(If(fraccionable, "La cantidad contada no puede ser negativa.", "La cantidad contada debe ser un número entero (0 o más)."), "Inventario")
             Return
         End If
-        Dim diferencia As Integer = CInt(contado.Value) - actual
+        Dim diferencia As Decimal = contado.Value - actual
         If diferencia = 0 Then
             Util.Informar("El stock ya coincide con el conteo. No se hizo ningún cambio.", "Inventario")
             Return
         End If
         Try
             ' La diferencia se calcula de nuevo al guardar: si el stock cambió mientras se contaba, se avisa.
-            Inventario.AjustarA(codigo, CInt(contado.Value), actual, If(motivo = "", "Ajuste por conteo", motivo))
+            Inventario.AjustarA(codigo, contado.Value, actual, If(motivo = "", "Ajuste por conteo", motivo))
             CargarProductos(codigo)
-            _resumen.Text = "Ajuste registrado en " & descripcion & ": " & If(diferencia > 0, "+", "") & diferencia.ToString() & " (stock ahora " & CInt(contado.Value).ToString() & ")."
+            _resumen.Text = "Ajuste registrado en " & descripcion & ": " & If(diferencia > 0, "+", "") & Cantidades.Texto(diferencia) & " (stock ahora " & Cantidades.ConUnidad(contado.Value, unidad) & ")."
             _resumen.ForeColor = Tema.Exito
         Catch ex As Exception
             Util.Advertir(BD.MensajeError(ex), "Inventario")

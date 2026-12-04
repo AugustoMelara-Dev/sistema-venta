@@ -70,7 +70,7 @@ Public Class PantallaCompras
 
         _lineas.Columns.Add("Código", GetType(String))
         _lineas.Columns.Add("Producto", GetType(String))
-        _lineas.Columns.Add("Cantidad", GetType(Integer))
+        _lineas.Columns.Add("Cantidad", GetType(Decimal))
         _lineas.Columns.Add("Costo", GetType(Decimal))
         _lineas.Columns.Add("Importe", GetType(Decimal), "Cantidad * Costo")
         _gLineas = Ui.Grilla()
@@ -220,9 +220,9 @@ Public Class PantallaCompras
             _codigo.Focus()
             Return
         End If
-        Dim cantidad As Integer, costo As Decimal
-        If Not Integer.TryParse(_cantidad.Text.Trim(), cantidad) OrElse cantidad < 1 Then
-            Util.Advertir("Escriba una cantidad entera mayor que cero.", "Compras")
+        Dim cantidad As Decimal, costo As Decimal
+        If Not Cantidades.Leer(_cantidad.Text, cantidad) OrElse cantidad <= 0D Then
+            Util.Advertir("Escriba una cantidad mayor que cero (por ejemplo 12, o 2.5 si se compra por peso).", "Compras")
             _cantidad.Focus()
             Return
         End If
@@ -241,12 +241,16 @@ Public Class PantallaCompras
                 Util.Advertir(Convert.ToString(p("descripcion")) & " es un servicio: no lleva stock.", "Compras")
                 Return
             End If
+            If Not Convert.ToBoolean(p("fraccionable")) AndAlso Not Cantidades.EsEntera(cantidad) Then
+                Util.Advertir(Convert.ToString(p("descripcion")) & " se maneja por unidades enteras.", "Compras")
+                Return
+            End If
             Dim codigo As String = Convert.ToString(p("codigo"))
             Dim fila As DataRow = _lineas.Rows.Cast(Of DataRow)().FirstOrDefault(Function(f) String.Equals(Convert.ToString(f("Código")), codigo, StringComparison.OrdinalIgnoreCase))
             If fila Is Nothing Then
                 _lineas.Rows.Add(codigo, Convert.ToString(p("descripcion")), cantidad, costo)
             Else
-                fila("Cantidad") = Convert.ToInt32(fila("Cantidad")) + cantidad
+                fila("Cantidad") = Convert.ToDecimal(fila("Cantidad")) + cantidad
                 fila("Costo") = costo
             End If
             ActualizarTotal()
@@ -278,7 +282,7 @@ Public Class PantallaCompras
         End If
         Dim lineas As New List(Of LineaCompra)()
         For Each f As DataRow In _lineas.Rows
-            lineas.Add(New LineaCompra(Convert.ToString(f("Código")), If(f.IsNull("Cantidad"), 0, Convert.ToInt32(f("Cantidad"))),
+            lineas.Add(New LineaCompra(Convert.ToString(f("Código")), If(f.IsNull("Cantidad"), 0D, Convert.ToDecimal(f("Cantidad"))),
                                        If(f.IsNull("Costo"), 0D, Convert.ToDecimal(f("Costo")))))
         Next
         Try

@@ -35,6 +35,23 @@ Public Module Util
         grilla.SelectionMode = DataGridViewSelectionMode.FullRowSelect
         grilla.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
         Tema.Grilla(grilla)
+        AddHandler grilla.DataBindingComplete, AddressOf FormatearCantidades
+    End Sub
+
+    ''' <summary>Columnas que traen cantidades o stock (con hasta 3 decimales en la base).</summary>
+    Private ReadOnly ColumnasCantidad As String() = {"Stock", "Mínimo", "Cantidad", "Cant.", "Saldo", "Devuelto", "Unidades", "Pendiente", "Recibido"}
+
+    ''' <summary>Las cantidades se ven "5" o "1.5", no "5.000".</summary>
+    Private Sub FormatearCantidades(sender As Object, e As DataGridViewBindingCompleteEventArgs)
+        Dim g As DataGridView = DirectCast(sender, DataGridView)
+        For Each nombre As String In ColumnasCantidad
+            If Not g.Columns.Contains(nombre) Then Continue For
+            Dim c As DataGridViewColumn = g.Columns(nombre)
+            If c.ValueType Is GetType(Decimal) AndAlso String.IsNullOrEmpty(c.DefaultCellStyle.Format) Then
+                c.DefaultCellStyle.Format = "#,##0.###"
+                c.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight
+            End If
+        Next
     End Sub
 
     ''' <summary>Permite escribir solo dígitos (para usar en KeyPress).</summary>

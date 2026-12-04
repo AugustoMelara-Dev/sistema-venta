@@ -184,13 +184,13 @@ Public Class PuntoDeVenta
         TxtCodigoP.Focus()
     End Sub
 
-    Private Function CodigosDelCarrito() As List(Of KeyValuePair(Of String, Integer))
+    Private Function CodigosDelCarrito() As List(Of KeyValuePair(Of String, Decimal))
         If _carrito.AsEnumerable().Any(Function(f) Not f.IsNull("PrecioLista")) Then
             Util.Informar("Los precios rebajados no se guardan: la cotización, el apartado o la venta en espera van con los precios de lista.", "Ventas")
         End If
-        Dim lineas As New List(Of KeyValuePair(Of String, Integer))()
+        Dim lineas As New List(Of KeyValuePair(Of String, Decimal))()
         For Each f As DataRow In _carrito.Rows
-            lineas.Add(New KeyValuePair(Of String, Integer)(Convert.ToString(f("Codigo")), Convert.ToInt32(f("Cantidad"))))
+            lineas.Add(New KeyValuePair(Of String, Decimal)(Convert.ToString(f("Codigo")), Convert.ToDecimal(f("Cantidad"))))
         Next
         Return lineas
     End Function
@@ -292,9 +292,9 @@ Public Class PuntoDeVenta
         Try
             If _carrito.Rows.Count > 0 Then
                 Dim nota As String = InputBox("Nombre o seña para reconocer esta venta (opcional):", "Dejar en espera").Trim()
-                Dim lineas As New List(Of KeyValuePair(Of String, Integer))()
+                Dim lineas As New List(Of KeyValuePair(Of String, Decimal))()
                 For Each f As DataRow In _carrito.Rows
-                    lineas.Add(New KeyValuePair(Of String, Integer)(Convert.ToString(f("Codigo")), Convert.ToInt32(f("Cantidad"))))
+                    lineas.Add(New KeyValuePair(Of String, Decimal)(Convert.ToString(f("Codigo")), Convert.ToDecimal(f("Cantidad"))))
                 Next
                 Dim n As Integer = VentasEnEspera.Guardar(lineas, TxtCodigoDC.Text, nota, _total)
                 LimpiarVenta()
@@ -373,10 +373,10 @@ Public Class PuntoDeVenta
     Private Sub ConfigurarCarrito()
         _carrito.Columns.Add("Codigo", GetType(String))
         _carrito.Columns.Add("Producto", GetType(String))
-        _carrito.Columns.Add("Cantidad", GetType(Integer))
+        _carrito.Columns.Add("Cantidad", GetType(Decimal))
         _carrito.Columns.Add("Precio", GetType(Decimal))
         _carrito.Columns.Add("Importe", GetType(Decimal), "Cantidad * Precio")
-        _carrito.Columns.Add("Stock", GetType(Integer))
+        _carrito.Columns.Add("Stock", GetType(Decimal))
         _carrito.Columns.Add("Impuesto", GetType(String))
         ' Para el precio por mayor (se cambia solo según la cantidad) y los servicios (sin stock).
         _carrito.Columns.Add("PrecioNormal", GetType(Decimal))
@@ -385,11 +385,14 @@ Public Class PuntoDeVenta
         _carrito.Columns.Add("ControlaStock", GetType(Boolean))
         ' Precio de lista de un renglón al que se le rebajó el precio (vacío si no).
         _carrito.Columns.Add("PrecioLista", GetType(Decimal))
+        ' Si se vende por peso o medida (acepta decimales) y su unidad ("kg", "m"...).
+        _carrito.Columns.Add("Fraccionable", GetType(Boolean))
+        _carrito.Columns.Add("Unidad", GetType(String))
 
         DataGridView1.AutoGenerateColumns = True
         DataGridView1.DataSource = _carrito
         DataGridView1.Columns("Stock").Visible = False
-        For Each oculta As String In {"PrecioNormal", "PrecioMayoreo", "MayoreoDesde", "ControlaStock", "PrecioLista"}
+        For Each oculta As String In {"PrecioNormal", "PrecioMayoreo", "MayoreoDesde", "ControlaStock", "PrecioLista", "Fraccionable", "Unidad"}
             DataGridView1.Columns(oculta).Visible = False
         Next
         DataGridView1.Columns("Impuesto").Visible = False
@@ -409,6 +412,7 @@ Public Class PuntoDeVenta
         Next
         DataGridView1.Columns("Precio").DefaultCellStyle.Format = "N2"
         DataGridView1.Columns("Importe").DefaultCellStyle.Format = "N2"
+        DataGridView1.Columns("Cantidad").DefaultCellStyle.Format = "#,##0.###"
         DataGridView1.Columns("Cantidad").DefaultCellStyle.BackColor = Color.FromArgb(254, 252, 232)
         ' Un precio rebajado se ve distinto y dice cuál era el de lista.
         Dim negrita As New Font(DataGridView1.Font, FontStyle.Bold)
@@ -655,7 +659,7 @@ Public Class PuntoDeVenta
     ' ------------------------------------------------------------------
 
     ''' <summary>Busca el producto por código o código de barras y lo suma al carrito.</summary>
-    Private Function AgregarProducto(texto As String, cantidad As Integer) As ResultadoLectura
+    Private Function AgregarProducto(texto As String, cantidad As Decimal) As ResultadoLectura
         texto = texto.Trim()
         If texto = "" Then Return New ResultadoLectura(False, "Escriba o escanee un código.")
         If CarritoBloqueado() Then Return New ResultadoLectura(False, "Primero hay que saber si el cobro anterior se guardó. Cobre de nuevo cuando vuelva la conexión.")
@@ -672,20 +676,27 @@ Public Class PuntoDeVenta
         Dim codigo As String = Convert.ToString(p("codigo"))
         Dim descripcion As String = Convert.ToString(p("descripcion"))
         Dim precio As Decimal = Convert.ToDecimal(p("precio"))
-        Dim stock As Integer = Convert.ToInt32(p("stock"))
+        Dim stock As Decimal = Convert.ToDecimal(p("stock"))
         Dim impuesto As String = Impuestos.Normalizar(Convert.ToString(p("impuesto")))
+        Dim unidad As String = Convert.ToString(p("unidad"))
+        If Not Cantidades.Valida(cantidad) OrElse cantidad <= 0D Then
+            Return New ResultadoLectura(False, "La cantidad lleva como máximo " & Cantidades.Decimales & " decimales.")
+        End If
+        If Not Convert.ToBoolean(p("fraccionable")) AndAlso Not Cantidades.EsEntera(cantidad) Then
+            Return New ResultadoLectura(False, descripcion & " se vende por unidades enteras (no acepta " & Cantidades.Texto(cantidad) & ").")
+        End If
 
         Dim fila As DataRow = Nothing
         For Each f As DataRow In _carrito.Rows
             If String.Equals(Convert.ToString(f("Codigo")), codigo, StringComparison.OrdinalIgnoreCase) Then fila = f
         Next
-        Dim enCarrito As Integer = If(fila Is Nothing, 0, Convert.ToInt32(fila("Cantidad")))
+        Dim enCarrito As Decimal = If(fila Is Nothing, 0D, Convert.ToDecimal(fila("Cantidad")))
         Dim controla As Boolean = Convert.ToBoolean(p("controla_stock"))
 
         If controla Then
             If stock <= 0 Then Return New ResultadoLectura(False, descripcion & ": producto agotado.")
             If enCarrito + cantidad > stock Then
-                Return New ResultadoLectura(False, descripcion & ": solo hay " & stock.ToString() & " en stock.")
+                Return New ResultadoLectura(False, descripcion & ": solo hay " & Cantidades.ConUnidad(stock, unidad) & " en stock.")
             End If
         End If
 
@@ -698,7 +709,7 @@ Public Class PuntoDeVenta
         End If
         PonerDatosDePrecio(fila, p)
         Recalcular()
-        Return New ResultadoLectura(True, descripcion & "  x" & (enCarrito + cantidad).ToString() & "  " & ImpresorTicket.Dinero(Convert.ToDecimal(fila("Precio"))))
+        Return New ResultadoLectura(True, descripcion & "  x" & Cantidades.ConUnidad(enCarrito + cantidad, unidad) & "  " & ImpresorTicket.Dinero(Convert.ToDecimal(fila("Precio"))))
     End Function
 
     ''' <summary>Guarda en la fila del carrito el precio normal, el de mayoreo y si lleva stock.</summary>
@@ -707,6 +718,8 @@ Public Class PuntoDeVenta
         fila("PrecioMayoreo") = If(p.IsNull("precio_mayoreo"), CObj(DBNull.Value), p("precio_mayoreo"))
         fila("MayoreoDesde") = Convert.ToInt32(p("mayoreo_desde"))
         fila("ControlaStock") = Convert.ToBoolean(p("controla_stock"))
+        fila("Fraccionable") = Convert.ToBoolean(p("fraccionable"))
+        fila("Unidad") = Convert.ToString(p("unidad"))
         AplicarPrecio(fila)
     End Sub
 
@@ -717,7 +730,7 @@ Public Class PuntoDeVenta
     Private Shared Sub AplicarPrecio(fila As DataRow)
         If fila.IsNull("PrecioNormal") Then Return
         Dim mayoreo As Decimal? = If(fila.IsNull("PrecioMayoreo"), CType(Nothing, Decimal?), Convert.ToDecimal(fila("PrecioMayoreo")))
-        Dim cantidad As Integer = If(fila.IsNull("Cantidad"), 1, Convert.ToInt32(fila("Cantidad")))
+        Dim cantidad As Decimal = If(fila.IsNull("Cantidad"), 1D, Convert.ToDecimal(fila("Cantidad")))
         Dim precio As Decimal = Catalogo.PrecioPara(Convert.ToDecimal(fila("PrecioNormal")), mayoreo, Convert.ToInt32(fila("MayoreoDesde")), cantidad)
         If Not fila.IsNull("PrecioLista") Then
             If Not fila.IsNull("Precio") AndAlso Convert.ToDecimal(fila("Precio")) < precio Then
@@ -731,19 +744,18 @@ Public Class PuntoDeVenta
 
     ''' <summary>Agrega lo que está escrito en la caja de código (Enter, botón Agregar o lector USB).</summary>
     Private Sub AgregarDesdeCaja()
-        Dim cantidad As Integer
-        If Not Integer.TryParse(TxtCantidadP.Text.Trim(), cantidad) OrElse cantidad < 1 Then cantidad = 1
+        Dim cantidad As Decimal = CantidadEscrita()
 
         Dim texto As String = TxtCodigoP.Text.Trim()
         If texto = "" Then
             TxtCodigoP.Focus()
             Return
         End If
-        ' "3*código" (o escribir 3* y escanear): agrega 3 de una vez.
-        Dim m As System.Text.RegularExpressions.Match = System.Text.RegularExpressions.Regex.Match(texto, "^(\d{1,4})\s*\*\s*(\S.*)$")
+        ' "3*código" (o escribir 3* y escanear): agrega 3 de una vez. "1.5*código": kilo y medio.
+        Dim m As System.Text.RegularExpressions.Match = System.Text.RegularExpressions.Regex.Match(texto, "^(\d{1,4}(?:[.,]\d{1,3})?)\s*\*\s*(\S.*)$")
         If m.Success Then
-            Dim n As Integer = Integer.Parse(m.Groups(1).Value, Globalization.CultureInfo.InvariantCulture)
-            If n >= 1 Then
+            Dim n As Decimal
+            If Cantidades.Leer(m.Groups(1).Value, n) AndAlso n > 0D Then
                 cantidad = n
                 texto = m.Groups(2).Value.Trim()
             End If
@@ -780,9 +792,15 @@ Public Class PuntoDeVenta
         AgregarDesdeCaja()
     End Sub
 
+    ''' <summary>La cantidad de la caja (1 si está vacía o no es válida). Acepta decimales: 1.5</summary>
+    Private Function CantidadEscrita() As Decimal
+        Dim cantidad As Decimal
+        If Not Cantidades.Leer(TxtCantidadP.Text, cantidad) OrElse cantidad <= 0D Then cantidad = 1D
+        Return cantidad
+    End Function
+
     Private Sub BtnBuscarP_Click(sender As Object, e As EventArgs) Handles BtnBuscarP.Click
-        Dim cantidad As Integer
-        If Not Integer.TryParse(TxtCantidadP.Text.Trim(), cantidad) OrElse cantidad < 1 Then cantidad = 1
+        Dim cantidad As Decimal = CantidadEscrita()
         Dim elegido As String = SelectorProducto.Elegir(Me, TxtCodigoP.Text.Trim())
         If elegido IsNot Nothing Then
             Dim r As ResultadoLectura = AgregarProducto(elegido, cantidad)
@@ -794,7 +812,10 @@ Public Class PuntoDeVenta
     End Sub
 
     Private Sub TxtCantidadP_KeyPress(sender As Object, e As KeyPressEventArgs) Handles TxtCantidadP.KeyPress
-        If Not Char.IsDigit(e.KeyChar) AndAlso Not Char.IsControl(e.KeyChar) Then e.Handled = True
+        ' Números y un solo separador decimal (punto o coma) para los productos por peso.
+        Dim separador As Boolean = (e.KeyChar = "."c OrElse e.KeyChar = ","c)
+        If separador AndAlso (TxtCantidadP.Text.Contains(".") OrElse TxtCantidadP.Text.Contains(",")) Then separador = False
+        If Not Char.IsDigit(e.KeyChar) AndAlso Not Char.IsControl(e.KeyChar) AndAlso Not separador Then e.Handled = True
     End Sub
 
     ' ------------------------------------------------------------------
@@ -804,12 +825,19 @@ Public Class PuntoDeVenta
     Private Sub DataGridView1_CellEndEdit(sender As Object, e As DataGridViewCellEventArgs) Handles DataGridView1.CellEndEdit
         If e.RowIndex < 0 OrElse e.RowIndex >= _carrito.Rows.Count Then Return
         Dim fila As DataRow = _carrito.Rows(e.RowIndex)
-        Dim cantidad As Integer = If(fila.IsNull("Cantidad"), 1, Convert.ToInt32(fila("Cantidad")))
-        Dim stock As Integer = Convert.ToInt32(fila("Stock"))
-        If cantidad < 1 Then cantidad = 1
+        Dim cantidad As Decimal = If(fila.IsNull("Cantidad"), 1D, Convert.ToDecimal(fila("Cantidad")))
+        Dim stock As Decimal = Convert.ToDecimal(fila("Stock"))
+        Dim unidad As String = If(fila.IsNull("Unidad"), "", Convert.ToString(fila("Unidad")))
+        Dim fraccionable As Boolean = Not fila.IsNull("Fraccionable") AndAlso Convert.ToBoolean(fila("Fraccionable"))
+        cantidad = Math.Round(cantidad, Cantidades.Decimales)
+        If Not fraccionable AndAlso Not Cantidades.EsEntera(cantidad) Then
+            cantidad = Math.Max(1D, Math.Round(cantidad))
+            Avisar(Convert.ToString(fila("Producto")) & " se vende por unidades enteras.", False)
+        End If
+        If cantidad <= 0D Then cantidad = 1D
         If (fila.IsNull("ControlaStock") OrElse Convert.ToBoolean(fila("ControlaStock"))) AndAlso cantidad > stock Then
-            cantidad = stock
-            Avisar(Convert.ToString(fila("Producto")) & ": solo hay " & stock.ToString() & " en stock.", False)
+            cantidad = If(fraccionable, stock, Math.Floor(stock))
+            Avisar(Convert.ToString(fila("Producto")) & ": solo hay " & Cantidades.ConUnidad(stock, unidad) & " en stock.", False)
         End If
         fila("Cantidad") = cantidad
         Recalcular()
@@ -837,7 +865,7 @@ Public Class PuntoDeVenta
         End If
         If CarritoBloqueado() Then Return
         Dim fila As DataRow = _carrito.Rows(DataGridView1.CurrentRow.Index)
-        Seguridad.Anotar("Producto quitado", Convert.ToString(fila("Producto")) & " x" & Convert.ToString(fila("Cantidad")) & " antes de cobrar", "")
+        Seguridad.Anotar("Producto quitado", Convert.ToString(fila("Producto")) & " x" & Cantidades.Texto(Convert.ToDecimal(fila("Cantidad"))) & " antes de cobrar", "")
         _carrito.Rows.Remove(fila)
         Recalcular()
         TxtCodigoP.Focus()
@@ -947,7 +975,7 @@ Public Class PuntoDeVenta
             Dim l As New LineaVenta()
             l.Codigo = Convert.ToString(f("Codigo"))
             l.Descripcion = Convert.ToString(f("Producto"))
-            l.Cantidad = Convert.ToInt32(f("Cantidad"))
+            l.Cantidad = Convert.ToDecimal(f("Cantidad"))
             l.Precio = Convert.ToDecimal(f("Precio"))
             If Not f.IsNull("PrecioLista") Then l.PrecioLista = Convert.ToDecimal(f("PrecioLista"))
             l.Impuesto = If(_exentoDocumento <> "", Impuestos.Exento, Impuestos.Normalizar(Convert.ToString(f("Impuesto"))))
@@ -1271,7 +1299,7 @@ Public Class PuntoDeVenta
                 Dim p As DataTable = BD.Consultar("SELECT " & Catalogo.ColumnasVenta & " FROM productos p WHERE p.codigo = @c", "@c", Convert.ToString(f("Codigo")))
                 If p.Rows.Count = 0 Then Continue For
                 f("Impuesto") = Impuestos.Normalizar(Convert.ToString(p.Rows(0)("impuesto")))
-                f("Stock") = Convert.ToInt32(p.Rows(0)("stock"))
+                f("Stock") = Convert.ToDecimal(p.Rows(0)("stock"))
                 PonerDatosDePrecio(f, p.Rows(0))
             Next
         Catch ex As Exception

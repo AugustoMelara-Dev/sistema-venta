@@ -219,4 +219,19 @@ Public Class PruebasTotales
         Assert.AreEqual(0D, TotalesVenta.Cambio(100D, 115D))
     End Sub
 
+    <TestMethod>
+    Public Sub UnaCantidadEscrita_UsaPuntoOComaComoDecimal()
+        Dim c As Decimal
+        Assert.IsTrue(Cantidades.Leer("1.250", c)) : Assert.AreEqual(1.25D, c)   ' kilo y cuarto, no mil doscientos cincuenta
+        Assert.IsTrue(Cantidades.Leer("1,5", c)) : Assert.AreEqual(1.5D, c)
+        Assert.IsTrue(Cantidades.Leer(" 3 ", c)) : Assert.AreEqual(3D, c)
+        Assert.IsFalse(Cantidades.Leer("1.2345", c))                             ' más de 3 decimales
+        Assert.IsFalse(Cantidades.Leer("1.000,5", c))
+        Assert.IsFalse(Cantidades.Leer("", c))
+        Assert.IsFalse(Cantidades.Leer("dos", c))
+        ' El importe de una línea por peso se redondea al centavo.
+        Dim l As New LineaVenta() With {.Cantidad = 1.235D, .Precio = 45.5D}
+        Assert.AreEqual(56.19D, l.Importe)
+    End Sub
+
 End Class
