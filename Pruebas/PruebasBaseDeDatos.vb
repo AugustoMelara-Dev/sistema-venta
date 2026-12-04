@@ -1857,4 +1857,116 @@ Public Class PruebasBaseDeDatos
         End Using
     End Sub
 
+    ' ------------------------------------------------------------------ catálogo (lote 5)
+
+    <TestMethod>
+    Public Sub UnServicio_SeVendeSinStock_YNoTocaElKardex()
+        CajaNueva(0D)
+        Dim s As String = NuevoProducto(0)
+        Catalogo.GuardarOpciones(s, New OpcionesProducto() With {.ControlaStock = False})
+        Dim numero As Integer = Ventas.Guardar(Venta(s, 3, 100D), "")
+        Assert.AreEqual(0, Stock(s))
+        Assert.AreEqual(0L, Contar("SELECT COUNT(*) FROM movimientos_inventario WHERE producto_codigo = @c", "@c", s))
+        Ventas.Anular(numero, "Prueba de servicio")
+        Assert.AreEqual(0, Stock(s), "Anular un servicio no le suma stock")
+        Assert.ThrowsException(Of InvalidOperationException)(Sub() Inventario.Mover(s, "Entrada", 5, "No lleva stock"))
+    End Sub
+
+    <TestMethod>
+    Public Sub UnProductoConStock_NoPasaAServicio()
+        Dim a As String = NuevoProducto(5)
+        Assert.ThrowsException(Of InvalidOperationException)(Sub() Catalogo.GuardarOpciones(a, New OpcionesProducto() With {.ControlaStock = False}))
+        Assert.IsTrue(Catalogo.Opciones(a).ControlaStock)
+    End Sub
+
+    <TestMethod>
+    Public Sub ElPrecioPorMayor_LoDecideElServidor()
+        CajaNueva(0D)
+        Dim a As String = NuevoProducto(100)
+        Catalogo.GuardarOpciones(a, New OpcionesProducto() With {.PrecioMayoreo = 80D, .MayoreoDesde = 10, .Costo = 50D})
+        Dim o As OpcionesProducto = Catalogo.Opciones(a)
+        Assert.AreEqual(80D, o.PrecioMayoreo.Value)
+        Assert.AreEqual(10, o.MayoreoDesde)
+        Assert.AreEqual(50D, o.Costo)
+        ' Desde 10 unidades, a 80.
+        Ventas.Guardar(Venta(a, 10, 80D), "")
+        Assert.AreEqual(90, Stock(a))
+        ' Con menos, el precio por mayor no vale; con más, el normal tampoco.
+        Assert.ThrowsException(Of PrecioCambiadoException)(Sub() Ventas.Guardar(Venta(a, 5, 80D), ""))
+        Assert.ThrowsException(Of PrecioCambiadoException)(Sub() Ventas.Guardar(Venta(a, 12, 100D), ""))
+        Ventas.Guardar(Venta(a, 9, 100D), "")
+        Assert.AreEqual(81, Stock(a))
+        Assert.ThrowsException(Of ArgumentException)(Sub() Catalogo.GuardarOpciones(a, New OpcionesProducto() With {.PrecioMayoreo = 80D, .MayoreoDesde = 1}))
+    End Sub
+
+    <TestMethod>
+    Public Sub OtroCodigoDeBarras_EncuentraElProducto_YNoSeRepite()
+        Dim a As String = NuevoProducto(5)
+        Dim b As String = NuevoProducto(5)
+        Dim alterno As String = "ALT" & Guid.NewGuid().ToString("N").Substring(0, 10)
+        Dim o As New OpcionesProducto()
+        o.CodigosExtra.Add(alterno)
+        o.CodigosExtra.Add("  ")
+        Catalogo.GuardarOpciones(a, o)
+        Assert.AreEqual(a, Convert.ToString(Catalogo.BuscarParaVender(alterno)("codigo")))
+        Assert.AreEqual(a, Convert.ToString(Catalogo.BuscarParaVender(a)("codigo")))
+        Assert.IsNull(Catalogo.BuscarParaVender("NO-EXISTE-" & alterno))
+        ' Otro producto no puede usar el mismo código, ni como otro código ni como código de barras principal.
+        Dim o2 As New OpcionesProducto()
+        o2.CodigosExtra.Add(alterno)
+        Assert.ThrowsException(Of InvalidOperationException)(Sub() Catalogo.GuardarOpciones(b, o2))
+        Assert.ThrowsException(Of InvalidOperationException)(
+            Sub() Inventario.GuardarProducto(False, b, alterno, "Producto de prueba " & b, "", "Accesorios", 100D, 0, 0))
+        ' Al eliminar el producto, su código queda libre.
+        Inventario.EliminarProducto(a)
+        Assert.IsNull(Catalogo.BuscarParaVender(alterno))
+        Catalogo.GuardarOpciones(b, o2)
+        Assert.AreEqual(b, Convert.ToString(Catalogo.BuscarParaVender(alterno)("codigo")))
+    End Sub
+
+    <TestMethod>
+    Public Sub ImportarDesdeCsv_CreaActualizaYAvisaLosErrores()
+        Dim existente As String = NuevoProducto(7)
+        Dim nuevo As String = "IMP" & Guid.NewGuid().ToString("N").Substring(0, 8)
+        Dim csv As String =
+            "Código;Descripción;Precio;Costo;Stock;Categoría;Impuesto" & vbCrLf &
+            nuevo & ";""Café; molido 500 g"";120,50;90;12;Abarrotes;exento" & vbCrLf &
+            existente & ";Producto renombrado;150.00;;99;;" & vbCrLf &
+            ";Sin código;10;;;;" & vbCrLf &
+            "MAL1;Precio malo;diez;;;;" & vbCrLf &
+            "MAL2;Impuesto malo;10;;;;raro" & vbCrLf &
+            "" & vbCrLf
+        Dim r As ResultadoImportacion = Catalogo.Importar(Catalogo.LeerCsv(csv))
+        Assert.AreEqual(1, r.Creados)
+        Assert.AreEqual(1, r.Actualizados)
+        Assert.AreEqual(3, r.Errores.Count, String.Join(" | ", r.Errores))
+        Dim f As DataRow = BD.Consultar("SELECT descripcion, precio, costo, stock, impuesto, genero FROM productos WHERE codigo = @c", "@c", nuevo).Rows(0)
+        Assert.AreEqual("Café; molido 500 g", Convert.ToString(f("descripcion")))
+        Assert.AreEqual(120.5D, Convert.ToDecimal(f("precio")))
+        Assert.AreEqual(90D, Convert.ToDecimal(f("costo")))
+        Assert.AreEqual(12, Convert.ToInt32(f("stock")))
+        Assert.AreEqual("exento", Convert.ToString(f("impuesto")))
+        Assert.AreEqual(1L, Contar("SELECT COUNT(*) FROM genero WHERE nombre = 'Abarrotes'"))
+        Assert.AreEqual(1L, Contar("SELECT COUNT(*) FROM movimientos_inventario WHERE producto_codigo = @c AND tipo = 'Entrada'", "@c", nuevo))
+        ' El que ya existía cambia de precio y descripción, pero no de stock.
+        Dim g As DataRow = BD.Consultar("SELECT descripcion, precio, stock FROM productos WHERE codigo = @c", "@c", existente).Rows(0)
+        Assert.AreEqual("Producto renombrado", Convert.ToString(g("descripcion")))
+        Assert.AreEqual(150D, Convert.ToDecimal(g("precio")))
+        Assert.AreEqual(7, Convert.ToInt32(g("stock")))
+        ' Sin las columnas necesarias no importa nada.
+        Assert.ThrowsException(Of ArgumentException)(Sub() Catalogo.Importar(Catalogo.LeerCsv("nombre,precio" & vbCrLf & "x,1")))
+    End Sub
+
+    <TestMethod>
+    Public Sub LaPlantillaDeExcel_SeLeeDeVuelta()
+        Dim archivo As String = IO.Path.Combine(_carpetaCopias, "plantilla-" & Guid.NewGuid().ToString("N") & ".xlsx")
+        IO.Directory.CreateDirectory(_carpetaCopias)
+        Catalogo.GuardarPlantilla(archivo)
+        Dim filas As List(Of String()) = Catalogo.LeerArchivo(archivo)
+        Assert.AreEqual(2, filas.Count)
+        CollectionAssert.AreEqual(Catalogo.ColumnasImportacion, filas(0))
+        Assert.AreEqual("P001", filas(1)(0))
+        Assert.AreEqual("Gaseosa 600 ml", filas(1)(2))
+    End Sub
+
 End Class

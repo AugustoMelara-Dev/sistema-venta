@@ -1,6 +1,6 @@
 # Pruebas
 
-El proyecto [`Pruebas/`](../Pruebas) usa MSTest y tiene **178 pruebas** en cinco archivos. Corren en cada `push` a `main` en GitHub Actions, contra un MySQL 8.0 real.
+El proyecto [`Pruebas/`](../Pruebas) usa MSTest y tiene **184 pruebas** en cinco archivos. Corren en cada `push` a `main` en GitHub Actions, contra un MySQL 8.0 real.
 
 ## Cómo correrlas
 
@@ -184,6 +184,12 @@ Las pruebas de base de datos usan un MySQL real:
 | `ConSegundaCarpeta_LaCopiaQuedaEnLasDos` | con `respaldo.carpeta2`, cada copia queda también en la segunda carpeta |
 | `ElDiagnostico_NoLlevaContrasenas` | el diagnóstico oculta contraseñas, la contraseña cifrada y el token del lector |
 | `ElDiagnostico_SeGuardaEnUnZipConElResumen` | el diagnóstico se guarda en un .zip con la versión del programa y de la base |
+| `UnServicio_SeVendeSinStock_YNoTocaElKardex` | un servicio se vende sin stock, no va al kardex, anularlo no le suma stock y no recibe entradas |
+| `UnProductoConStock_NoPasaAServicio` | un producto con existencias no se convierte en servicio |
+| `ElPrecioPorMayor_LoDecideElServidor` | el precio por mayor vale desde la cantidad indicada; con menos (o el normal con más) la venta se rechaza |
+| `OtroCodigoDeBarras_EncuentraElProducto_YNoSeRepite` | la caja encuentra el producto por otro código; ningún otro producto lo puede usar; al eliminarlo queda libre |
+| `ImportarDesdeCsv_CreaActualizaYAvisaLosErrores` | importar crea productos (con kardex y categoría), actualiza sin tocar el stock y reporta los renglones malos |
+| `LaPlantillaDeExcel_SeLeeDeVuelta` | la plantilla .xlsx se lee de vuelta con sus columnas |
 
 ### Excel — `PruebasXlsx.vb`
 

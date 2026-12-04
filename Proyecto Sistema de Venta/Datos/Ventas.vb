@@ -204,13 +204,15 @@ Public Module Ventas
                     ' productos no se traban esperando una a la otra. Cada producto se bloquea y su
                     ' precio e impuesto se comparan con los de la caja: si un administrador los cambió
                     ' mientras el carrito estaba abierto, la venta no se hace con los viejos.
+                    Dim servicios As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
                     For Each l As LineaVenta In t.Lineas.OrderBy(Function(x) x.Codigo, StringComparer.Ordinal)
                         Dim p As DataTable = BD.ConsultarEn(cn, tx,
-                            "SELECT precio, impuesto, activo FROM productos WHERE codigo = @c FOR UPDATE", "@c", l.Codigo)
+                            "SELECT precio, impuesto, activo, controla_stock, precio_mayoreo, mayoreo_desde FROM productos WHERE codigo = @c FOR UPDATE", "@c", l.Codigo)
                         If p.Rows.Count = 0 OrElse Not Convert.ToBoolean(p.Rows(0)("activo")) Then
                             Throw New InvalidOperationException("No se puede vender """ & l.Descripcion & """: ya no existe o se dio de baja.")
                         End If
-                        Dim precio As Decimal = Convert.ToDecimal(p.Rows(0)("precio"))
+                        ' El precio por mayor corresponde desde cierta cantidad: lo decide el servidor.
+                        Dim precio As Decimal = Catalogo.PrecioPara(p.Rows(0), l.Cantidad)
                         If precio <> l.Precio Then
                             Throw New PrecioCambiadoException(l.Codigo, "El precio de """ & l.Descripcion & """ cambió: ahora es " &
                                 ImpresorTicket.Dinero(precio) & ". Quítelo y vuelva a agregarlo.")
@@ -219,6 +221,11 @@ Public Module Ventas
                         If String.IsNullOrWhiteSpace(t.ExentoDocumento) AndAlso
                            Impuestos.Normalizar(Convert.ToString(p.Rows(0)("impuesto"))) <> Impuestos.Normalizar(l.Impuesto) Then
                             Throw New PrecioCambiadoException(l.Codigo, "El impuesto de """ & l.Descripcion & """ cambió. Quítelo y vuelva a agregarlo.")
+                        End If
+                        ' Un servicio (sin control de stock) se vende sin tocar el inventario.
+                        If Not Convert.ToBoolean(p.Rows(0)("controla_stock")) Then
+                            servicios.Add(l.Codigo)
+                            Continue For
                         End If
                         Dim filas As Integer = BD.EjecutarEn(cn, tx,
                             "UPDATE productos SET stock = stock - @n WHERE codigo = @c AND stock >= @n AND activo = 1",
@@ -281,7 +288,7 @@ Public Module Ventas
                         BD.EjecutarEn(cn, tx,
                             "INSERT INTO detalle_venta (venta_id, producto_codigo, descripcion, cantidad, precio, importe, impuesto) VALUES (@v, @c, @d, @n, @p, @i, @imp)",
                             "@v", numero, "@c", l.Codigo, "@d", l.Descripcion, "@n", l.Cantidad, "@p", l.Precio, "@i", l.Importe, "@imp", Impuestos.Normalizar(l.Impuesto))
-                        RegistrarMovimiento(cn, tx, l.Codigo, "Venta", -l.Cantidad, "Ticket " & numero.ToString("000000"))
+                        If Not servicios.Contains(l.Codigo) Then RegistrarMovimiento(cn, tx, l.Codigo, "Venta", -l.Cantidad, "Ticket " & numero.ToString("000000"))
                     Next
 
                     ' Con facturación fiscal, la factura (número con CAI) se emite en esta misma
@@ -534,7 +541,7 @@ Public Module Ventas
                     For Each l In lineas
                         ' Un producto dado de baja también recibe su stock: la mercadería volvió.
                         ' (Solo si se borró de verdad, de una versión anterior, no hay a dónde devolverlo.)
-                        If BD.EjecutarEn(cn, tx, "UPDATE productos SET stock = stock + @n WHERE codigo = @c", "@n", l.Value, "@c", l.Key) > 0 Then
+                        If BD.EjecutarEn(cn, tx, "UPDATE productos SET stock = stock + @n WHERE codigo = @c AND controla_stock = 1", "@n", l.Value, "@c", l.Key) > 0 Then
                             RegistrarMovimiento(cn, tx, l.Key, "Anulación", l.Value, "Ticket " & numero.ToString("000000"))
                         End If
                     Next

@@ -19,10 +19,10 @@ Public Module Inventario
             Using tx As MySqlTransaction = cn.BeginTransaction()
                 Try
                     Dim filas As Integer = BD.EjecutarEn(cn, tx,
-                        "UPDATE productos SET stock = stock + @n WHERE codigo = @c AND stock + @n >= 0",
+                        "UPDATE productos SET stock = stock + @n WHERE codigo = @c AND stock + @n >= 0 AND controla_stock = 1",
                         "@n", cantidad, "@c", codigo)
                     If filas = 0 Then
-                        Throw New InvalidOperationException("No se puede: el producto no existe o el stock quedaría negativo.")
+                        Throw New InvalidOperationException("No se puede: el producto no existe, es un servicio (no lleva stock) o el stock quedaría negativo.")
                     End If
                     Ventas.RegistrarMovimiento(cn, tx, codigo, tipo, cantidad, referencia)
                     tx.Commit()
@@ -47,12 +47,10 @@ Public Module Inventario
             Using tx As MySqlTransaction = cn.BeginTransaction()
                 Try
                     Dim actual As Integer
-                    Using cmd As New MySqlCommand("SELECT stock FROM productos WHERE codigo = @c FOR UPDATE", cn, tx)
-                        cmd.Parameters.AddWithValue("@c", codigo)
-                        Dim r As Object = cmd.ExecuteScalar()
-                        If r Is Nothing OrElse r Is DBNull.Value Then Throw New InvalidOperationException("El producto ya no existe.")
-                        actual = Convert.ToInt32(r)
-                    End Using
+                    Dim p As DataTable = BD.ConsultarEn(cn, tx, "SELECT stock, controla_stock FROM productos WHERE codigo = @c FOR UPDATE", "@c", codigo)
+                    If p.Rows.Count = 0 Then Throw New InvalidOperationException("El producto ya no existe.")
+                    If Not Convert.ToBoolean(p.Rows(0)("controla_stock")) Then Throw New InvalidOperationException("Es un servicio: no lleva stock.")
+                    actual = Convert.ToInt32(p.Rows(0)("stock"))
                     If actual <> leido Then
                         Throw New InvalidOperationException("El stock cambió mientras contaba (ahora el sistema dice " & actual.ToString() &
                                                             "). Vuelva a contar para no descuadrar el inventario.")
@@ -89,6 +87,8 @@ Public Module Inventario
                         "SELECT (SELECT COUNT(*) FROM detalle_venta WHERE producto_codigo = @c) + " &
                         "(SELECT COUNT(*) FROM movimientos_inventario WHERE producto_codigo = @c) AS n", "@c", codigo).Rows(0)("n"))
                     Dim borrado As Boolean = (historial = 0)
+                    ' Sus otros códigos de barras quedan libres para otro producto.
+                    BD.EjecutarEn(cn, tx, "DELETE FROM codigos_producto WHERE producto_codigo = @c", "@c", codigo)
                     If borrado Then
                         BD.EjecutarEn(cn, tx, "DELETE FROM productos WHERE codigo = @c", "@c", codigo)
                     Else
@@ -119,6 +119,14 @@ Public Module Inventario
         Using cn As MySqlConnection = BD.Abrir()
             Using tx As MySqlTransaction = cn.BeginTransaction()
                 Try
+                    ' El código de barras no puede ser uno de los otros códigos de otro producto.
+                    If barras IsNot Nothing AndAlso barras IsNot DBNull.Value AndAlso Convert.ToString(barras).Trim() <> "" Then
+                        Dim otro As DataTable = BD.ConsultarEn(cn, tx, "SELECT producto_codigo FROM codigos_producto WHERE codigo = @b AND producto_codigo <> @c",
+                                                               "@b", Convert.ToString(barras).Trim(), "@c", codigo)
+                        If otro.Rows.Count > 0 Then
+                            Throw New InvalidOperationException("El código de barras ya es de otro producto (" & Convert.ToString(otro.Rows(0)(0)) & ").")
+                        End If
+                    End If
                     If esNuevo Then
                         BD.EjecutarEn(cn, tx,
                             "INSERT INTO productos (codigo, codigo_barras, descripcion, nombre, genero, precio, stock, stock_minimo, impuesto) " &

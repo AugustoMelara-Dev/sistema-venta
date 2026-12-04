@@ -105,6 +105,8 @@
     <Compile Include="Datos\Seguridad.vb" />
     <Compile Include="Datos\Permisos.vb" />
     <Compile Include="AcercaDe.vb" />
+    <Compile Include="DialogoOpcionesProducto.vb" />
+    <Compile Include="Datos\Catalogo.vb" />
     <Compile Include="Datos\Devoluciones.vb" />
     <Compile Include="Datos\Diagnostico.vb" />
     <Compile Include="Datos\Xlsx.vb" />

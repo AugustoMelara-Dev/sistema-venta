@@ -160,6 +160,8 @@ Formulario a la izquierda, lista a la derecha.
 - **Guardar:** crea el producto o guarda los cambios del que está abierto.
 - **Eliminar:** pide confirmación. Si el producto ya tiene ventas o movimientos, se **da de baja**: deja de venderse y de aparecer en las listas, pero su historial se conserva y una devolución le regresa el stock. Si nunca se usó, se borra.
 - **Imprimir etiqueta con código de barras:** imprime una etiqueta para pegar en el producto.
+- **Más opciones…** (con un producto elegido): si **lleva stock** (desmárquelo para servicios: mano de obra, envíos, recargas), el **costo**, el **precio por mayor** y desde cuántas unidades se cobra, y **otros códigos de barras** del mismo producto (uno por renglón). La caja aplica sola el precio por mayor cuando la cantidad llega a la indicada, y encuentra el producto con cualquiera de sus códigos.
+- **Importar…** → **Guardar plantilla de Excel…** guarda un libro con las columnas (`codigo`, `codigo_barras`, `descripcion`, `nombre`, `categoria`, `precio`, `costo`, `stock`, `stock_minimo`, `impuesto`). Llénelo, una fila por producto, y use **Importar productos desde Excel o CSV…**. Solo `codigo`, `descripcion` y `precio` son obligatorias. Los productos nuevos se crean con su stock; los que ya existen (mismo código) se actualizan sin tocar su stock. Al terminar, el sistema dice cuántos creó y actualizó, y qué renglones no importó y por qué.
 
 | Campo | Para qué sirve |
 | --- | --- |
@@ -170,6 +172,8 @@ Formulario a la izquierda, lista a la derecha.
 | Categoría | Ver [Categorías](#categorías). |
 | Precio, Stock, Stock mínimo | Cuando el stock llega al mínimo, el producto aparece como "Bajo mínimo" en Inicio e Inventario. |
 | Impuesto | **ISV 15 %** (general, la mayoría), **ISV 18 %** (especial: bebidas alcohólicas, tabaco…) o **Exento**. En el ticket, los exentos llevan una `E` y los especiales un `*`. |
+
+Los servicios aparecen en la lista con el estado **Servicio** y no salen en Inventario ni en los avisos de stock bajo.
 
 El stock se escribe solo al crear el producto (queda como "Entrada"). Después no se edita aquí: use **Inventario → Registrar entrada** o **Ajustar por conteo**, que dejan el movimiento con su motivo.
 
