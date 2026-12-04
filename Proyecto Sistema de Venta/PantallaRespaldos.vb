@@ -41,14 +41,21 @@ Public Class PantallaRespaldos
         Dim btnCarpeta As Button = Ui.Boton("Cambiar carpeta", Ui.EstiloBoton.Secundario, Tema.IcoEditar, 150)
         Dim btnAbrir As Button = Ui.Boton("Abrir carpeta", Ui.EstiloBoton.Secundario, Tema.IcoVer, 140)
         Dim btnSegunda As Button = Ui.Boton("Segunda copia…", Ui.EstiloBoton.Secundario, Tema.IcoGuardar, 160)
+        _btnProbar = Ui.Boton("Probar la última copia", Ui.EstiloBoton.Secundario, Tema.IcoVer, 200)
+        AddHandler _btnProbar.Click, AddressOf ProbarCopia
         AddHandler _btnCopiar.Click, AddressOf HacerCopia
         AddHandler btnCarpeta.Click, AddressOf CambiarCarpeta
         AddHandler btnAbrir.Click, AddressOf AbrirCarpeta
         AddHandler btnSegunda.Click, AddressOf CambiarSegunda
-        Dim acciones As FlowLayoutPanel = Ui.Fila(40, _btnCopiar, btnCarpeta, btnAbrir, btnSegunda)
+        Dim acciones As FlowLayoutPanel = Ui.Fila(40, _btnCopiar, btnCarpeta, btnAbrir, btnSegunda, _btnProbar)
+        _prueba = Ui.Etiqueta("", True, 9.0F)
+        _prueba.Dock = DockStyle.Top : _prueba.Height = 24
+        _prueba.AutoEllipsis = True
+        tarjeta.Height = 176
 
         tarjeta.Controls.Add(acciones)
         tarjeta.Controls.Add(Ui.Espacio(8))
+        tarjeta.Controls.Add(_prueba)
         tarjeta.Controls.Add(_carpeta)
         tarjeta.Controls.Add(explica)
 
@@ -122,7 +129,39 @@ Public Class PantallaRespaldos
                 _estado.ForeColor = Tema.Peligro
             End If
         End If
+        MostrarPrueba(Respaldo.UltimaPrueba())
         _btnRestaurar.Enabled = True
+    End Sub
+
+    Private ReadOnly _prueba As Label
+    Private ReadOnly _btnProbar As Button
+
+    Private Sub MostrarPrueba(r As ResultadoPrueba)
+        If r Is Nothing Then
+            _prueba.Text = "Una vez por semana el sistema prueba la última copia (la lee entera como si fuera a restaurarla, sin tocar sus datos). Todavía no se probó ninguna."
+            _prueba.ForeColor = Tema.Tenue
+        ElseIf r.Ok Then
+            _prueba.Text = "Última prueba: " & r.Fecha.ToString("dd/MM/yyyy HH:mm") & ", copia " & r.Archivo & ": " & r.Mensaje
+            _prueba.ForeColor = Tema.Exito
+        Else
+            _prueba.Text = "LA ÚLTIMA PRUEBA FALLÓ (" & r.Fecha.ToString("dd/MM/yyyy HH:mm") & If(r.Archivo = "", "", ", copia " & r.Archivo) & "): " & r.Mensaje
+            _prueba.ForeColor = Tema.Peligro
+        End If
+    End Sub
+
+    ''' <summary>Prueba ahora la copia más nueva, sin congelar la pantalla (con muchos datos tarda).</summary>
+    Private Async Sub ProbarCopia(sender As Object, e As EventArgs)
+        _btnProbar.Enabled = False
+        _prueba.Text = "Probando la última copia…"
+        _prueba.ForeColor = Tema.Tenue
+        Try
+            Dim r As ResultadoPrueba = Await Task.Run(Function() Respaldo.ProbarUltima())
+            If IsDisposed Then Return
+            MostrarPrueba(r)
+            If Not r.Ok Then Util.Advertir("La copia no pasó la prueba: " & r.Mensaje & vbCrLf & "Haga una copia nueva y pruébela otra vez.", "Copias de seguridad")
+        Finally
+            If Not IsDisposed Then _btnProbar.Enabled = True
+        End Try
     End Sub
 
     Private Shared Function Tipo(nombre As String) As String

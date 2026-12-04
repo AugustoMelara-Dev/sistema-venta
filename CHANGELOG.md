@@ -4,6 +4,12 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 
 ## [Sin publicar]
 
+### Prueba semanal de las copias y aviso en rojo (lote 4 del plan completo)
+
+- Una vez por semana, al abrir el programa, se prueba sola la copia más nueva: se lee entera como si fuera a restaurarse (cada fila con su tipo, tablas principales y usuarios), sin tocar la base. El resultado queda en `ultima-prueba.txt` en la carpeta de las copias y se ve en **Copias de seguridad**, que suma el botón **Probar la última copia** (corre sin congelar la pantalla).
+- **Inicio** avisa en rojo al administrador si no hay copias, si la última tiene más de 2 días, si la última prueba falló o si la segunda carpeta no está disponible.
+- 1 prueba nueva (211 en total).
+
 ### Pedidos que llegan por partes (lote 5 del plan completo)
 
 - **Compras → Guardar como pedido**: guarda lo que se le pidió al proveedor sin tocar el stock ni las cuentas por pagar. **Pedidos pendientes…** carga lo que falta de un pedido para recibir lo que llegó; cada entrega es una compra normal (stock, costo promedio, factura, contado o crédito) y el pedido pasa a **Parcial** y luego a **Recibido**. No se recibe más de lo pedido ni productos de fuera del pedido.

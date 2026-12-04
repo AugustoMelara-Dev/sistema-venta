@@ -299,6 +299,7 @@ El sistema guarda una copia de todos los datos **al empezar el día** y otra **a
 | Cambiar carpeta | Elige dónde se guardan. Mejor otro disco, una memoria USB o una carpeta que se sincronice con la nube (OneDrive, Google Drive). |
 | Abrir carpeta | Abre la carpeta de las copias en el Explorador. |
 | Segunda copia… | Elige una segunda carpeta (otro disco, memoria USB o nube) donde se repite cada copia. Para dejar de usarla, pulse **Segunda copia…** y responda **No**. |
+| Probar la última copia | Lee entera la copia más nueva como si fuera a restaurarla (cada fila con su tipo de dato, que estén las tablas principales y los usuarios), **sin tocar los datos**. Con muchos datos tarda unos minutos; se puede seguir usando la pantalla. |
 | Restaurar… | Reemplaza **todos** los datos por los de la copia elegida en la lista (o busca un archivo `.respaldo`, por ejemplo en una memoria USB). Antes guarda una copia del estado actual. Al terminar se cierra la sesión. |
 
 Antes de restaurar, el sistema dice **qué se va a perder** (las ventas, facturas y movimientos hechos después de la copia) y pide confirmarlo. Mientras restaura, ninguna caja puede vender. Las facturas con CAI emitidas después de la copia se conservan en el libro de ventas, y sus números no se repiten.
@@ -306,6 +307,10 @@ Antes de restaurar, el sistema dice **qué se va a perder** (las ventas, factura
 - Si la copia es **de otro negocio** (otra base de datos), el sistema lo avisa y pide confirmarlo aparte.
 - Una copia hecha con una **versión más nueva** del programa no se puede restaurar: primero actualice el programa.
 - Si la segunda carpeta no está disponible (por ejemplo, la memoria USB no está puesta), la copia principal se hace igual y la pantalla lo avisa.
+
+**Prueba semanal:** una vez por semana, al abrir el programa, el sistema prueba sola la copia más nueva (como **Probar la última copia**) y anota el resultado en `ultima-prueba.txt`, en la carpeta de las copias. Debajo de la carpeta se ve la última prueba: en verde si salió bien, en rojo si falló. Si falla, se vuelve a probar con la copia del día siguiente.
+
+**Aviso en rojo en Inicio:** el administrador ve en rojo, arriba de Inicio, si no hay ninguna copia, si la última tiene más de 2 días (las automáticas no se están haciendo), si la última prueba falló o si la segunda carpeta no está disponible. Con varios avisos, pase el mouse sobre el texto para leerlos todos.
 
 ## Facturación
 

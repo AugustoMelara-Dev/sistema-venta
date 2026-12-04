@@ -610,11 +610,144 @@ Public Module Respaldo
     Public Sub CopiaDiariaSiToca()
         Try
             Dim ultima As DateTime? = UltimaCopia()
-            If ultima.HasValue AndAlso (DateTime.Now - ultima.Value).TotalHours < HorasEntreCopias Then Return
-            CrearEnCarpeta("diaria")
+            If Not ultima.HasValue OrElse (DateTime.Now - ultima.Value).TotalHours >= HorasEntreCopias Then CrearEnCarpeta("diaria")
+        Catch ex As Exception
+            BD.Registrar(ex)
+        End Try
+        PruebaSemanalSiToca()
+    End Sub
+
+    ' ------------------------------------------------------------------ prueba semanal
+
+    ''' <summary>Días entre una prueba de la última copia y la siguiente.</summary>
+    Public Const DiasEntrePruebas As Integer = 7
+    ''' <summary>Sin copia nueva en este tiempo, el inicio avisa en rojo (la automática es cada 20 horas).</summary>
+    Public Const HorasSinCopiaAviso As Integer = 48
+    Private Const ArchivoPrueba As String = "ultima-prueba.txt"
+
+    ''' <summary>
+    ''' Prueba una copia como si se fuera a restaurar, sin tocar la base: lee el encabezado, revisa
+    ''' la versión y que estén las tablas principales y carga cada fila con su tipo de dato.
+    ''' Devuelve cuántas filas trae; si la copia no sirve, lanza la excepción con el motivo.
+    ''' </summary>
+    Public Function Probar(archivo As String) As Long
+        Dim esquema As DataSet = Leer(archivo)
+        If VersionDe(esquema) > BD.VersionEsquema Then
+            Throw New InvalidOperationException("La copia es de una versión más nueva del programa.")
+        End If
+        For Each t As String In {"usuarios", "productos", "ventas", "detalle_venta", "ajustes"}
+            If Not esquema.Tables.Contains(t) Then Throw New InvalidDataException("A la copia le falta la tabla " & t & ".")
+        Next
+        Dim filas As Long = 0
+        Dim usuarios As Long = 0
+        RecorrerFilas(archivo, esquema,
+                      Sub(t As DataTable)
+                          filas += t.Rows.Count
+                          If t.TableName = "usuarios" Then usuarios += t.Rows.Count
+                      End Sub)
+        If usuarios = 0 Then Throw New InvalidDataException("La copia no trae usuarios: al restaurarla nadie podría entrar.")
+        Return filas
+    End Function
+
+    ''' <summary>Resultado de la última prueba de una copia en la carpeta configurada (Nothing si nunca se probó).</summary>
+    Public Function UltimaPrueba() As ResultadoPrueba
+        Return UltimaPruebaEn(AppConfig.RespaldoCarpeta)
+    End Function
+
+    Friend Function UltimaPruebaEn(carpeta As String) As ResultadoPrueba
+        Try
+            Dim ruta As String = Path.Combine(carpeta, ArchivoPrueba)
+            If Not File.Exists(ruta) Then Return Nothing
+            Dim lineas As String() = File.ReadAllLines(ruta, Text.Encoding.UTF8)
+            Dim fecha As DateTime
+            If lineas.Length < 3 OrElse Not DateTime.TryParseExact(lineas(0), "o", Globalization.CultureInfo.InvariantCulture,
+                                                                    Globalization.DateTimeStyles.RoundtripKind, fecha) Then Return Nothing
+            Return New ResultadoPrueba() With {.Fecha = fecha, .Ok = (lineas(1) = "OK"), .Archivo = lineas(2),
+                                               .Mensaje = If(lineas.Length > 3, lineas(3), "")}
+        Catch ex As Exception When TypeOf ex Is IOException OrElse TypeOf ex Is UnauthorizedAccessException
+            BD.Registrar(ex)
+            Return Nothing
+        End Try
+    End Function
+
+    ''' <summary>Prueba la copia más nueva de la carpeta configurada y anota el resultado. Nunca lanza.</summary>
+    Public Function ProbarUltima() As ResultadoPrueba
+        Return ProbarUltimaEn(AppConfig.RespaldoCarpeta)
+    End Function
+
+    Friend Function ProbarUltimaEn(carpeta As String) As ResultadoPrueba
+        Dim r As New ResultadoPrueba() With {.Fecha = DateTime.Now}
+        Dim copias As List(Of FileInfo) = CopiasEn(carpeta)
+        If copias.Count = 0 Then
+            r.Mensaje = "No hay ninguna copia para probar."
+        Else
+            r.Archivo = copias(0).Name
+            Try
+                Dim filas As Long = Probar(copias(0).FullName)
+                r.Ok = True
+                r.Mensaje = filas.ToString("N0") & " filas leídas: se puede restaurar."
+            Catch ex As Exception
+                BD.Registrar(ex)
+                r.Mensaje = BD.MensajeError(ex)
+            End Try
+        End If
+        Try
+            If Not Directory.Exists(carpeta) Then Directory.CreateDirectory(carpeta)
+            AppConfig.EscribirSeguro(Path.Combine(carpeta, ArchivoPrueba),
+                                     r.Fecha.ToString("o", Globalization.CultureInfo.InvariantCulture) & vbCrLf & If(r.Ok, "OK", "FALLO") & vbCrLf &
+                                     r.Archivo & vbCrLf & r.Mensaje.Replace(vbCr, " ").Replace(vbLf, " ") & vbCrLf)
+        Catch ex As Exception When TypeOf ex Is IOException OrElse TypeOf ex Is UnauthorizedAccessException
+            BD.Registrar(ex)
+        End Try
+        Return r
+    End Function
+
+    ''' <summary>Una vez por semana, prueba la copia más nueva. Nunca interrumpe a quien usa el programa.</summary>
+    Public Sub PruebaSemanalSiToca()
+        Try
+            Dim ultima As ResultadoPrueba = UltimaPrueba()
+            If ultima IsNot Nothing AndAlso ultima.Ok AndAlso (DateTime.Now - ultima.Fecha).TotalDays < DiasEntrePruebas Then Return
+            ' Si la última falló, se vuelve a probar (con la copia de hoy) para no avisar de algo ya resuelto.
+            If ultima IsNot Nothing AndAlso Not ultima.Ok AndAlso (DateTime.Now - ultima.Fecha).TotalHours < HorasEntreCopias Then Return
+            ProbarUltima()
         Catch ex As Exception
             BD.Registrar(ex)
         End Try
     End Sub
 
+    ''' <summary>
+    ''' Problemas de las copias que el administrador tiene que ver (en rojo en Inicio y en Copias
+    ''' de seguridad): no hay copias, la última es vieja, la última prueba falló o la segunda carpeta falla.
+    ''' </summary>
+    Public Function Avisos() As List(Of String)
+        Return AvisosEn(AppConfig.RespaldoCarpeta, DateTime.Now)
+    End Function
+
+    Friend Function AvisosEn(carpeta As String, ahora As DateTime) As List(Of String)
+        Dim avisos As New List(Of String)()
+        Dim copias As List(Of FileInfo) = CopiasEn(carpeta)
+        If copias.Count = 0 Then
+            avisos.Add("No hay ninguna copia de seguridad: haga una en Copias de seguridad.")
+        ElseIf (ahora - copias(0).LastWriteTime).TotalHours >= HorasSinCopiaAviso Then
+            avisos.Add("La última copia de seguridad es del " & copias(0).LastWriteTime.ToString("dd/MM/yyyy") &
+                       ": las copias automáticas no se están haciendo. Revise la carpeta en Copias de seguridad.")
+        End If
+        Dim prueba As ResultadoPrueba = UltimaPruebaEn(carpeta)
+        If prueba IsNot Nothing AndAlso Not prueba.Ok Then
+            avisos.Add("La prueba de la copia del " & prueba.Fecha.ToString("dd/MM/yyyy") & " falló (" & prueba.Mensaje &
+                       "). Haga una copia nueva y pruébela en Copias de seguridad.")
+        End If
+        If ErrorSegundaCarpeta <> "" Then avisos.Add(ErrorSegundaCarpeta)
+        Return avisos
+    End Function
+
 End Module
+
+''' <summary>Resultado de probar una copia de seguridad.</summary>
+Public Class ResultadoPrueba
+    Public Fecha As DateTime
+    Public Ok As Boolean
+    ''' <summary>Nombre del archivo probado ("" si no había copias).</summary>
+    Public Archivo As String = ""
+    Public Mensaje As String = ""
+End Class

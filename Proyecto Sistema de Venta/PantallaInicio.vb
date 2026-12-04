@@ -36,6 +36,10 @@ Public Class PantallaInicio
         _subtitulo = Ui.Etiqueta("", True, 9.5F)
         _subtitulo.Dock = DockStyle.Top
         _subtitulo.Height = 20
+        ' Con varios avisos no caben en un renglón: se cortan con "…" y el texto entero sale al pasar el mouse.
+        _subtitulo.AutoEllipsis = True
+        _ayudaSubtitulo = New ToolTip() With {.AutoPopDelay = 20000}
+        AddHandler Disposed, Sub(s As Object, e As EventArgs) _ayudaSubtitulo.Dispose()
         Dim actualizar As Button = Ui.Boton("Actualizar", Ui.EstiloBoton.Secundario, Tema.IcoActualizar, 130)
         actualizar.Anchor = AnchorStyles.Top Or AnchorStyles.Right
         actualizar.Location = New Point(encabezado.Width - 130, 8)
@@ -177,6 +181,8 @@ Public Class PantallaInicio
     ''' <summary>Minutos de diferencia con el reloj del servidor desde los que se avisa.</summary>
     Private Const MinutosDesfaseAviso As Integer = 2
 
+    Private ReadOnly _ayudaSubtitulo As ToolTip
+
     Private Sub Cargar()
         Dim cultura As CultureInfo = CultureInfo.CurrentCulture
         _subtitulo.Text = "Resumen de " & DateTime.Today.ToString("dddd d 'de' MMMM 'de' yyyy", cultura)
@@ -197,10 +203,13 @@ Public Class PantallaInicio
                     avisos.Add("Facturación: " & a)
                 Next
             End If
+            ' Copias de seguridad: sin copias, una copia vieja o una prueba fallida se ven aquí en rojo.
+            If Seguridad.EsAdministrador Then avisos.AddRange(Respaldo.Avisos())
             If avisos.Count > 0 Then
                 _subtitulo.Text = String.Join("  ", avisos)
                 _subtitulo.ForeColor = Tema.Peligro
             End If
+            _ayudaSubtitulo.SetToolTip(_subtitulo, If(avisos.Count > 0, String.Join(vbCrLf, avisos), ""))
             Dim hoy As DataTable = BD.Consultar(
                 "SELECT COUNT(*) AS n, IFNULL(SUM(total), 0) AS total, IFNULL(SUM(descuento), 0) AS descuento " &
                 "FROM ventas WHERE estado <> 'Anulada' AND fecha >= @d AND fecha < @h",

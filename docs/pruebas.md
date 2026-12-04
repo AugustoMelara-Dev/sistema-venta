@@ -1,6 +1,6 @@
 # Pruebas
 
-El proyecto [`Pruebas/`](../Pruebas) usa MSTest y tiene **210 pruebas** en cinco archivos. Corren en cada `push` a `main` en GitHub Actions, contra un MySQL 8.0 real.
+El proyecto [`Pruebas/`](../Pruebas) usa MSTest y tiene **211 pruebas** en cinco archivos. Corren en cada `push` a `main` en GitHub Actions, contra un MySQL 8.0 real.
 
 ## Cómo correrlas
 
@@ -122,6 +122,7 @@ Las pruebas de base de datos usan un MySQL real:
 | `UnPedidoCerrado_YaNoRecibe` | cerrar pide el motivo y queda en la bitácora; un pedido cerrado no recibe más; un pedido no lleva servicios |
 | `UnaCompraPorPeso_SumaDecimalesAlStock` | una compra de 12.5 kg suma al stock; con un producto por unidades, la compra con decimales se rechaza |
 | `UnaCopiaConMuchasFilas_SeEscribeYSeRestauraPorTandas` | 4,500 productos con acentos, `<`, `&`, comillas, saltos de línea y emoji se copian y se restauran de a 2,000 filas sin perder ninguno |
+| `LaPruebaSemanal_LeeLaUltimaCopiaYAvisaSiFalla` | sin copias hay aviso; una copia buena pasa la prueba y el resultado queda guardado; dos días sin copia nueva avisa; una copia dañada no pasa la prueba y el aviso lo dice; el archivo del resultado no cuenta como copia |
 | `UnaCopiaCortada_NoSeRestaura` | una copia cortada a la mitad (encabezado bueno, filas incompletas) no pasa la comprobación y restaurarla falla sin cambiar la base |
 | `UnArchivoQueNoEsCopia_NoSeRestaura` | un archivo que no es una copia del sistema se rechaza sin tocar los datos |
 | `UnEmpleado_NoPuedeRestaurar` | un empleado no puede restaurar copias |
