@@ -166,12 +166,12 @@ Public Class ReporteVentas
     Private Sub Buscar()
         If dtpHasta.Value.Date < dtpDesde.Value.Date Then dtpHasta.Value = dtpDesde.Value
         Try
-            Dim t As DataTable = BD.Consultar(
-                "SELECT v.id AS 'Ticket', IFNULL(f.numero, '') AS 'Factura', v.fecha AS 'Fecha', v.cliente_nombre AS 'Cliente', v.cajero AS 'Cajero', " &
-                "v.metodo_pago AS 'Pago', v.subtotal AS 'Subtotal', v.descuento AS 'Descuento', v.impuesto AS 'Impuesto', v.total AS 'Total', v.estado AS 'Estado' " &
-                "FROM ventas v LEFT JOIN fiscal_documentos f ON f.venta_id = v.id AND f.tipo_documento = '01' AND f.devolucion_id = 0 " &
-                "WHERE v.fecha >= @desde AND v.fecha < @hasta ORDER BY v.id DESC",
+            ' Con muchas ventas en el período se muestran las más recientes; los totales y la
+            ' exportación son de todas.
+            Dim t As DataTable = BD.Consultar(ConsultaVentas & " LIMIT " & (FilasHistorial + 1),
                 "@desde", dtpDesde.Value.Date, "@hasta", dtpHasta.Value.Date.AddDays(1))
+            Dim hayMas As Boolean = t.Rows.Count > FilasHistorial
+            If hayMas Then t.Rows.RemoveAt(t.Rows.Count - 1)
             dgvVentas.DataSource = t
             For Each columna As String In New String() {"Subtotal", "Descuento", "Impuesto", "Total"}
                 dgvVentas.Columns(columna).DefaultCellStyle.Format = "N2"
@@ -182,18 +182,14 @@ Public Class ReporteVentas
             dgvVentas.Columns("Ticket").FillWeight = 50
             dgvVentas.Columns("Cliente").FillWeight = 140
 
-            Dim total As Decimal = 0D
-            Dim validas As Integer = 0
-            Dim anuladas As Integer = 0
+            Dim suma As DataRow = BD.Consultar(
+                "SELECT COALESCE(SUM(estado <> 'Anulada'), 0) AS validas, COALESCE(SUM(estado = 'Anulada'), 0) AS anuladas, " &
+                "COALESCE(SUM(IF(estado <> 'Anulada', total, 0)), 0) AS total FROM ventas WHERE fecha >= @desde AND fecha < @hasta",
+                "@desde", dtpDesde.Value.Date, "@hasta", dtpHasta.Value.Date.AddDays(1)).Rows(0)
+            Dim total As Decimal = Convert.ToDecimal(suma("total"))
+            Dim validas As Integer = Convert.ToInt32(suma("validas"))
+            Dim anuladas As Integer = Convert.ToInt32(suma("anuladas"))
             Dim porMetodo As New Dictionary(Of String, Decimal)(StringComparer.OrdinalIgnoreCase)
-            For Each fila As DataRow In t.Rows
-                If String.Equals(Convert.ToString(fila("Estado")), "Anulada", StringComparison.OrdinalIgnoreCase) Then
-                    anuladas += 1
-                    Continue For
-                End If
-                validas += 1
-                total += Convert.ToDecimal(fila("Total"))
-            Next
             ' Por forma de pago, desde la tabla pagos: una venta mixta reparte su total.
             For Each fila As DataRow In BD.Consultar(
                 "SELECT p.metodo, SUM(p.monto) AS monto FROM ventas v JOIN pagos p ON p.venta_id = v.id " &
@@ -209,6 +205,7 @@ Public Class ReporteVentas
             Next
             lblResumen.Text = validas.ToString() & If(validas = 1, " venta", " ventas") &
                               If(anuladas > 0, " (" & anuladas.ToString() & If(anuladas = 1, " anulada)", " anuladas)"), "") & "  ·  Total: " & ImpresorTicket.Dinero(total) &
+                              If(hayMas, "  ·  En la lista, las " & FilasHistorial.ToString("N0") & " más recientes (Exportar las trae todas)", "") &
                               vbCrLf & String.Join("  ·  ", partes)
             If t.Rows.Count = 0 Then dgvDetalle.DataSource = Nothing
         Catch ex As Exception
@@ -362,6 +359,15 @@ Public Class ReporteVentas
         End Using
     End Sub
 
+    ''' <summary>Ventas que se ven en la lista a la vez (las más recientes del período).</summary>
+    Private Const FilasHistorial As Integer = 5000
+
+    Private Const ConsultaVentas As String =
+        "SELECT v.id AS 'Ticket', IFNULL(f.numero, '') AS 'Factura', v.fecha AS 'Fecha', v.cliente_nombre AS 'Cliente', v.cajero AS 'Cajero', " &
+        "v.metodo_pago AS 'Pago', v.subtotal AS 'Subtotal', v.descuento AS 'Descuento', v.impuesto AS 'Impuesto', v.total AS 'Total', v.estado AS 'Estado' " &
+        "FROM ventas v LEFT JOIN fiscal_documentos f ON f.venta_id = v.id AND f.tipo_documento = '01' AND f.devolucion_id = 0 " &
+        "WHERE v.fecha >= @desde AND v.fecha < @hasta ORDER BY v.id DESC"
+
     Private Sub ExportarVentas(sender As Object, e As EventArgs)
         Dim t As DataTable = TryCast(dgvVentas.DataSource, DataTable)
         If t Is Nothing OrElse t.Rows.Count = 0 Then
@@ -373,10 +379,14 @@ Public Class ReporteVentas
             dialogo.FileName = "ventas_" & dtpDesde.Value.ToString("yyyyMMdd") & "_" & dtpHasta.Value.ToString("yyyyMMdd") & ".csv"
             If dialogo.ShowDialog(Me) <> System.Windows.Forms.DialogResult.OK Then Return
             Try
-                Util.GuardarCsv(t, dialogo.FileName)
+                ' Todas las ventas del período, leídas y escritas de a poco (no solo las de la lista).
+                Cursor = Cursors.WaitCursor
+                Util.GuardarCsvConsulta(ConsultaVentas, dialogo.FileName, "@desde", dtpDesde.Value.Date, "@hasta", dtpHasta.Value.Date.AddDays(1))
                 Util.Informar("Archivo guardado:" & vbCrLf & dialogo.FileName, "Reporte de ventas")
             Catch ex As Exception
                 Util.Advertir("No se pudo guardar el archivo." & vbCrLf & BD.MensajeError(ex, "Si el archivo está abierto en Excel, ciérrelo e intente de nuevo."), "Historial de ventas")
+            Finally
+                Cursor = Cursors.Default
             End Try
         End Using
     End Sub

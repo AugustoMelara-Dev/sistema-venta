@@ -120,7 +120,7 @@ En la interfaz se llama **Categoría**. Los productos guardan el **nombre** de l
 | --- | --- | --- |
 | `codigo` | VARCHAR(30) | Clave primaria (por ejemplo AC001) |
 | `codigo_barras` | VARCHAR(64), nulo | Único. Nulo si no tiene |
-| `descripcion` | VARCHAR(255) | Nombre completo (sale en el ticket) |
+| `descripcion` | VARCHAR(255) | Nombre completo (sale en el ticket). Índice `ix_productos_descripcion` |
 | `nombre` | VARCHAR(150) | Nombre corto o modelo |
 | `genero` | VARCHAR(80) | Nombre de la categoría |
 | `precio` | DECIMAL(12,2) | Precio de venta |
@@ -162,7 +162,7 @@ Otros códigos de barras de un producto (versión 5): `codigo` (VARCHAR(64), cla
 | Columna | Tipo | Notas |
 | --- | --- | --- |
 | `codigo` | VARCHAR(20) | Clave primaria. Se asigna solo (CL001…). CL001 es "Consumidor final" |
-| `nombre` | VARCHAR(150) | |
+| `nombre` | VARCHAR(150) | Índice `ix_clientes_nombre` |
 | `direccion`, `ruc`, `dni`, `celular`, `mail` | VARCHAR | Opcionales |
 | `fecha_registro`, `fecha` | DATE | Fecha de alta (las dos se llenan con la misma fecha) |
 | `exento` | TINYINT(1) | 1 = exento de ISV (orden de compra exenta, constancia o registro). Solo a estos clientes se les vende sin ISV (migración) |
@@ -172,7 +172,7 @@ Otros códigos de barras de un producto (versión 5): `codigo` (VARCHAR(64), cla
 | Columna | Tipo | Notas |
 | --- | --- | --- |
 | `id` | INT, autoincremental | Es el **número de ticket** (se muestra como 000054). La factura con CAI tiene su propio número en `fiscal_documentos` |
-| `fecha` | DATETIME | Hora del servidor (`NOW()`), la misma que la de su factura. Índice `ix_ventas_fecha` |
+| `fecha` | DATETIME | Hora del servidor (`NOW()`), la misma que la de su factura. Índice `ix_ventas_fecha_estado` (`fecha`, `estado`, `total`); el último ticket de cada cajero usa `ix_ventas_cajero` (`cajero`, `id`) |
 | `cliente_codigo` | VARCHAR(20), nulo | |
 | `cliente_nombre`, `cliente_ruc` | VARCHAR | Copia al momento de la venta |
 | `cajero` | VARCHAR(80) | Usuario que cobró |
@@ -318,7 +318,7 @@ Cada forma de pago de una venta. La suma de `monto` es el total de la venta.
 
 | Columna | Tipo | Notas |
 | --- | --- | --- |
-| `venta_id` | INT | Índice `ix_pagos_venta` (`venta_id`, `metodo`) |
+| `venta_id` | INT | Índice `ix_pagos_venta_monto` (`venta_id`, `metodo`, `monto`): los totales por forma de pago se leen del índice |
 | `metodo` | VARCHAR(20) | `Efectivo`, `Tarjeta` o `Transferencia` |
 | `monto` | DECIMAL(12,2) | Lo aplicado a la venta. En efectivo no incluye el cambio (`ventas.recibido` y `ventas.cambio` guardan lo entregado y el cambio) |
 | `referencia` | VARCHAR(60) | Voucher o número de transferencia (opcional) |
@@ -400,11 +400,11 @@ Al iniciar, `BD.AsegurarEsquema`:
 | `bitacora` | `anterior`, `huella` |
 | `fiscal_documentos` | `devolucion_id`, `documento_referencia` |
 
-La versión 3 además crea `roles_permisos`, `bitacora_cadena`, `cajas`, `devoluciones`, `detalle_devolucion` y `cola_impresion`, agrega `ventas.exento_documento` y `detalle_venta.devuelto`, cambia el índice único de `fiscal_documentos` (`uq_fiscal_venta` por `uq_fiscal_documento`, para que una venta tenga varias notas de crédito) y carga los permisos de fábrica de cada rol una sola vez. La versión 4 crea `pagos` (y completa las ventas anteriores) y `ventas_espera`. La versión 5 agrega `controla_stock`, `precio_mayoreo` y `mayoreo_desde` a `productos` y crea `codigos_producto`. La versión 6 crea `proveedores`, `compras` y `detalle_compra` y agrega `detalle_venta.costo`. La versión 7 agrega `clientes.limite_credito` y crea `cuenta_cliente`. La versión 8 crea `cotizaciones`, `detalle_cotizacion`, `apartados`, `detalle_apartado`, `abonos_apartado` y `pagos_proveedor` y agrega `compras.al_credito`.
+La versión 3 además crea `roles_permisos`, `bitacora_cadena`, `cajas`, `devoluciones`, `detalle_devolucion` y `cola_impresion`, agrega `ventas.exento_documento` y `detalle_venta.devuelto`, cambia el índice único de `fiscal_documentos` (`uq_fiscal_venta` por `uq_fiscal_documento`, para que una venta tenga varias notas de crédito) y carga los permisos de fábrica de cada rol una sola vez. La versión 4 crea `pagos` (y completa las ventas anteriores) y `ventas_espera`. La versión 5 agrega `controla_stock`, `precio_mayoreo` y `mayoreo_desde` a `productos` y crea `codigos_producto`. La versión 6 crea `proveedores`, `compras` y `detalle_compra` y agrega `detalle_venta.costo`. La versión 7 agrega `clientes.limite_credito` y crea `cuenta_cliente`. La versión 8 crea `cotizaciones`, `detalle_cotizacion`, `apartados`, `detalle_apartado`, `abonos_apartado` y `pagos_proveedor` y agrega `compras.al_credito`. La versión 9 solo agrega índices para bases grandes (`ix_ventas_fecha_estado`, `ix_ventas_cajero`, `ix_pagos_venta_monto`, `ix_productos_descripcion`, `ix_clientes_nombre` e `ix_movcaja_fecha`) y quita `ix_ventas_fecha` e `ix_pagos_venta`, que quedan cubiertos por los nuevos.
 
 Los índices nuevos se agregan consultando `information_schema.STATISTICS`. Las migraciones solo agregan; nunca borran ni renombran columnas.
 
-La migración corre bajo un candado de MySQL (`GET_LOCK`): si varias cajas abren a la vez el programa nuevo, migran de a una. Al terminar se anota `esquema.version` en `ajustes` (hoy, 8). Un programa con una versión menor que la de la base no migra ni vende, y pide instalar la versión nueva. También se crean `venta.impuesto` y `venta.descuento` con los valores del `config.ini` de la primera caja que migra.
+La migración corre bajo un candado de MySQL (`GET_LOCK`): si varias cajas abren a la vez el programa nuevo, migran de a una. Al terminar se anota `esquema.version` en `ajustes` (hoy, 9). Un programa con una versión menor que la de la base no migra ni vende, y pide instalar la versión nueva. También se crean `venta.impuesto` y `venta.descuento` con los valores del `config.ini` de la primera caja que migra.
 
 ## Copias de seguridad
 

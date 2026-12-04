@@ -690,7 +690,13 @@ Public Module Ventas
 
     ''' <summary>Número de la última venta guardada (0 si no hay ninguna).</summary>
     Public Function UltimoNumero() As Integer
-        Return Convert.ToInt32(BD.Escalar("SELECT IFNULL(MAX(id), 0) FROM ventas WHERE estado <> 'Anulada'"))
+        ' "La más reciente" (ORDER BY id DESC LIMIT 1) y no MAX(id): con un millón de ventas, MAX
+        ' con un filtro recorre la tabla (1 s); así lee una o dos filas.
+        Return NumeroO0(BD.Escalar("SELECT id FROM ventas WHERE estado <> 'Anulada' ORDER BY id DESC LIMIT 1"))
+    End Function
+
+    Private Function NumeroO0(r As Object) As Integer
+        Return If(r Is Nothing OrElse r Is DBNull.Value, 0, Convert.ToInt32(r))
     End Function
 
     ''' <summary>
@@ -698,7 +704,8 @@ Public Module Ventas
     ''' ticket": con varias cajas, el último de todos puede ser de otra persona.
     ''' </summary>
     Public Function UltimoNumeroDe(cajero As String) As Integer
-        Return Convert.ToInt32(BD.Escalar("SELECT IFNULL(MAX(id), 0) FROM ventas WHERE estado <> 'Anulada' AND cajero = @c", "@c", If(cajero, "")))
+        ' Usa el índice (cajero, id) de atrás hacia adelante (ver UltimoNumero).
+        Return NumeroO0(BD.Escalar("SELECT id FROM ventas WHERE cajero = @c AND estado <> 'Anulada' ORDER BY id DESC LIMIT 1", "@c", If(cajero, "")))
     End Function
 
 End Module

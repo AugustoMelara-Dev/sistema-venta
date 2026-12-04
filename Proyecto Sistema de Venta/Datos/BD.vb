@@ -339,6 +339,23 @@ Public Module BD
         MigrarVersion6(cn, nombreBd)
         MigrarVersion7(cn, nombreBd)
         MigrarVersion8(cn, nombreBd)
+        MigrarVersion9(cn, nombreBd)
+    End Sub
+
+    ''' <summary>
+    ''' Versión 9: índices para bases grandes (probado con 100 mil productos y un millón de ventas).
+    ''' La última venta de un cajero, los totales por fechas (cubren estado y total, y en pagos el
+    ''' monto), los listados por nombre o descripción y las salidas de caja por fecha.
+    ''' </summary>
+    Private Sub MigrarVersion9(cn As MySqlConnection, nombreBd As String)
+        AsegurarIndice(cn, nombreBd, "ventas", "ix_ventas_cajero", "KEY ix_ventas_cajero (cajero, id)")
+        AsegurarIndice(cn, nombreBd, "ventas", "ix_ventas_fecha_estado", "KEY ix_ventas_fecha_estado (fecha, estado, total)")
+        QuitarIndice(cn, nombreBd, "ventas", "ix_ventas_fecha")
+        AsegurarIndice(cn, nombreBd, "pagos", "ix_pagos_venta_monto", "KEY ix_pagos_venta_monto (venta_id, metodo, monto)")
+        QuitarIndice(cn, nombreBd, "pagos", "ix_pagos_venta")
+        AsegurarIndice(cn, nombreBd, "productos", "ix_productos_descripcion", "KEY ix_productos_descripcion (descripcion)")
+        AsegurarIndice(cn, nombreBd, "clientes", "ix_clientes_nombre", "KEY ix_clientes_nombre (nombre)")
+        AsegurarIndice(cn, nombreBd, "movimientos_caja", "ix_movcaja_fecha", "KEY ix_movcaja_fecha (fecha)")
     End Sub
 
     ''' <summary>Versión 8: cotizaciones, apartados y cuentas por pagar a proveedores.</summary>
@@ -670,7 +687,7 @@ Public Module BD
     ''' Versión de las reglas de la base. Sube cuando un cambio hace que un programa más viejo
     ''' guarde datos mal (por ejemplo, ventas sin revisar en el servidor).
     ''' </summary>
-    Public Const VersionEsquema As Integer = 8
+    Public Const VersionEsquema As Integer = 9
 
     Private Const MensajeVersionVieja As String =
         "Este programa es más viejo que la base de datos (otra computadora ya se actualizó). Instale la versión nueva en esta computadora."
@@ -702,6 +719,9 @@ Public Module BD
     ''' </summary>
     Public Sub CompletarAjustes(cn As MySqlConnection)
         Dim inv As Globalization.CultureInfo = Globalization.CultureInfo.InvariantCulture
+        ' Versión antes de anotar la nueva: si la base sube de versión (o se restauró una copia vieja)
+        ' se completan los pagos de las ventas antiguas.
+        Dim anterior As Integer = VersionGuardada(cn, Nothing)
         For Each par In New Dictionary(Of String, String) From {
                 {"venta.impuesto", AppConfig.ImpuestoPorc.ToString(inv)},
                 {"venta.descuento", AppConfig.DescuentoPorc.ToString(inv)}}
@@ -722,7 +742,9 @@ Public Module BD
         Using cmd As New MySqlCommand("INSERT IGNORE INTO ajustes (clave, valor) VALUES ('tienda.id', UUID())", cn)
             cmd.ExecuteNonQuery()
         End Using
-        CompletarPagos(cn)
+        ' Solo entonces: con un millón de ventas, revisar cuáles no tienen pagos tarda medio minuto
+        ' y no debe hacerse en cada arranque de cada caja.
+        If anterior < VersionEsquema Then CompletarPagos(cn)
     End Sub
 
     Private Sub QuitarLlaveForanea(cn As MySqlConnection, nombreBd As String, tabla As String, llave As String)

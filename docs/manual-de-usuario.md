@@ -164,7 +164,7 @@ Abajo aparecen los **turnos anteriores**; elija uno y use **Reimprimir corte**.
 
 Formulario a la izquierda, lista a la derecha.
 
-- **Buscar en la lista:** escriba en la caja que está sobre la tabla (nombre, código, código de barras o categoría). Esc la limpia.
+- **Buscar en la lista:** escriba en la caja que está sobre la tabla (nombre, código, código de barras o categoría). Esc la limpia. Si hay más de 2,000 productos, la lista muestra los primeros y la búsqueda busca entre todos.
 - **Ver o editar:** haga clic en un producto de la lista. Sus datos pasan al formulario.
 - **Nuevo:** deja el formulario en blanco para crear un producto.
 - **Guardar:** crea el producto o guarda los cambios del que está abierto.
@@ -189,7 +189,7 @@ El stock se escribe solo al crear el producto (queda como "Entrada"). Después n
 
 ## Inventario
 
-- **Buscar** y filtrar: **Todos**, **Con stock**, **Bajo mínimo**, **Agotados**.
+- **Buscar** y filtrar: **Todos**, **Con stock**, **Bajo mínimo**, **Agotados**. Con más de 2,000 productos se muestran los primeros: busque para ver los demás. Los totales de arriba cuentan todos.
 - Arriba se ven el total de productos, las unidades, el valor del inventario a precio de venta y cuántos están agotados o bajo mínimo.
 - Al elegir un producto, a la derecha aparecen sus **Movimientos**: cada venta, entrada, ajuste o anulación, con el saldo resultante y quién lo hizo.
 - **Entrada de mercadería:** suma unidades que llegaron.
@@ -249,7 +249,7 @@ Un lector USB no necesita nada de esto: se conecta y funciona.
 Administradores, supervisores y contadores.
 
 1. Elija **Desde** y **Hasta** (o **Hoy** / **Este mes**) y presione **Buscar**.
-2. Arriba a la derecha aparecen la cantidad de ventas y los totales por forma de pago.
+2. Arriba a la derecha aparecen la cantidad de ventas y los totales por forma de pago. Si el período tiene más de 5,000 ventas, la lista muestra las 5,000 más recientes (los totales y **Exportar** incluyen todas).
 3. Al elegir una venta, abajo se ven sus productos.
 
 | Botón | Qué hace |

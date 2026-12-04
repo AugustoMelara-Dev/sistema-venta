@@ -163,6 +163,46 @@ Public Module Ui
     Private Declare Unicode Function SendMessage Lib "user32" Alias "SendMessageW" (hWnd As IntPtr, msg As Integer, wParam As IntPtr, lParam As String) As IntPtr
 
     ''' <summary>
+    ''' Filas que una lista trae de una vez. Con más (por ejemplo, 100 mil productos), se muestran
+    ''' estas y el buscador consulta la base con lo que se escribe.
+    ''' </summary>
+    Public Const FilasMaximas As Integer = 2000
+
+    ''' <summary>Cambia el texto de ayuda (el que se ve en gris) de un buscador.</summary>
+    Public Sub PonerAyuda(t As TextBox, ayuda As String)
+        t.AccessibleName = ayuda
+        If t.IsHandleCreated Then SendMessage(t.Handle, &H1501, New IntPtr(1), ayuda)
+    End Sub
+
+    ''' <summary>
+    ''' Al escribir en el buscador, después de una pausa corta, llama a recargar con el texto (para
+    ''' buscar en la base cuando la lista no trae todas las filas).
+    ''' </summary>
+    Public Sub BuscarEnBase(t As TextBox, recargar As Action(Of String))
+        Dim reloj As New System.Windows.Forms.Timer() With {.Interval = 400}
+        AddHandler reloj.Tick, Sub(s As Object, e As EventArgs)
+                                   reloj.Stop()
+                                   recargar(t.Text.Trim())
+                               End Sub
+        AddHandler t.TextChanged, Sub(s As Object, e As EventArgs)
+                                      reloj.Stop()
+                                      reloj.Start()
+                                  End Sub
+        AddHandler t.Disposed, Sub(s As Object, e As EventArgs) reloj.Dispose()
+    End Sub
+
+    ''' <summary>Condición SQL "alguna de estas columnas contiene @buscar" (vacía si no hay texto).</summary>
+    Public Function CondicionBuscar(texto As String, ParamArray columnas() As String) As String
+        If String.IsNullOrWhiteSpace(texto) Then Return ""
+        Return " AND (" & String.Join(" OR ", columnas.Select(Function(c) "IFNULL(" & c & ", '') LIKE @buscar")) & ")"
+    End Function
+
+    ''' <summary>Texto para LIKE con los comodines escapados.</summary>
+    Public Function PatronBuscar(texto As String) As String
+        Return "%" & If(texto, "").Trim().Replace("\", "\\").Replace("%", "\%").Replace("_", "\_") & "%"
+    End Function
+
+    ''' <summary>
     ''' Pone una caja de búsqueda encima de una tabla (en su mismo contenedor) que filtra
     ''' mientras se escribe por las columnas indicadas. Sigue filtrando cuando la tabla se recarga.
     ''' </summary>
