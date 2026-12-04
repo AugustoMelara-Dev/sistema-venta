@@ -73,6 +73,22 @@ Public Class Configuracion
             acceso.Controls.AddRange(New Control() {titulo, texto, cambiar})
             gbNegocio.Parent.Controls.Add(acceso)
             Tema.Aplicar(acceso)
+
+            ' Debajo, la báscula de etiquetas (vale para todas las cajas).
+            Dim bascula As Panel = Ui.Tarjeta()
+            bascula.SetBounds(derecha.Left, derecha.Top + pxN(166), derecha.Width, derecha.Height - pxN(166))
+            Dim tituloB As Label = Ui.Etiqueta("Báscula de etiquetas", False, 11.0F, True)
+            tituloB.SetBounds(pxN(28), pxN(18), derecha.Width - pxN(56), pxN(26))
+            _estadoBascula = Ui.Etiqueta("", True, 9.5F)
+            _estadoBascula.SetBounds(pxN(28), pxN(46), derecha.Width - pxN(56), pxN(40))
+            _estadoBascula.TextAlign = ContentAlignment.TopLeft
+            Dim configurar As Button = Ui.Boton("Configurar báscula…", Ui.EstiloBoton.Secundario)
+            configurar.SetBounds(pxN(28), pxN(92), pxN(200), pxN(36))
+            AddHandler configurar.Click, Sub(s As Object, ev As EventArgs) ConfigurarBascula()
+            bascula.Controls.AddRange(New Control() {tituloB, _estadoBascula, configurar})
+            gbNegocio.Parent.Controls.Add(bascula)
+            Tema.Aplicar(bascula)
+            MostrarBascula()
         End If
 
         If SoloConexion Then
@@ -96,6 +112,117 @@ Public Class Configuracion
     ' ------------------------------------------------------------------
     ' Pasar lo escrito en pantalla a la configuración en memoria
     ' ------------------------------------------------------------------
+
+    Private _estadoBascula As Label
+
+    Private Sub MostrarBascula()
+        Try
+            Dim modo As String = Bascula.Modo()
+            _estadoBascula.Text = If(modo = Bascula.ModoNinguno, "No se usa. Sirve para las etiquetas con código de barras que imprime la báscula de la carnicería, la verdulería o la tienda a granel.",
+                                     "Las etiquetas traen el " & modo & " y un código de producto de " & Bascula.DigitosProducto() & " cifras.")
+        Catch ex As Exception
+            _estadoBascula.Text = BD.MensajeError(ex)
+        End Try
+    End Sub
+
+    ''' <summary>Qué imprime la báscula en sus etiquetas, con una caja para probar una etiqueta.</summary>
+    Private Sub ConfigurarBascula()
+        Using f As New Form()
+            f.SuspendLayout()
+            f.Text = "Báscula de etiquetas"
+            f.FormBorderStyle = FormBorderStyle.FixedDialog
+            f.MaximizeBox = False : f.MinimizeBox = False : f.ShowIcon = False : f.ShowInTaskbar = False
+            f.StartPosition = FormStartPosition.CenterParent
+            f.BackColor = Color.White
+            f.Font = New Font("Segoe UI", 10.0F)
+            f.Padding = New Padding(24, 18, 24, 16)
+            f.ClientSize = New Size(520, 430)
+
+            Dim ayuda As Label = Ui.Etiqueta("La báscula imprime un código de 13 cifras que empieza con 2: el código del producto, " &
+                                             "el peso en gramos o el precio en centavos (5 cifras) y un dígito de control. " &
+                                             "El producto tiene que estar marcado ""por peso o medida"" y su código (o código de barras) " &
+                                             "tiene que ser el mismo que tiene en la báscula.", True, 9.5F)
+            ayuda.Dock = DockStyle.Top : ayuda.Height = 96 : ayuda.TextAlign = ContentAlignment.TopLeft
+            Dim cmbModo As New ComboBox() With {.DropDownStyle = ComboBoxStyle.DropDownList, .Dock = DockStyle.Top}
+            cmbModo.Items.AddRange(New Object() {"No uso báscula", "Las etiquetas traen el peso", "Las etiquetas traen el precio"})
+            Dim cmbDigitos As New ComboBox() With {.DropDownStyle = ComboBoxStyle.DropDownList, .Dock = DockStyle.Top}
+            cmbDigitos.Items.AddRange(New Object() {"4 cifras", "5 cifras (lo más común)", "6 cifras"})
+            Dim txtPrueba As New TextBox() With {.Dock = DockStyle.Top, .MaxLength = 20, .AccessibleName = "Etiqueta de prueba"}
+            Dim lblPrueba As Label = Ui.Etiqueta("", True, 9.5F)
+            lblPrueba.Dock = DockStyle.Top : lblPrueba.Height = 44 : lblPrueba.TextAlign = ContentAlignment.TopLeft
+            Try
+                Dim modo As String = Bascula.Modo()
+                cmbModo.SelectedIndex = If(modo = Bascula.ModoPeso, 1, If(modo = Bascula.ModoPrecio, 2, 0))
+                cmbDigitos.SelectedIndex = Bascula.DigitosProducto() - 4
+            Catch ex As Exception
+                Util.Advertir(BD.MensajeError(ex), "Báscula")
+                Return
+            End Try
+            Dim modoElegido As Func(Of String) = Function() If(cmbModo.SelectedIndex = 1, Bascula.ModoPeso, If(cmbModo.SelectedIndex = 2, Bascula.ModoPrecio, Bascula.ModoNinguno))
+            Dim probar As Action =
+                Sub()
+                    If txtPrueba.Text.Trim() = "" Then
+                        lblPrueba.Text = "Escanee aquí una etiqueta para ver qué entiende el sistema."
+                        Return
+                    End If
+                    Dim l As LecturaBascula = Bascula.Leer(txtPrueba.Text, modoElegido(), cmbDigitos.SelectedIndex + 4)
+                    If l Is Nothing Then
+                        lblPrueba.Text = "No es una etiqueta de báscula con este formato (13 cifras, empieza con 2, dígito de control correcto)."
+                        Return
+                    End If
+                    Dim p As DataRow = Nothing
+                    Try
+                        p = Bascula.Producto(l.Codigo)
+                    Catch ex As Exception
+                        BD.Registrar(ex)
+                    End Try
+                    lblPrueba.Text = "Producto " & l.Codigo & If(p Is Nothing, " (no existe en el sistema)", " = " & Convert.ToString(p("descripcion"))) &
+                                     ", " & If(l.EsPrecio, "precio " & ImpresorTicket.Dinero(l.Valor), Cantidades.Texto(l.Valor) & " kg") & "."
+                End Sub
+            AddHandler txtPrueba.TextChanged, Sub(s As Object, ev As EventArgs) probar()
+            AddHandler cmbModo.SelectedIndexChanged, Sub(s As Object, ev As EventArgs) probar()
+            AddHandler cmbDigitos.SelectedIndexChanged, Sub(s As Object, ev As EventArgs) probar()
+            probar()
+
+            Dim guardar As Button = Ui.Boton("Guardar", Ui.EstiloBoton.Primario, 0, 120)
+            Dim cancelar As Button = Ui.Boton("Cancelar", Ui.EstiloBoton.Secundario, 0, 110)
+            cancelar.DialogResult = System.Windows.Forms.DialogResult.Cancel
+            guardar.Margin = New Padding(0) : cancelar.Margin = New Padding(0, 0, 8, 0)
+            Dim botones As New FlowLayoutPanel() With {.Dock = DockStyle.Bottom, .Height = 50, .Padding = New Padding(0, 12, 0, 0),
+                                                       .FlowDirection = FlowDirection.RightToLeft}
+            botones.Controls.Add(guardar) : botones.Controls.Add(cancelar)
+            f.CancelButton = cancelar
+            AddHandler guardar.Click,
+                Sub(s As Object, ev As EventArgs)
+                    Try
+                        Bascula.Guardar(modoElegido(), cmbDigitos.SelectedIndex + 4)
+                        f.DialogResult = System.Windows.Forms.DialogResult.OK
+                    Catch ex As Exception
+                        Util.Advertir("No se guardó." & vbCrLf & BD.MensajeError(ex), "Báscula")
+                    End Try
+                End Sub
+
+            ' Dock Top apila de abajo hacia arriba: se agregan en orden inverso.
+            Dim controles As Control() = {ayuda, Ui.Etiqueta("Qué imprime la báscula", True, 9.0F), cmbModo,
+                                          Ui.Etiqueta("Cifras del código del producto en la etiqueta", True, 9.0F), cmbDigitos,
+                                          Ui.Etiqueta("Probar una etiqueta (escanéela aquí)", True, 9.0F), txtPrueba, lblPrueba}
+            For Each c As Control In controles
+                If TypeOf c Is Label AndAlso c IsNot ayuda AndAlso c IsNot lblPrueba Then
+                    c.Dock = DockStyle.Top : c.Height = 30 : DirectCast(c, Label).TextAlign = ContentAlignment.BottomLeft
+                End If
+            Next
+            For i As Integer = controles.Length - 1 To 0 Step -1
+                f.Controls.Add(controles(i))
+            Next
+            f.Controls.Add(botones)
+            f.AutoScaleDimensions = New SizeF(96.0F, 96.0F)
+            f.AutoScaleMode = AutoScaleMode.Dpi
+            f.ResumeLayout(False)
+            Tema.Aplicar(f)
+            f.ActiveControl = cmbModo
+            If f.ShowDialog(Me) = System.Windows.Forms.DialogResult.OK Then MostrarBascula()
+        End Using
+    End Sub
 
     ''' <summary>Abre la conexión con el servidor en una ventana aparte (solo administradores).</summary>
     Private Sub AbrirConexion()

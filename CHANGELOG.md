@@ -4,6 +4,12 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 
 ## [Sin publicar]
 
+### Báscula de etiquetas (lote 3 del plan completo)
+
+- **Configuración → Báscula de etiquetas**: las etiquetas con código de barras que imprime una báscula (13 cifras que empiezan con 2) se escanean en Ventas como cualquier producto: el sistema saca el código del producto y el peso o el precio de la etiqueta. Se elige si la etiqueta trae el peso o el precio y cuántas cifras son el producto (4, 5 o 6); vale para todas las cajas (`ajustes`). Una caja de prueba muestra qué entiende el sistema de una etiqueta.
+- El producto tiene que estar marcado por peso o medida; se encuentra por su código, código de barras u otros códigos, con o sin los ceros de la etiqueta. Se revisa el dígito de control.
+- 2 pruebas nuevas (208 en total).
+
 ### Ventas por peso o medida (lote 3 del plan completo, cantidades con decimales)
 
 - **Productos por peso o medida**: en **Productos → Más opciones…**, la casilla **Se vende por peso o medida** deja vender con hasta 3 decimales (1.5 kg, 2.75 m), y **Unidad** (kg, lb, m, l…) sale junto a la cantidad en la caja y en Inventario. Los demás productos se siguen vendiendo solo por unidades enteras; el servidor rechaza decimales en ventas, compras, entradas, ajustes y devoluciones de esos productos.

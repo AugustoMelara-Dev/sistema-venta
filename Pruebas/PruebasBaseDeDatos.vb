@@ -1011,6 +1011,27 @@ Public Class PruebasBaseDeDatos
     End Sub
 
     <TestMethod>
+    Public Sub LaBascula_SeConfiguraParaTodasLasCajasYEncuentraElProductoSinCeros()
+        Bascula.Guardar(Bascula.ModoPeso, 5)
+        Assert.AreEqual(Bascula.ModoPeso, Bascula.Modo())
+        Assert.AreEqual(5, Bascula.DigitosProducto())
+        Assert.ThrowsException(Of ArgumentException)(Sub() Bascula.Guardar(Bascula.ModoPeso, 7))
+        ' La etiqueta dice 45678 y el producto tiene el código 45678; también con ceros adelante.
+        BD.Ejecutar("INSERT INTO productos (codigo, descripcion, nombre, genero, precio, stock, stock_minimo, fraccionable, unidad) " &
+                    "VALUES ('45678', 'Queso por libra', '', 'General', 40, 10, 0, 1, 'lb')")
+        Dim l As LecturaBascula = Bascula.Leer("2045678009953", Bascula.Modo(), Bascula.DigitosProducto())
+        Assert.AreEqual(0.995D, l.Valor)
+        Assert.AreEqual("45678", Convert.ToString(Bascula.Producto(l.Codigo)("codigo")))
+        Assert.AreEqual("45678", Convert.ToString(Bascula.Producto("045678")("codigo")))
+        Assert.IsNull(Bascula.Producto("99999"))
+        Bascula.Guardar(Bascula.ModoNinguno, 5)
+        Assert.AreEqual(Bascula.ModoNinguno, Bascula.Modo())
+        ' Un cajero no cambia la báscula.
+        Seguridad.UsuarioActual = "cajero" : Seguridad.TipoActual = "Empleado"
+        Assert.ThrowsException(Of UnauthorizedAccessException)(Sub() Bascula.Guardar(Bascula.ModoNinguno, 5))
+    End Sub
+
+    <TestMethod>
     Public Sub UnaCopiaConMuchasFilas_SeEscribeYSeRestauraPorTandas()
         ' 4,500 productos: la copia y la restauración van de a 2,000 filas, así que se cruzan dos cortes.
         ' Números del 1 al 4500 (sirve en MySQL y en MariaDB).
