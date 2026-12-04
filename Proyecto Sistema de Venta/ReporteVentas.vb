@@ -166,9 +166,10 @@ Public Class ReporteVentas
         If dtpHasta.Value.Date < dtpDesde.Value.Date Then dtpHasta.Value = dtpDesde.Value
         Try
             Dim t As DataTable = BD.Consultar(
-                "SELECT id AS 'Ticket', fecha AS 'Fecha', cliente_nombre AS 'Cliente', cajero AS 'Cajero', metodo_pago AS 'Pago', " &
-                "subtotal AS 'Subtotal', descuento AS 'Descuento', impuesto AS 'Impuesto', total AS 'Total', estado AS 'Estado' " &
-                "FROM ventas WHERE fecha >= @desde AND fecha < @hasta ORDER BY id DESC",
+                "SELECT v.id AS 'Ticket', IFNULL(f.numero, '') AS 'Factura', v.fecha AS 'Fecha', v.cliente_nombre AS 'Cliente', v.cajero AS 'Cajero', " &
+                "v.metodo_pago AS 'Pago', v.subtotal AS 'Subtotal', v.descuento AS 'Descuento', v.impuesto AS 'Impuesto', v.total AS 'Total', v.estado AS 'Estado' " &
+                "FROM ventas v LEFT JOIN fiscal_documentos f ON f.venta_id = v.id AND f.tipo_documento = '01' AND f.devolucion_id = 0 " &
+                "WHERE v.fecha >= @desde AND v.fecha < @hasta ORDER BY v.id DESC",
                 "@desde", dtpDesde.Value.Date, "@hasta", dtpHasta.Value.Date.AddDays(1))
             dgvVentas.DataSource = t
             For Each columna As String In New String() {"Subtotal", "Descuento", "Impuesto", "Total"}
@@ -190,12 +191,14 @@ Public Class ReporteVentas
                     Continue For
                 End If
                 validas += 1
-                Dim monto As Decimal = Convert.ToDecimal(fila("Total"))
-                total += monto
-                Dim m As String = Convert.ToString(fila("Pago"))
-                Dim previo As Decimal = 0D
-                porMetodo.TryGetValue(m, previo)
-                porMetodo(m) = previo + monto
+                total += Convert.ToDecimal(fila("Total"))
+            Next
+            ' Por forma de pago, desde la tabla pagos: una venta mixta reparte su total.
+            For Each fila As DataRow In BD.Consultar(
+                "SELECT p.metodo, SUM(p.monto) AS monto FROM ventas v JOIN pagos p ON p.venta_id = v.id " &
+                "WHERE v.fecha >= @desde AND v.fecha < @hasta AND v.estado <> 'Anulada' GROUP BY p.metodo",
+                "@desde", dtpDesde.Value.Date, "@hasta", dtpHasta.Value.Date.AddDays(1)).Rows
+                porMetodo(Convert.ToString(fila("metodo"))) = Convert.ToDecimal(fila("monto"))
             Next
             Dim partes As New List(Of String)()
             For Each m As String In Ventas.MetodosPago

@@ -106,6 +106,7 @@
     <Compile Include="Datos\Permisos.vb" />
     <Compile Include="Datos\Devoluciones.vb" />
     <Compile Include="Datos\Xlsx.vb" />
+    <Compile Include="Datos\VentasEnEspera.vb" />
     <Compile Include="Datos\ColaImpresion.vb" />
     <Compile Include="Datos\Totales.vb" />
     <Compile Include="Datos\Ventas.vb" />

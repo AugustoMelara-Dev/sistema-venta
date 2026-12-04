@@ -334,6 +334,47 @@ Public Module BD
             cmd.ExecuteNonQuery()
         End Using
         MigrarVersion3(cn, nombreBd)
+        MigrarVersion4(cn)
+    End Sub
+
+    ''' <summary>Versión 4: pagos mixtos (tabla pagos) y ventas en espera.</summary>
+    Private Sub MigrarVersion4(cn As MySqlConnection)
+        For Each sql As String In {
+            "CREATE TABLE IF NOT EXISTS pagos (" &
+            "  id INT AUTO_INCREMENT PRIMARY KEY," &
+            "  venta_id INT NOT NULL," &
+            "  metodo VARCHAR(20) NOT NULL," &
+            "  monto DECIMAL(12,2) NOT NULL," &
+            "  referencia VARCHAR(60) NOT NULL DEFAULT ''," &
+            "  KEY ix_pagos_venta (venta_id, metodo)" &
+            ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+            "CREATE TABLE IF NOT EXISTS ventas_espera (" &
+            "  id INT AUTO_INCREMENT PRIMARY KEY," &
+            "  equipo VARCHAR(80) NOT NULL DEFAULT ''," &
+            "  usuario VARCHAR(80) NOT NULL DEFAULT ''," &
+            "  creado DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP," &
+            "  nota VARCHAR(100) NOT NULL DEFAULT ''," &
+            "  cliente_codigo VARCHAR(20) NOT NULL DEFAULT ''," &
+            "  lineas TEXT NOT NULL," &
+            "  total DECIMAL(12,2) NOT NULL DEFAULT 0" &
+            ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"}
+            Using cmd As New MySqlCommand(sql, cn)
+                cmd.ExecuteNonQuery()
+            End Using
+        Next
+    End Sub
+
+    ''' <summary>
+    ''' Las ventas que no tienen sus formas de pago en la tabla pagos (las de antes de la versión 4, o
+    ''' las de una copia vieja recién restaurada) se pagaron con una sola: se anota con su total.
+    ''' </summary>
+    Friend Sub CompletarPagos(cn As MySqlConnection)
+        Using cmd As New MySqlCommand(
+            "INSERT INTO pagos (venta_id, metodo, monto) " &
+            "SELECT v.id, v.metodo_pago, v.total FROM ventas v WHERE NOT EXISTS (SELECT 1 FROM pagos p WHERE p.venta_id = v.id)", cn)
+            cmd.CommandTimeout = 600
+            cmd.ExecuteNonQuery()
+        End Using
     End Sub
 
     ''' <summary>
@@ -455,7 +496,7 @@ Public Module BD
     ''' Versión de las reglas de la base. Sube cuando un cambio hace que un programa más viejo
     ''' guarde datos mal (por ejemplo, ventas sin revisar en el servidor).
     ''' </summary>
-    Public Const VersionEsquema As Integer = 3
+    Public Const VersionEsquema As Integer = 4
 
     Private Const MensajeVersionVieja As String =
         "Este programa es más viejo que la base de datos (otra computadora ya se actualizó). Instale la versión nueva en esta computadora."
@@ -497,6 +538,7 @@ Public Module BD
             cmd.Parameters.AddWithValue("@n", VersionEsquema)
             cmd.ExecuteNonQuery()
         End Using
+        CompletarPagos(cn)
     End Sub
 
     Private Sub QuitarLlaveForanea(cn As MySqlConnection, nombreBd As String, tabla As String, llave As String)

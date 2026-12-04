@@ -831,6 +831,115 @@ Public Module Ui
     End Function
 
     ''' <summary>
+    ''' Pago con varias formas: cuánto con tarjeta y con transferencia (con su referencia) y cuánto
+    ''' efectivo entrega el cliente. Muestra lo que falta o el cambio. Devuelve las partes del pago,
+    ''' o Nothing si se canceló.
+    ''' </summary>
+    Public Function PedirPagos(propietario As IWin32Window, total As Decimal) As List(Of PagoVenta)
+        Using f As New Form()
+            f.SuspendLayout()
+            f.Text = "Pago mixto"
+            f.FormBorderStyle = FormBorderStyle.FixedDialog
+            f.MaximizeBox = False : f.MinimizeBox = False : f.ShowIcon = False : f.ShowInTaskbar = False
+            f.StartPosition = FormStartPosition.CenterParent
+            f.BackColor = Color.White
+            f.Font = New Font("Segoe UI", 10.0F)
+            f.ClientSize = New Size(480, 330)
+            f.Padding = New Padding(20, 14, 20, 14)
+
+            Dim lbl As Label = Etiqueta("Total a cobrar: " & ImpresorTicket.Dinero(total) & ". Escriba cuánto paga con cada forma.", False, 10.0F)
+            lbl.Dock = DockStyle.Top : lbl.Height = 48 : lbl.TabStop = False
+            Dim tabla As New TableLayoutPanel() With {.Dock = DockStyle.Top, .ColumnCount = 3, .AutoSize = True}
+            tabla.ColumnStyles.Add(New ColumnStyle(SizeType.Absolute, 130))
+            tabla.ColumnStyles.Add(New ColumnStyle(SizeType.Absolute, 130))
+            tabla.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
+            Dim montos As New Dictionary(Of String, NumericUpDown)()
+            Dim referencias As New Dictionary(Of String, TextBox)()
+            Dim fila As Integer = 0
+            For Each m As String In Ventas.MetodosPago
+                Dim l As Label = Etiqueta(If(m = "Efectivo", "Efectivo recibido", m), False, 10.0F)
+                l.TextAlign = ContentAlignment.MiddleLeft : l.Dock = DockStyle.Fill : l.TabStop = False
+                Dim n As New NumericUpDown() With {.Minimum = 0, .Maximum = 99999999D, .DecimalPlaces = 2, .Width = 120,
+                                                   .TextAlign = HorizontalAlignment.Right, .ThousandsSeparator = True, .AccessibleName = m}
+                tabla.RowStyles.Add(New RowStyle(SizeType.Absolute, 34))
+                tabla.Controls.Add(l, 0, fila) : tabla.Controls.Add(n, 1, fila)
+                montos(m) = n
+                If m <> "Efectivo" Then
+                    Dim r As New TextBox() With {.MaxLength = 60, .Dock = DockStyle.Fill, .AccessibleName = "Referencia de " & m}
+                    tabla.Controls.Add(r, 2, fila)
+                    referencias(m) = r
+                Else
+                    Dim r As Label = Etiqueta("Referencia (voucher o número)", True, 9.0F)
+                    r.TextAlign = ContentAlignment.BottomLeft : r.Dock = DockStyle.Fill : r.TabStop = False
+                    tabla.Controls.Add(r, 2, fila)
+                End If
+                AddHandler n.Enter, Sub(s As Object, e As EventArgs) DirectCast(s, NumericUpDown).Select(0, 20)
+                fila += 1
+            Next
+            Dim lblResultado As Label = Etiqueta("", False, 12.0F)
+            lblResultado.Font = New Font("Segoe UI Semibold", 12.0F)
+            lblResultado.Dock = DockStyle.Top : lblResultado.Height = 40 : lblResultado.TextAlign = ContentAlignment.MiddleRight : lblResultado.TabStop = False
+
+            Dim ok As Button = Boton("Cobrar", EstiloBoton.Primario, 0, 120)
+            Dim cancelar As Button = Boton("Cancelar", EstiloBoton.Secundario, 0, 110)
+            cancelar.DialogResult = System.Windows.Forms.DialogResult.Cancel
+            Dim botones As New FlowLayoutPanel() With {.Dock = DockStyle.Bottom, .Height = 40, .FlowDirection = FlowDirection.RightToLeft}
+            botones.Controls.Add(ok) : botones.Controls.Add(cancelar)
+            f.AcceptButton = ok : f.CancelButton = cancelar
+
+            Dim armar As Func(Of List(Of PagoVenta)) =
+                Function()
+                    Dim l As New List(Of PagoVenta)()
+                    For Each m As String In Ventas.MetodosPago
+                        If montos(m).Value > 0D Then l.Add(New PagoVenta(m, montos(m).Value, If(referencias.ContainsKey(m), referencias(m).Text.Trim(), "")))
+                    Next
+                    Return l
+                End Function
+            ' Se revisa con las mismas reglas que el servidor: lo que no es efectivo no pasa del
+            ' total y el efectivo cubre el resto.
+            Dim revisar As Func(Of Boolean) =
+                Function()
+                    Dim t As New DatosTicket() With {.Total = total, .Pagos = armar()}
+                    If t.Pagos.Count = 0 Then
+                        lblResultado.ForeColor = Tema.Peligro
+                        lblResultado.Text = "Falta: " & ImpresorTicket.Dinero(total)
+                        Return False
+                    End If
+                    Try
+                        Ventas.AplicarPagos(t)
+                        lblResultado.ForeColor = Tema.Texto
+                        lblResultado.Text = If(t.Cambio > 0D, "Cambio: " & ImpresorTicket.Dinero(t.Cambio), "Cubre el total")
+                        Return True
+                    Catch ex As InvalidOperationException
+                        lblResultado.ForeColor = Tema.Peligro
+                        Dim cubierto As Decimal = t.Pagos.Sum(Function(p) p.Monto)
+                        lblResultado.Text = If(cubierto < total, "Falta: " & ImpresorTicket.Dinero(total - cubierto), ex.Message)
+                        Return False
+                    End Try
+                End Function
+            For Each n As NumericUpDown In montos.Values
+                AddHandler n.ValueChanged, Sub(s As Object, e As EventArgs) revisar()
+            Next
+            revisar()
+            AddHandler ok.Click, Sub(s As Object, e As EventArgs)
+                                     If revisar() Then f.DialogResult = System.Windows.Forms.DialogResult.OK
+                                 End Sub
+
+            f.Controls.Add(botones)
+            f.Controls.Add(lblResultado)
+            f.Controls.Add(tabla)
+            f.Controls.Add(lbl)
+            f.AutoScaleDimensions = New SizeF(96.0F, 96.0F)
+            f.AutoScaleMode = AutoScaleMode.Dpi
+            f.ResumeLayout(False)
+            Tema.Aplicar(f)
+            AddHandler f.Shown, Sub(s As Object, e As EventArgs) montos("Tarjeta").Focus()
+            If f.ShowDialog(propietario) <> System.Windows.Forms.DialogResult.OK Then Return Nothing
+            Return armar()
+        End Using
+    End Function
+
+    ''' <summary>
     ''' Tabla para elegir qué puede hacer cada rol (el administrador puede todo y no aparece).
     ''' Guarda al presionar Guardar. Devuelve True si se guardó.
     ''' </summary>
