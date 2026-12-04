@@ -254,6 +254,8 @@ Public Class Productos
         Dim menu As New ContextMenuStrip()
         menu.Items.Add("Importar productos desde Excel o CSV…", Nothing, AddressOf ImportarArchivo)
         menu.Items.Add("Guardar plantilla de Excel…", Nothing, AddressOf GuardarPlantilla)
+        menu.Items.Add(New ToolStripSeparator())
+        menu.Items.Add("Crear variantes del producto elegido (tallas, colores)…", Nothing, AddressOf CrearVariantes)
         AddHandler importar.Click, Sub() menu.Show(importar, New Point(0, importar.Height))
     End Sub
 
@@ -263,6 +265,25 @@ Public Class Productos
             Return
         End If
         If DialogoOpcionesProducto.Editar(Me, txtcodigo.Text.Trim(), txtdescripcion.Text.Trim()) Then CargarDatos()
+    End Sub
+
+    ''' <summary>Crea un producto por talla, color o sabor a partir del producto elegido.</summary>
+    Private Sub CrearVariantes(sender As Object, e As EventArgs)
+        If Not _editando Then
+            Util.Advertir("Elija primero en la lista el producto base (por ejemplo ""Camisa polo"").", "Variantes")
+            Return
+        End If
+        Dim texto As String = Ui.PedirTexto(Me, "Variantes",
+            "Variantes de """ & txtdescripcion.Text.Trim() & """, separadas por comas (por ejemplo: S, M, L o Rojo, Azul):", 500)
+        If String.IsNullOrWhiteSpace(texto) Then Return
+        Try
+            Dim creados As List(Of String) = Catalogo.CrearVariantes(txtcodigo.Text.Trim(), texto.Split(","c))
+            CargarDatos()
+            Util.Informar("Se crearon " & creados.Count & " productos (" & String.Join(", ", creados) & ") con el mismo precio y sin stock." & vbCrLf &
+                          "Registre lo que tiene de cada uno con una compra o una entrada en Inventario, y ponga su código de barras si lo tienen.", "Variantes")
+        Catch ex As Exception
+            Util.Advertir(BD.MensajeError(ex), "Variantes")
+        End Try
     End Sub
 
     Private Sub GuardarPlantilla(sender As Object, e As EventArgs)

@@ -17,6 +17,10 @@ Public Class OpcionesProducto
     Public Fraccionable As Boolean
     ''' <summary>Unidad para mostrar junto a la cantidad: kg, lb, m, l... ("" = unidades).</summary>
     Public Unidad As String = ""
+    ''' <summary>True si el producto lleva lotes con vencimiento.</summary>
+    Public UsaLotes As Boolean
+    ''' <summary>Si es un combo: los productos que lleva y cuántos de cada uno por combo.</summary>
+    Public Componentes As New List(Of KeyValuePair(Of String, Decimal))()
     ''' <summary>Otros códigos de barras del mismo producto (por ejemplo, el de otro proveedor).</summary>
     Public CodigosExtra As New List(Of String)()
 End Class
@@ -53,7 +57,7 @@ Public Module Catalogo
 
     ''' <summary>Columnas que la caja necesita de un producto.</summary>
     Friend Const ColumnasVenta As String =
-        "p.codigo, p.descripcion, p.precio, p.stock, p.impuesto, p.controla_stock, p.precio_mayoreo, p.mayoreo_desde, p.unidad, p.fraccionable"
+        "p.codigo, p.descripcion, p.precio, p.stock, p.impuesto, p.controla_stock, p.precio_mayoreo, p.mayoreo_desde, p.unidad, p.fraccionable, p.usa_lotes"
 
     ''' <summary>
     ''' Producto activo con ese código, código de barras principal o uno de sus otros códigos.
@@ -74,7 +78,7 @@ Public Module Catalogo
 
     ''' <summary>Lee las opciones de un producto.</summary>
     Public Function Opciones(codigo As String) As OpcionesProducto
-        Dim t As DataTable = BD.Consultar("SELECT controla_stock, costo, precio_mayoreo, mayoreo_desde, fraccionable, unidad FROM productos WHERE codigo = @c", "@c", codigo)
+        Dim t As DataTable = BD.Consultar("SELECT controla_stock, costo, precio_mayoreo, mayoreo_desde, fraccionable, unidad, usa_lotes FROM productos WHERE codigo = @c", "@c", codigo)
         If t.Rows.Count = 0 Then Throw New InvalidOperationException("El producto ya no existe.")
         Dim f As DataRow = t.Rows(0)
         Dim o As New OpcionesProducto() With {
@@ -83,7 +87,9 @@ Public Module Catalogo
             .PrecioMayoreo = MayoreoDe(f),
             .MayoreoDesde = Convert.ToInt32(f("mayoreo_desde")),
             .Fraccionable = Convert.ToBoolean(f("fraccionable")),
-            .Unidad = Convert.ToString(f("unidad"))}
+            .Unidad = Convert.ToString(f("unidad")),
+            .UsaLotes = Convert.ToBoolean(f("usa_lotes"))}
+        o.Componentes.AddRange(Combos.Componentes(codigo))
         For Each r As DataRow In BD.Consultar("SELECT codigo FROM codigos_producto WHERE producto_codigo = @c ORDER BY codigo", "@c", codigo).Rows
             o.CodigosExtra.Add(Convert.ToString(r("codigo")))
         Next
@@ -100,6 +106,9 @@ Public Module Catalogo
             If o.MayoreoDesde < 2 Then Throw New ArgumentException("El precio por mayor se cobra desde 2 unidades o más.")
         End If
         Dim unidad As String = If(o.Unidad, "").Trim()
+        Dim esCombo As Boolean = o.Componentes IsNot Nothing AndAlso o.Componentes.Any(Function(c) Not String.IsNullOrWhiteSpace(c.Key))
+        If esCombo AndAlso o.ControlaStock Then Throw New ArgumentException("Un combo no lleva stock propio (descuenta el de sus productos): desmarque ""Lleva stock"".")
+        If o.UsaLotes AndAlso Not o.ControlaStock Then Throw New ArgumentException("Solo un producto que lleva stock puede llevar lotes.")
         If unidad.Length > 10 Then Throw New ArgumentException("La unidad es muy larga (máximo 10 letras: kg, lb, m, l...).")
         Dim codigos As List(Of String) = If(o.CodigosExtra, New List(Of String)()).
             Select(Function(c) If(c, "").Trim()).Where(Function(c) c <> "").Distinct(StringComparer.OrdinalIgnoreCase).ToList()
@@ -116,6 +125,9 @@ Public Module Catalogo
                     If Not o.ControlaStock AndAlso stock <> 0D Then
                         Throw New InvalidOperationException("Para venderlo sin stock (servicio), primero ajuste su stock a cero en Inventario.")
                     End If
+                    If Not o.ControlaStock AndAlso BD.ConsultarEn(cn, tx, "SELECT 1 FROM componentes_producto WHERE componente_codigo = @c LIMIT 1", "@c", codigo).Rows.Count > 0 Then
+                        Throw New InvalidOperationException("Este producto va dentro de un combo: tiene que llevar stock.")
+                    End If
                     ' Un producto con medio kilo en stock no puede pasar a venderse solo por unidades.
                     If Not o.Fraccionable AndAlso Not Cantidades.EsEntera(stock) Then
                         Throw New InvalidOperationException("Su stock tiene decimales (" & Cantidades.Texto(stock) & "): para venderlo por unidades enteras, primero ajuste el stock a un número entero en Inventario.")
@@ -131,10 +143,13 @@ Public Module Catalogo
                     Next
                     BD.EjecutarEn(cn, tx,
                         "UPDATE productos SET controla_stock = @s, costo = @costo, precio_mayoreo = @pm, mayoreo_desde = @md, " &
-                        "fraccionable = @fr, unidad = @u WHERE codigo = @c",
-                        "@s", If(o.ControlaStock, 1, 0), "@costo", o.Costo, "@fr", If(o.Fraccionable, 1, 0), "@u", unidad,
+                        "fraccionable = @fr, unidad = @u, usa_lotes = @lo WHERE codigo = @c",
+                        "@s", If(o.ControlaStock, 1, 0), "@costo", o.Costo, "@fr", If(o.Fraccionable, 1, 0), "@u", unidad, "@lo", If(o.UsaLotes, 1, 0),
                         "@pm", If(o.PrecioMayoreo.HasValue, CObj(o.PrecioMayoreo.Value), CObj(DBNull.Value)),
                         "@md", If(o.PrecioMayoreo.HasValue, o.MayoreoDesde, 0), "@c", codigo)
+                    Combos.GuardarEn(cn, tx, codigo, o.Componentes)
+                    ' Al empezar a llevar lotes, lo que ya hay queda como "sin lote".
+                    Lotes.CuadrarEn(cn, tx, codigo, "", Nothing, "Existencia al activar lotes")
                     BD.EjecutarEn(cn, tx, "DELETE FROM codigos_producto WHERE producto_codigo = @c", "@c", codigo)
                     For Each c As String In codigos
                         BD.EjecutarEn(cn, tx, "INSERT INTO codigos_producto (codigo, producto_codigo) VALUES (@x, @c)", "@x", c, "@c", codigo)
@@ -147,6 +162,58 @@ Public Module Catalogo
             End Using
         End Using
     End Sub
+
+    ''' <summary>
+    ''' Crea las variantes de un producto (tallas, colores, sabores): un producto por variante, con
+    ''' el código del producto base más "-1", "-2"… (el siguiente libre), la descripción del base más
+    ''' la variante, y el mismo precio, costo, categoría, impuesto y opciones. Empiezan sin stock:
+    ''' lo que llega se registra con una compra o una entrada. Devuelve los códigos creados.
+    ''' </summary>
+    Public Function CrearVariantes(codigoBase As String, variantes As IEnumerable(Of String)) As List(Of String)
+        Seguridad.Exigir(Permiso.Inventario, "crear productos")
+        Dim nombres As List(Of String) = If(variantes, Enumerable.Empty(Of String)()).
+            Select(Function(v) If(v, "").Trim()).Where(Function(v) v <> "").Distinct(StringComparer.OrdinalIgnoreCase).ToList()
+        If nombres.Count = 0 Then Throw New ArgumentException("Escriba al menos una variante (por ejemplo: Rojo, Azul, Talla S).")
+        If nombres.Count > 50 Then Throw New ArgumentException("Son demasiadas variantes de una vez (máximo 50).")
+        Dim creados As New List(Of String)()
+        Using cn As MySqlConnection = BD.Abrir()
+            Using tx As MySqlTransaction = cn.BeginTransaction()
+                Try
+                    Dim b As DataTable = BD.ConsultarEn(cn, tx, "SELECT codigo, descripcion FROM productos WHERE codigo = @c AND activo = 1", "@c", codigoBase)
+                    If b.Rows.Count = 0 Then Throw New InvalidOperationException("El producto base ya no existe.")
+                    If Combos.EsComboEn(cn, tx, codigoBase) Then Throw New InvalidOperationException("Un combo no tiene variantes.")
+                    Dim baseCodigo As String = Convert.ToString(b.Rows(0)("codigo"))
+                    Dim baseDescripcion As String = Convert.ToString(b.Rows(0)("descripcion"))
+                    Dim n As Integer = 0
+                    For Each v As String In nombres
+                        Dim codigo As String
+                        Do
+                            n += 1
+                            codigo = baseCodigo & "-" & n.ToString(CultureInfo.InvariantCulture)
+                            If codigo.Length > 30 Then Throw New ArgumentException("El código del producto base es muy largo para agregarle ""-" & n & """ (máximo 30 caracteres).")
+                        Loop While DuenioDelCodigo(cn, tx, codigo) <> "" OrElse
+                                   BD.ConsultarEn(cn, tx, "SELECT 1 FROM productos WHERE codigo = @c", "@c", codigo).Rows.Count > 0
+                        Dim descripcion As String = Proveedores.Corto(baseDescripcion & " " & v, 255)
+                        If BD.ConsultarEn(cn, tx, "SELECT 1 FROM productos WHERE descripcion = @d AND activo = 1", "@d", descripcion).Rows.Count > 0 Then
+                            Throw New InvalidOperationException("Ya existe un producto """ & descripcion & """.")
+                        End If
+                        BD.EjecutarEn(cn, tx,
+                            "INSERT INTO productos (codigo, codigo_barras, descripcion, nombre, genero, precio, stock, stock_minimo, costo, impuesto, activo, " &
+                            "controla_stock, precio_mayoreo, mayoreo_desde, unidad, fraccionable, usa_lotes) " &
+                            "SELECT @n, NULL, @d, nombre, genero, precio, 0, stock_minimo, costo, impuesto, 1, " &
+                            "controla_stock, precio_mayoreo, mayoreo_desde, unidad, fraccionable, usa_lotes FROM productos WHERE codigo = @c",
+                            "@n", codigo, "@d", descripcion, "@c", baseCodigo)
+                        creados.Add(codigo)
+                    Next
+                    tx.Commit()
+                Catch
+                    tx.Rollback()
+                    Throw
+                End Try
+            End Using
+        End Using
+        Return creados
+    End Function
 
     ''' <summary>Producto que ya usa ese código (como código, código de barras u otro código), o "".</summary>
     Friend Function DuenioDelCodigo(cn As MySqlConnection, tx As MySqlTransaction, texto As String) As String

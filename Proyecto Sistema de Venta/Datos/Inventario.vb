@@ -7,7 +7,8 @@ Public Module Inventario
     ''' Suma (cantidad positiva) o resta (negativa) unidades al stock de un producto.
     ''' tipo: "Entrada" o "Ajuste". Devuelve el stock resultante.
     ''' </summary>
-    Public Function Mover(codigo As String, tipo As String, cantidad As Decimal, referencia As String) As Decimal
+    Public Function Mover(codigo As String, tipo As String, cantidad As Decimal, referencia As String,
+                          Optional lote As String = "", Optional vence As Date? = Nothing) As Decimal
         If cantidad = 0 Then Throw New ArgumentException("La cantidad no puede ser cero.")
         If Not Cantidades.Valida(cantidad) Then Throw New ArgumentException("La cantidad tiene más de 3 decimales.")
         Dim esEntrada As Boolean = String.Equals(tipo, "Entrada", StringComparison.OrdinalIgnoreCase)
@@ -27,6 +28,7 @@ Public Module Inventario
                         Throw New InvalidOperationException("No se puede: el producto no existe, es un servicio (no lleva stock) o el stock quedaría negativo.")
                     End If
                     Ventas.RegistrarMovimiento(cn, tx, codigo, tipo, cantidad, referencia)
+                    Lotes.CuadrarEn(cn, tx, codigo, lote, vence, referencia)
                     tx.Commit()
                 Catch
                     tx.Rollback()
@@ -75,6 +77,7 @@ Public Module Inventario
                     If diferencia <> 0 Then
                         BD.EjecutarEn(cn, tx, "UPDATE productos SET stock = @s WHERE codigo = @c", "@s", contado, "@c", codigo)
                         Ventas.RegistrarMovimiento(cn, tx, codigo, "Ajuste", diferencia, referencia)
+                        Lotes.CuadrarEn(cn, tx, codigo, "", Nothing, referencia)
                     End If
                     tx.Commit()
                     Return diferencia

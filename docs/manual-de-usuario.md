@@ -66,7 +66,7 @@ Resumen del día, de solo lectura:
 - **Caja:** efectivo esperado y desde cuándo está abierta.
 - **Ventas de los últimos 7 días** (gráfico).
 
-Arriba, en rojo, aparecen los avisos: CAI por vencer o por agotarse y, si el reloj de esta computadora difiere 2 minutos o más del servidor, que corrija la fecha y hora de Windows (las ventas llevan la hora del servidor).
+Arriba, en rojo, aparecen los avisos: CAI por vencer o por agotarse y, si el reloj de esta computadora difiere 2 minutos o más del servidor, que corrija la fecha y hora de Windows (las ventas llevan la hora del servidor). Quien maneja inventario ve también los lotes vencidos o por vencer (ver **Inventario → Por vencer…**).
 - **Productos por agotarse:** los que están en cero o bajo su mínimo.
 - **Más vendidos del mes** y **Últimas ventas**.
 
@@ -174,6 +174,9 @@ Formulario a la izquierda, lista a la derecha.
 - **Eliminar:** pide confirmación. Si el producto ya tiene ventas o movimientos, se **da de baja**: deja de venderse y de aparecer en las listas, pero su historial se conserva y una devolución le regresa el stock. Si nunca se usó, se borra.
 - **Imprimir etiqueta con código de barras:** imprime una etiqueta para pegar en el producto.
 - **Más opciones…** (con un producto elegido): si **lleva stock** (desmárquelo para servicios: mano de obra, envíos, recargas), el **costo**, el **precio por mayor** y desde cuántas unidades se cobra, si **se vende por peso o medida** (acepta decimales: 1.5 kg) con su **unidad** (kg, lb, m, l…, opcional: sale junto a la cantidad), y **otros códigos de barras** del mismo producto (uno por renglón). La caja aplica sola el precio por mayor cuando la cantidad llega a la indicada, y encuentra el producto con cualquiera de sus códigos.
+  - **Lleva lotes con vencimiento** (medicinas, alimentos): cada compra o entrada pide el número de lote y la fecha de vencimiento (los dos opcionales). Lo que se vende sale primero del lote que vence antes; lo que ya había al marcarlo queda "sin lote".
+  - **Combo** (por ejemplo "Combo escolar"): en **Productos que lleva**, un renglón por producto con su código y cuántos lleva (`AC001 2`). El combo no lleva stock propio: al venderlo se descuentan sus productos, y una devolución o una anulación los regresa. Si falta alguno, el combo no se vende. Los combos no se apartan.
+- **Importar…** → **Crear variantes del producto elegido…**: para tallas, colores o sabores, elija el producto base (por ejemplo "Camisa polo") y escriba las variantes separadas por comas (`S, M, L`). Se crea un producto por variante (código `base-1`, `base-2`…, descripción "Camisa polo S"…) con el mismo precio, costo, categoría e impuesto, sin stock: registre lo que tiene de cada uno con una compra o una entrada, y póngales su código de barras si lo tienen.
 - **Importar…** → **Guardar plantilla de Excel…** guarda un libro con las columnas (`codigo`, `codigo_barras`, `descripcion`, `nombre`, `categoria`, `precio`, `costo`, `stock`, `stock_minimo`, `impuesto`). Llénelo, una fila por producto, y use **Importar productos desde Excel o CSV…**. Solo `codigo`, `descripcion` y `precio` son obligatorias. Los productos nuevos se crean con su stock; los que ya existen (mismo código) se actualizan sin tocar su stock. Al terminar, el sistema dice cuántos creó y actualizó, y qué renglones no importó y por qué.
 
 | Campo | Para qué sirve |
@@ -195,7 +198,8 @@ El stock se escribe solo al crear el producto (queda como "Entrada"). Después n
 - **Buscar** y filtrar: **Todos**, **Con stock**, **Bajo mínimo**, **Agotados**. Con más de 2,000 productos se muestran los primeros: busque para ver los demás. Los totales de arriba cuentan todos.
 - Arriba se ven el total de productos, las unidades, el valor del inventario a precio de venta y cuántos están agotados o bajo mínimo.
 - Al elegir un producto, a la derecha aparecen sus **Movimientos**: cada venta, entrada, ajuste o anulación, con el saldo resultante y quién lo hizo.
-- **Entrada de mercadería:** suma unidades que llegaron (con decimales en los productos por peso o medida: 12.5 kg).
+- **Entrada de mercadería:** suma unidades que llegaron (con decimales en los productos por peso o medida: 12.5 kg). En los productos con lotes pide el lote y el vencimiento.
+- **Por vencer…:** los lotes vencidos o que vencen en los próximos 30 días, el que vence antes primero. Si no hay ninguno, muestra los lotes del producto elegido.
 - **Ajustar por conteo:** corrige el stock según un conteo físico (roles con permiso de inventario). Si mientras contaba se vendió o entró mercadería de ese producto, el sistema avisa y hay que volver a contar.
 
 Las filas en rojo están agotadas y las amarillas, bajo el mínimo. El estado también aparece escrito en la columna **Estado**.
@@ -210,7 +214,7 @@ Para quien tiene el permiso **Compras y proveedores** (Inventario, Contador y Ad
 
 Abajo están las compras de los últimos 30 días. **Anular compra** pide el motivo y saca del stock lo que había entrado; si esas unidades ya se vendieron, no se puede anular (haga un ajuste por conteo en Inventario). El costo no vuelve atrás: corríjalo en **Productos → Más opciones…** si hace falta.
 
-Los servicios (productos que no llevan stock) no se compran aquí.
+Los servicios (productos que no llevan stock) y los combos no se compran aquí. Un producto con lotes pide, al agregarlo, el número de lote y la fecha de vencimiento (día/mes/año); la lista los muestra.
 
 **Pedidos que llegan por partes:** agregue los productos con la cantidad pedida y el costo esperado y pulse **Guardar como pedido** (con una nota opcional). El pedido no cambia el stock ni lo que se le debe al proveedor. Cuando llega mercadería, **Pedidos pendientes…** → elija el pedido → **Sí** carga lo que falta de cada producto: corrija la cantidad que llegó (0 si no llegó), el costo y la factura, y pulse **Guardar compra**. Cada entrega queda como una compra normal (stock, costo promedio, al contado o al crédito) y el pedido pasa a **Parcial** hasta que llega todo (**Recibido**). No se recibe más de lo que falta ni un producto que no estaba en el pedido: lo de más se registra como una compra aparte. **Soltar el pedido** deja la pantalla como estaba. Si el resto ya no va a llegar, elija el pedido y **No** para **cerrarlo** con el motivo (queda en la bitácora). Anular la compra de una entrega devuelve esas unidades a lo que falta del pedido.
 

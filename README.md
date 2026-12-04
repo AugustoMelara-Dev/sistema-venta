@@ -15,7 +15,7 @@ Pensado para una tienda pequeña: se vende con lector de código de barras, se i
 | [Base de datos](docs/base-de-datos.md) | Diagrama, tablas y migraciones |
 | [Seguridad](docs/seguridad.md) | Permisos, contraseñas y modelo de amenazas |
 | [Facturación con CAI](docs/facturacion.md) | Facturas del SAR (Honduras): CAI, numeración, ISV 15/18 % y exentos |
-| [Pruebas](docs/pruebas.md) | Las 211 pruebas automáticas y cómo correrlas |
+| [Pruebas](docs/pruebas.md) | Las 215 pruebas automáticas y cómo correrlas |
 | [Cambios](CHANGELOG.md) | Qué cambió en cada versión |
 
 ## Capturas
@@ -129,7 +129,7 @@ El programa queda en `Proyecto Sistema de Venta/bin/Release/`. El flujo de GitHu
 
 ### Pruebas automáticas
 
-El proyecto `Pruebas/` (MSTest) tiene 211 pruebas:
+El proyecto `Pruebas/` (MSTest) tiene 215 pruebas:
 
 | Qué se prueba | Ejemplos |
 | --- | --- |

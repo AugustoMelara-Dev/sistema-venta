@@ -23,7 +23,7 @@ Public Module DialogoOpcionesProducto
             f.BackColor = Color.White
             f.Font = New Font("Segoe UI", 10.0F)
             f.Padding = New Padding(24, 18, 24, 16)
-            f.ClientSize = New Size(460, 500)
+            f.ClientSize = New Size(460, 640)
 
             Dim tabla As New TableLayoutPanel() With {.Dock = DockStyle.Fill, .ColumnCount = 2, .AutoSize = False}
             tabla.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 50.0F))
@@ -39,6 +39,14 @@ Public Module DialogoOpcionesProducto
             Dim chkFraccion As New CheckBox() With {.Text = "Se vende por peso o medida (acepta decimales: 1.5 kg)",
                                                     .Checked = o.Fraccionable, .AutoSize = False, .Dock = DockStyle.Fill}
             Dim txtUnidad As New TextBox() With {.Text = o.Unidad, .Dock = DockStyle.Fill, .MaxLength = 10}
+            Dim chkLotes As New CheckBox() With {.Text = "Lleva lotes con vencimiento (medicinas, alimentos)",
+                                                 .Checked = o.UsaLotes, .AutoSize = False, .Dock = DockStyle.Fill}
+            Dim txtCombo As New TextBox() With {.Multiline = True, .ScrollBars = ScrollBars.Vertical, .Dock = DockStyle.Fill,
+                                                .Text = String.Join(Environment.NewLine, o.Componentes.Select(Function(c) c.Key & " " & c.Value.ToString("0.###", Globalization.CultureInfo.InvariantCulture)))}
+            ' Un combo no lleva stock propio: al escribir sus productos se desmarca "Lleva stock".
+            AddHandler txtCombo.TextChanged, Sub()
+                                                 If txtCombo.Text.Trim() <> "" Then chkStock.Checked = False : chkLotes.Checked = False
+                                             End Sub
 
             tabla.Controls.Add(chkStock, 0, 0) : tabla.SetColumnSpan(chkStock, 2)
             tabla.Controls.Add(Ui.Etiqueta("Costo", True, 9.0F), 0, 1)
@@ -53,10 +61,15 @@ Public Module DialogoOpcionesProducto
             Dim lblCodigos As Label = Ui.Etiqueta("Otros códigos de barras (uno por renglón)", True, 9.0F)
             tabla.Controls.Add(lblCodigos, 0, 6) : tabla.SetColumnSpan(lblCodigos, 2)
             tabla.Controls.Add(txtCodigos, 0, 7) : tabla.SetColumnSpan(txtCodigos, 2)
-            For Each fila As Single In {50.0F, 24.0F, 34.0F, 36.0F, 24.0F, 34.0F, 24.0F}
+            tabla.Controls.Add(chkLotes, 0, 8) : tabla.SetColumnSpan(chkLotes, 2)
+            Dim lblCombo As Label = Ui.Etiqueta("Si es un combo: productos que lleva (código y cantidad por renglón, por ejemplo: AC001 2)", True, 9.0F)
+            tabla.Controls.Add(lblCombo, 0, 9) : tabla.SetColumnSpan(lblCombo, 2)
+            tabla.Controls.Add(txtCombo, 0, 10) : tabla.SetColumnSpan(txtCombo, 2)
+            For Each fila As Single In {50.0F, 24.0F, 34.0F, 36.0F, 24.0F, 34.0F, 24.0F, 80.0F, 36.0F, 40.0F}
                 tabla.RowStyles.Add(New RowStyle(SizeType.Absolute, fila))
             Next
             tabla.RowStyles.Add(New RowStyle(SizeType.Percent, 100.0F))
+            lblCombo.TextAlign = ContentAlignment.BottomLeft
             For Each c As Control In tabla.Controls
                 If TypeOf c Is Label Then c.Dock = DockStyle.Bottom
             Next
@@ -93,6 +106,17 @@ Public Module DialogoOpcionesProducto
                         nuevo.MayoreoDesde = desde
                     End If
                     nuevo.CodigosExtra.AddRange(txtCodigos.Lines)
+                    nuevo.UsaLotes = chkLotes.Checked
+                    For Each renglon As String In txtCombo.Lines
+                        Dim partes As String() = renglon.Trim().Split(New Char() {" "c, ControlChars.Tab, "*"c}, StringSplitOptions.RemoveEmptyEntries)
+                        If partes.Length = 0 Then Continue For
+                        Dim cant As Decimal = 1D
+                        If partes.Length > 1 AndAlso Not Cantidades.Leer(partes(partes.Length - 1), cant) Then
+                            Util.Advertir("En el combo, escriba el código y la cantidad, por ejemplo: AC001 2", "Más opciones")
+                            Return
+                        End If
+                        nuevo.Componentes.Add(New KeyValuePair(Of String, Decimal)(partes(0), cant))
+                    Next
                     Try
                         Catalogo.GuardarOpciones(codigo, nuevo)
                         f.DialogResult = System.Windows.Forms.DialogResult.OK

@@ -199,7 +199,10 @@ Public Module Apartados
                 If BD.EjecutarEn(cn, tx, "UPDATE productos SET stock = stock - @n WHERE codigo = @c AND stock >= @n", "@n", l.Value, "@c", lv.Codigo) = 0 Then
                     Throw New InvalidOperationException("No hay suficiente stock de """ & lv.Descripcion & """ para apartar " & Cantidades.Texto(l.Value) & ".")
                 End If
+                Lotes.CuadrarEn(cn, tx, lv.Codigo)
                 If controlan IsNot Nothing Then controlan.Add(lv.Codigo)
+            ElseIf apartar AndAlso Combos.EsComboEn(cn, tx, lv.Codigo) Then
+                Throw New InvalidOperationException("""" & lv.Descripcion & """ es un combo: los combos no se apartan (aparte sus productos uno por uno).")
             End If
             r.Add(lv)
         Next
@@ -429,6 +432,7 @@ Public Module Apartados
                         Dim n As Decimal = Convert.ToDecimal(f("cantidad"))
                         If BD.EjecutarEn(cn, tx, "UPDATE productos SET stock = stock + @n WHERE codigo = @c", "@n", n, "@c", codigo) > 0 Then
                             Ventas.RegistrarMovimiento(cn, tx, codigo, "Apartado cancelado", n, "Apartado N° " & id)
+                            Lotes.CuadrarEn(cn, tx, codigo)
                         End If
                     Next
                     BD.EjecutarEn(cn, tx, "UPDATE apartados SET estado = @e, cerrado = NOW(), motivo = @m WHERE id = @id",

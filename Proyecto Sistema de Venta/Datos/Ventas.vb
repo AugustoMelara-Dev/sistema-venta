@@ -222,6 +222,7 @@ Public Module Ventas
                     ' precio e impuesto se comparan con los de la caja: si un administrador los cambió
                     ' mientras el carrito estaba abierto, la venta no se hace con los viejos.
                     Dim servicios As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+                    Dim conCombo As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
                     ' Al entregar un apartado: sus precios son los del día en que se apartó y su
                     ' stock ya se descontó entonces.
                     Dim apartado As Dictionary(Of String, LineaVenta) = Nothing
@@ -266,6 +267,8 @@ Public Module Ventas
                         ' (Lo apartado ya salió del stock al apartarlo.)
                         If Not Convert.ToBoolean(p.Rows(0)("controla_stock")) OrElse reservados.Contains(l.Codigo) Then
                             servicios.Add(l.Codigo)
+                            ' Un combo descuenta sus productos (después de guardar la venta, para anotarlos con su número).
+                            If Not reservados.Contains(l.Codigo) AndAlso Combos.EsComboEn(cn, tx, l.Codigo) Then conCombo.Add(l.Codigo)
                             Continue For
                         End If
                         Dim filas As Integer = BD.EjecutarEn(cn, tx,
@@ -274,6 +277,7 @@ Public Module Ventas
                         If filas = 0 Then
                             Throw New InvalidOperationException("No se puede vender """ & l.Descripcion & """: ya no hay suficiente stock.")
                         End If
+                        Lotes.CuadrarEn(cn, tx, l.Codigo)
                     Next
 
                     ' Los totales los calcula el servidor con las reglas vigentes (descuento y tasas
@@ -346,6 +350,7 @@ Public Module Ventas
                             "@v", numero, "@c", l.Codigo, "@d", l.Descripcion, "@n", l.Cantidad, "@p", l.Precio, "@i", l.Importe, "@imp", Impuestos.Normalizar(l.Impuesto),
                             "@costo", costos(l.Codigo), "@lista", If(l.PrecioLista > 0D, CObj(l.PrecioLista), DBNull.Value))
                         If Not servicios.Contains(l.Codigo) Then RegistrarMovimiento(cn, tx, l.Codigo, "Venta", -l.Cantidad, "Ticket " & numero.ToString("000000"))
+                        If conCombo.Contains(l.Codigo) Then Combos.VenderEn(cn, tx, numero, l.Codigo, l.Descripcion, l.Cantidad)
                     Next
 
                     ' Con facturación fiscal, la factura (número con CAI) se emite en esta misma
@@ -635,8 +640,10 @@ Public Module Ventas
                         ' (Solo si se borró de verdad, de una versión anterior, no hay a dónde devolverlo.)
                         If BD.EjecutarEn(cn, tx, "UPDATE productos SET stock = stock + @n WHERE codigo = @c AND controla_stock = 1", "@n", l.Value, "@c", l.Key) > 0 Then
                             RegistrarMovimiento(cn, tx, l.Key, "Anulación", l.Value, "Ticket " & numero.ToString("000000"))
+                            Lotes.CuadrarEn(cn, tx, l.Key)
                         End If
                     Next
+                    If apartadoReabierto = 0 Then Combos.DevolverEn(cn, tx, numero, "Anulación", "Ticket " & numero.ToString("000000"))
                     tx.Commit()
                 Catch
                     tx.Rollback()

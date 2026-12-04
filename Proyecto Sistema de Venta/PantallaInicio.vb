@@ -205,6 +205,14 @@ Public Class PantallaInicio
             End If
             ' Copias de seguridad: sin copias, una copia vieja o una prueba fallida se ven aquí en rojo.
             If Seguridad.EsAdministrador Then avisos.AddRange(Respaldo.Avisos())
+            ' Lotes vencidos o por vencer (ver Inventario > Por vencer…).
+            If Seguridad.Puede(Permiso.Inventario) Then
+                Dim porVencer As DataTable = Lotes.PorVencer()
+                If porVencer.Rows.Count > 0 Then
+                    Dim vencidos As Integer = porVencer.Rows.Cast(Of DataRow)().Count(Function(f) Convert.ToString(f("Estado")) = "Vencido")
+                    avisos.Add(If(vencidos > 0, vencidos & " lote(s) vencido(s)", porVencer.Rows.Count & " lote(s) por vencer") & ": vea Inventario > Por vencer.")
+                End If
+            End If
             If avisos.Count > 0 Then
                 _subtitulo.Text = String.Join("  ", avisos)
                 _subtitulo.ForeColor = Tema.Peligro

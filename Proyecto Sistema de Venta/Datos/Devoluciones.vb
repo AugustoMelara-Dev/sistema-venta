@@ -169,6 +169,12 @@ Public Module Devoluciones
                         BD.EjecutarEn(cn, tx, "UPDATE detalle_venta SET devuelto = devuelto + @n WHERE id = @id", "@n", lv.Cantidad, "@id", l.DetalleId)
                         If l.AlStock AndAlso BD.EjecutarEn(cn, tx, "UPDATE productos SET stock = stock + @n WHERE codigo = @c AND controla_stock = 1", "@n", lv.Cantidad, "@c", lv.Codigo) > 0 Then
                             Ventas.RegistrarMovimiento(cn, tx, lv.Codigo, "Devolución", lv.Cantidad, referencia)
+                            Lotes.CuadrarEn(cn, tx, lv.Codigo)
+                        End If
+                        ' Un combo devuelve los productos que llevaba (en proporción a lo devuelto).
+                        If l.AlStock Then
+                            Dim vendidos As Decimal = Convert.ToDecimal(BD.ConsultarEn(cn, tx, "SELECT cantidad FROM detalle_venta WHERE id = @id", "@id", l.DetalleId).Rows(0)(0))
+                            Combos.DevolverEn(cn, tx, ventaId, "Devolución", referencia, lv.Codigo, lv.Cantidad, vendidos)
                         End If
                     Next
 
