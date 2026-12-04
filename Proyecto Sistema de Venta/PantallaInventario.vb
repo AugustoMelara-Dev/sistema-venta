@@ -157,13 +157,17 @@ Public Class PantallaInventario
             Case Else : condicion = "1 = 1"
         End Select
         Try
-            Dim f As String = "%" & _buscar.Text.Trim() & "%"
+            Dim f As String = Ui.PatronBuscar(_buscar.Text)
+            Dim donde As String = "WHERE activo = 1 AND controla_stock = 1 AND " & condicion &
+                                  " AND (codigo LIKE @f OR descripcion LIKE @f OR nombre LIKE @f OR IFNULL(codigo_barras, '') LIKE @f) "
+            ' Con un catálogo muy grande se muestran los primeros; los totales son de todos.
             Dim t As DataTable = BD.Consultar(
                 "SELECT codigo AS 'Código', descripcion AS 'Descripción', genero AS 'Categoría', precio AS 'Precio', " &
                 "stock AS 'Stock', stock_minimo AS 'Mínimo', " &
                 "CASE WHEN stock <= 0 THEN 'Agotado' WHEN stock <= stock_minimo THEN 'Bajo mínimo' ELSE 'Disponible' END AS 'Estado', precio * stock AS 'Valor' FROM productos " &
-                "WHERE activo = 1 AND controla_stock = 1 AND " & condicion & " AND (codigo LIKE @f OR descripcion LIKE @f OR nombre LIKE @f OR IFNULL(codigo_barras, '') LIKE @f) " &
-                "ORDER BY descripcion", "@f", f)
+                donde & "ORDER BY descripcion LIMIT " & (Ui.FilasMaximas + 1), "@f", f)
+            Dim hayMas As Boolean = t.Rows.Count > Ui.FilasMaximas
+            If hayMas Then t.Rows.RemoveAt(t.Rows.Count - 1)
             _gProductos.DataSource = t
             Ui.ColumnasDinero(_gProductos, "Precio", "Valor")
             Ui.ColumnasNumero(_gProductos, "Stock", "Mínimo")
@@ -173,16 +177,15 @@ Public Class PantallaInventario
             _gProductos.Columns("Estado").FillWeight = 124
             _gProductos.Columns("Mínimo").FillWeight = 76
 
-            Dim unidades As Long = 0
-            Dim valor As Decimal = 0D
-            For Each r As DataRow In t.Rows
-                unidades += Convert.ToInt64(r("Stock"))
-                valor += Convert.ToDecimal(r("Valor"))
-            Next
+            Dim suma As DataRow = BD.Consultar("SELECT COUNT(*) AS n, COALESCE(SUM(stock), 0) AS u, COALESCE(SUM(precio * stock), 0) AS v FROM productos " & donde, "@f", f).Rows(0)
+            Dim cuantos As Long = Convert.ToInt64(suma("n"))
+            Dim unidades As Long = Convert.ToInt64(suma("u"))
+            Dim valor As Decimal = Convert.ToDecimal(suma("v"))
             Dim totales As DataTable = BD.Consultar(
                 "SELECT SUM(stock <= 0) AS agotados, SUM(stock > 0 AND stock <= stock_minimo) AS bajos FROM productos WHERE activo = 1 AND controla_stock = 1")
             _resumen.ForeColor = Tema.Tenue
-            _resumen.Text = t.Rows.Count.ToString() & " productos  ·  " & unidades.ToString("N0") & " unidades  ·  Valor a precio de venta: " &
+            _resumen.Text = cuantos.ToString("N0") & " productos" & If(hayMas, " (se muestran " & Ui.FilasMaximas.ToString("N0") & ": busque para ver otros)", "") &
+                            "  ·  " & unidades.ToString("N0") & " unidades  ·  Valor a precio de venta: " &
                             ImpresorTicket.Dinero(valor) & "      |      Agotados: " & Convert.ToString(totales.Rows(0)("agotados")) &
                             "  ·  Bajo mínimo: " & Convert.ToString(totales.Rows(0)("bajos"))
 

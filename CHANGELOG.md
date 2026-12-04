@@ -4,6 +4,18 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 
 ## [Sin publicar]
 
+### Negocios con muchos datos (lote 7 del plan completo)
+
+Probado con una base de prueba de 1 millón de ventas y 100,000 productos.
+
+- **Arranque**: cada caja revisaba al abrir si había ventas viejas sin su forma de pago; con un millón de ventas eso tardaba de 16 a 32 segundos. Ahora se revisa solo al actualizar la base o al restaurar una copia vieja. El arranque quedó en unos 3 segundos.
+- **Número del último ticket** (el que se muestra en Ventas): de 1.4 s a 2 ms.
+- **Productos, Clientes e Inventario** muestran hasta 2,000 filas. Con más, la caja de búsqueda busca en toda la base mientras se escribe (por nombre, código, código de barras o categoría), y la lista avisa que se muestran solo los primeros. Los totales de Inventario se calculan sobre todos los productos.
+- **Historial de ventas** muestra hasta 5,000 ventas del período y avisa si hay más; la cantidad y los totales por forma de pago cuentan todas. **Exportar** a CSV escribe fila por fila, sin cargar el período entero en memoria.
+- Versión de la base 9: índices nuevos para el historial, los totales por forma de pago, el último ticket por cajero, la búsqueda de productos y clientes y los movimientos de caja por fecha.
+- Medido con un millón de ventas: buscar por código de barras 3 ms, buscar un producto por nombre 38 ms, ventas de 30 días 0.17 s, totales por forma de pago 1 s.
+- Pendiente: la copia de seguridad todavía arma toda la base en memoria. Con un millón de ventas tarda unos 3 minutos y usa 1.4 GB. Las copias automáticas corren en segundo plano, así que no detienen la caja.
+
 ### Cotizaciones, apartados y cuentas por pagar (lote 6 del plan completo, tercera parte)
 
 - **Cotizaciones** (Ventas → **Cotizar / apartar** o **F10**): guarda el carrito con los precios del día, imprime la cotización (con "vale hasta", 15 días) y no toca el stock ni la caja. Después se carga en el carrito para cobrarla con los precios de ese momento; si el total cambió o venció, la caja avisa.

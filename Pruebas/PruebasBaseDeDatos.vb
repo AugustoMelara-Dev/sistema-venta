@@ -1707,6 +1707,13 @@ Public Class PruebasBaseDeDatos
         Dim numero As Integer = Ventas.Guardar(Venta(NuevoProducto(5), 1, 100D), "")
         ' Simula una venta de una versión anterior (sin filas en pagos).
         BD.Ejecutar("DELETE FROM pagos WHERE venta_id = @v", "@v", numero)
+        ' Sin subir de versión no se revisa (con un millón de ventas tarda medio minuto en cada arranque).
+        Using cn As MySql.Data.MySqlClient.MySqlConnection = BD.Abrir()
+            BD.CompletarAjustes(cn)
+        End Using
+        Assert.AreEqual(0, Ventas.PagosDe(numero).Count)
+        ' Al actualizar desde una versión anterior (o restaurar una copia vieja) sí se completan.
+        BD.Ejecutar("UPDATE ajustes SET valor = @v WHERE clave = 'esquema.version'", "@v", (BD.VersionEsquema - 1).ToString())
         Using cn As MySql.Data.MySqlClient.MySqlConnection = BD.Abrir()
             BD.CompletarAjustes(cn)
         End Using

@@ -10,7 +10,10 @@ Public Class Clientes
     Private Sub Clientes_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         Util.PrepararGrilla(DTCLIENTES)
         Tema.SinSeleccionInicial(DTCLIENTES, Function() Not _editando)
-        Ui.Buscador(DTCLIENTES, "Buscar por nombre, RTN, celular o correo", "Nombre", "RTN", "Celular", "Correo", "Código")
+        _buscador = Ui.Buscador(DTCLIENTES, AyudaBuscar, "Nombre", "RTN", "Celular", "Correo", "Código")
+        Ui.BuscarEnBase(_buscador, Sub(texto As String)
+                                       If _muchos Then ActualizarDataGridView()
+                                   End Sub)
         AcomodarFormulario()
         ActualizarDataGridView()
         Limpiar()
@@ -71,11 +74,25 @@ Public Class Clientes
         DialogoCredito.Mostrar(Me, txtcodigo.Text.Trim(), txtnombre.Text.Trim())
     End Sub
 
+    Private Const AyudaBuscar As String = "Buscar por nombre, RTN, celular o correo"
+    Private _buscador As TextBox
+    ''' <summary>True si hay más clientes de los que la lista trae de una vez: el buscador consulta la base.</summary>
+    Private _muchos As Boolean
+
     Private Sub ActualizarDataGridView()
         Try
-            DTCLIENTES.DataSource = BD.Consultar(
+            Dim filtro As String = If(_muchos AndAlso _buscador IsNot Nothing, _buscador.Text.Trim(), "")
+            Dim t As DataTable = BD.Consultar(
                 "SELECT codigo AS 'Código', nombre AS 'Nombre', ruc AS 'RTN', celular AS 'Celular', mail AS 'Correo' " &
-                "FROM clientes ORDER BY nombre")
+                "FROM clientes WHERE 1 = 1" & Ui.CondicionBuscar(filtro, "codigo", "nombre", "ruc", "celular", "mail") &
+                " ORDER BY nombre LIMIT " & (Ui.FilasMaximas + 1), "@buscar", Ui.PatronBuscar(filtro))
+            Dim hayMas As Boolean = t.Rows.Count > Ui.FilasMaximas
+            If hayMas Then t.Rows.RemoveAt(t.Rows.Count - 1)
+            If filtro = "" Then _muchos = hayMas
+            If _buscador IsNot Nothing Then
+                Ui.PonerAyuda(_buscador, If(_muchos, "Se muestran los primeros " & Ui.FilasMaximas.ToString("N0") & " clientes: escriba para buscar entre todos", AyudaBuscar))
+            End If
+            DTCLIENTES.DataSource = t
             DTCLIENTES.Columns("Código").FillWeight = 60
             DTCLIENTES.Columns("Nombre").FillWeight = 170
             DTCLIENTES.Columns("Correo").FillWeight = 160

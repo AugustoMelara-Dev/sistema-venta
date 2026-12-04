@@ -13,7 +13,10 @@ Public Class Productos
     Private Sub Productos_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         Util.PrepararGrilla(DataGridView1)
         Tema.SinSeleccionInicial(DataGridView1, Function() Not _editando)
-        Ui.Buscador(DataGridView1, "Buscar por nombre, código o categoría", "Código", "Código de barras", "Descripción", "Nombre", "Género")
+        _buscador = Ui.Buscador(DataGridView1, AyudaBuscar, "Código", "Código de barras", "Descripción", "Nombre", "Género")
+        Ui.BuscarEnBase(_buscador, Sub(texto As String)
+                                       If _catalogoGrande Then CargarDatos()
+                                   End Sub)
         ' Un solo "Guardar" crea o actualiza; "Nuevo" deja el formulario en blanco.
         BTNACTUALIZAR.Visible = False
         buttonGuardar.Text = "Guardar"
@@ -39,14 +42,28 @@ Public Class Productos
     ' Carga de datos
     ' ------------------------------------------------------------------
 
+    Private Const AyudaBuscar As String = "Buscar por nombre, código o categoría"
+    Private _buscador As TextBox
+    ''' <summary>True si hay más productos de los que la lista trae de una vez: el buscador consulta la base.</summary>
+    Private _catalogoGrande As Boolean
+
     Private Sub CargarDatos()
         Try
-            DataGridView1.DataSource = BD.Consultar(
+            Dim filtro As String = If(_catalogoGrande AndAlso _buscador IsNot Nothing, _buscador.Text.Trim(), "")
+            Dim t As DataTable = BD.Consultar(
                 "SELECT codigo AS 'Código', codigo_barras AS 'Código de barras', descripcion AS 'Descripción', nombre AS 'Nombre', " &
                 "genero AS 'Género', precio AS 'Precio', costo AS 'Costo', " &
                 "IF(costo > 0 AND precio > 0, ROUND((precio - costo) * 100 / precio, 1), NULL) AS 'Margen %', stock AS 'Stock', stock_minimo AS 'Mínimo', " &
                 "CASE WHEN controla_stock = 0 THEN 'Servicio' WHEN stock <= 0 THEN 'Agotado' WHEN stock <= stock_minimo THEN 'Bajo mínimo' ELSE 'Disponible' END AS 'Estado' " &
-                "FROM productos WHERE activo = 1 ORDER BY codigo")
+                "FROM productos WHERE activo = 1" & Ui.CondicionBuscar(filtro, "codigo", "codigo_barras", "descripcion", "nombre", "genero") &
+                " ORDER BY codigo LIMIT " & (Ui.FilasMaximas + 1), "@buscar", Ui.PatronBuscar(filtro))
+            Dim hayMas As Boolean = t.Rows.Count > Ui.FilasMaximas
+            If hayMas Then t.Rows.RemoveAt(t.Rows.Count - 1)
+            If filtro = "" Then _catalogoGrande = hayMas
+            If _buscador IsNot Nothing Then
+                Ui.PonerAyuda(_buscador, If(_catalogoGrande, "Se muestran los primeros " & Ui.FilasMaximas.ToString("N0") & " productos: escriba para buscar entre todos", AyudaBuscar))
+            End If
+            DataGridView1.DataSource = t
             DataGridView1.Columns("Precio").DefaultCellStyle.Format = "N2"
             DataGridView1.Columns("Género").HeaderText = "Categoría"
             DataGridView1.Columns("Código de barras").HeaderText = "Cód. barras"

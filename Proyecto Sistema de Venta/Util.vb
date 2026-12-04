@@ -112,4 +112,38 @@ Public Module Util
         File.WriteAllText(archivo, sb.ToString(), New UTF8Encoding(True))
     End Sub
 
+    ''' <summary>
+    ''' Igual que GuardarCsv, pero lee la consulta de a una fila y la escribe al archivo: sirve para
+    ''' cientos de miles de filas sin cargarlas en memoria.
+    ''' </summary>
+    Public Function GuardarCsvConsulta(sql As String, archivo As String, ParamArray parametros() As Object) As Integer
+        Dim filas As Integer = 0
+        Using cn As MySql.Data.MySqlClient.MySqlConnection = BD.Abrir()
+            Using cmd As New MySql.Data.MySqlClient.MySqlCommand(sql, cn)
+                cmd.CommandTimeout = 600
+                For i As Integer = 0 To parametros.Length - 2 Step 2
+                    cmd.Parameters.AddWithValue(Convert.ToString(parametros(i)), parametros(i + 1))
+                Next
+                Using r As MySql.Data.MySqlClient.MySqlDataReader = cmd.ExecuteReader()
+                    Using w As New StreamWriter(archivo, False, New UTF8Encoding(True))
+                        Dim nombres As New List(Of String)
+                        For c As Integer = 0 To r.FieldCount - 1
+                            nombres.Add(CampoCsv(r.GetName(c)))
+                        Next
+                        w.WriteLine(String.Join(";", nombres))
+                        Dim campos(r.FieldCount - 1) As String
+                        While r.Read()
+                            For c As Integer = 0 To r.FieldCount - 1
+                                campos(c) = CampoCsv(r.GetValue(c))
+                            Next
+                            w.WriteLine(String.Join(";", campos))
+                            filas += 1
+                        End While
+                    End Using
+                End Using
+            End Using
+        End Using
+        Return filas
+    End Function
+
 End Module
