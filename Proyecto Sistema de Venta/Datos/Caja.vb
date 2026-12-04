@@ -15,6 +15,8 @@ Public Class ResumenTurno
     Public VentasTransferencia As Decimal
     ''' <summary>Ventas al crédito (no entran al cajón: quedan en la cuenta del cliente).</summary>
     Public VentasCredito As Decimal
+    ''' <summary>Apartados entregados (se pagaron con abonos, que ya entraron como Entradas).</summary>
+    Public VentasApartado As Decimal
     Public Entradas As Decimal
     Public Salidas As Decimal
     Public Contado As Decimal? = Nothing
@@ -39,7 +41,7 @@ Public Class ResumenTurno
 
     Public ReadOnly Property TotalVentas As Decimal
         Get
-            Return VentasEfectivo + VentasTarjeta + VentasTransferencia + VentasCredito
+            Return VentasEfectivo + VentasTarjeta + VentasTransferencia + VentasCredito + VentasApartado
         End Get
     End Property
 
@@ -273,6 +275,7 @@ Public Module Caja
                 Case "tarjeta" : r.VentasTarjeta += monto
                 Case "transferencia" : r.VentasTransferencia += monto
                 Case "crédito", "credito" : r.VentasCredito += monto
+                Case "apartado" : r.VentasApartado += monto
                 Case Else : r.VentasEfectivo += monto
             End Select
         Next
@@ -315,6 +318,7 @@ Public Module Caja
                 total.VentasTarjeta += r.VentasTarjeta
                 total.VentasTransferencia += r.VentasTransferencia
                 total.VentasCredito += r.VentasCredito
+                total.VentasApartado += r.VentasApartado
                 total.Entradas += r.Entradas
                 total.Salidas += r.Salidas
                 total.Devoluciones += r.Devoluciones
@@ -408,6 +412,7 @@ Public Module Caja
         l.Add(New RenglonTicket(ImpresorTicket.DosColumnas("Tarjeta:", d(r.VentasTarjeta), c)))
         l.Add(New RenglonTicket(ImpresorTicket.DosColumnas("Transferencia:", d(r.VentasTransferencia), c)))
         If r.VentasCredito <> 0D Then l.Add(New RenglonTicket(ImpresorTicket.DosColumnas("Al crédito:", d(r.VentasCredito), c)))
+        If r.VentasApartado <> 0D Then l.Add(New RenglonTicket(ImpresorTicket.DosColumnas("Apartados entregados:", d(r.VentasApartado), c)))
         l.Add(New RenglonTicket(ImpresorTicket.DosColumnas("TOTAL VENDIDO:", d(r.TotalVentas), c), True))
         l.Add(New RenglonTicket(raya))
         l.Add(New RenglonTicket(ImpresorTicket.DosColumnas("Fondo inicial:", d(r.MontoInicial), c)))

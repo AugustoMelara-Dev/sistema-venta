@@ -105,6 +105,9 @@
     <Compile Include="Datos\Seguridad.vb" />
     <Compile Include="Datos\Permisos.vb" />
     <Compile Include="AcercaDe.vb" />
+    <Compile Include="DialogoApartados.vb" />
+    <Compile Include="DialogoCuentasPorPagar.vb" />
+    <Compile Include="Datos\Apartados.vb" />
     <Compile Include="DialogoCredito.vb" />
     <Compile Include="Datos\Credito.vb" />
     <Compile Include="PantallaCompras.vb">

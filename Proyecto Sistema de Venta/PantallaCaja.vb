@@ -193,6 +193,7 @@ Public Class PantallaCaja
                 datos.Add(New KeyValuePair(Of String, String)("Ventas con tarjeta", d(r.VentasTarjeta)))
                 datos.Add(New KeyValuePair(Of String, String)("Ventas por transferencia", d(r.VentasTransferencia)))
                 If r.VentasCredito <> 0D Then datos.Add(New KeyValuePair(Of String, String)("Ventas al crédito", d(r.VentasCredito)))
+                If r.VentasApartado <> 0D Then datos.Add(New KeyValuePair(Of String, String)("Apartados entregados", d(r.VentasApartado)))
                 datos.Add(New KeyValuePair(Of String, String)("Entradas de efectivo", d(r.Entradas)))
                 datos.Add(New KeyValuePair(Of String, String)("Salidas de efectivo", If(r.Salidas > 0, "-", "") & d(r.Salidas)))
                 datos.Add(New KeyValuePair(Of String, String)("Ventas", r.Ventas.ToString() & If(r.Anuladas > 0, "  (" & r.Anuladas.ToString() & If(r.Anuladas = 1, " anulada)", " anuladas)"), "")))

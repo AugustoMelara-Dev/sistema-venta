@@ -7,6 +7,7 @@ Public Class PantallaCompras
 
     Private ReadOnly _proveedor As New ComboBox() With {.DropDownStyle = ComboBoxStyle.DropDownList, .Width = 260}
     Private ReadOnly _factura As New TextBox() With {.Width = 150}
+    Private ReadOnly _alCredito As New CheckBox() With {.Text = "Al crédito (queda en cuentas por pagar)", .AutoSize = True, .Margin = New Padding(6, 8, 0, 0)}
     Private ReadOnly _codigo As New TextBox() With {.Width = 200}
     Private ReadOnly _cantidad As New TextBox() With {.Width = 70, .Text = "1", .TextAlign = HorizontalAlignment.Right}
     Private ReadOnly _costo As New TextBox() With {.Width = 100, .TextAlign = HorizontalAlignment.Right}
@@ -36,7 +37,7 @@ Public Class PantallaCompras
 
         Dim btnProveedor As Button = Ui.Boton("Nuevo proveedor…", Ui.EstiloBoton.Secundario, Tema.IcoAgregar, 160)
         AddHandler btnProveedor.Click, AddressOf NuevoProveedor
-        Dim fila1 As FlowLayoutPanel = Ui.Fila(42, Rotulo("Proveedor"), _proveedor, btnProveedor, Rotulo("Factura N°"), _factura)
+        Dim fila1 As FlowLayoutPanel = Ui.Fila(42, Rotulo("Proveedor"), _proveedor, btnProveedor, Rotulo("Factura N°"), _factura, _alCredito)
 
         Dim agregar As Button = Ui.Boton("Agregar", Ui.EstiloBoton.Primario, Tema.IcoAgregar, 110)
         AddHandler agregar.Click, AddressOf AgregarLinea
@@ -120,9 +121,15 @@ Public Class PantallaCompras
         Dim tituloRecientes As Label = Ui.Etiqueta("Compras de los últimos 30 días", False, 10.5F, True)
         tituloRecientes.Dock = DockStyle.Fill
         Dim cabecera As New Panel() With {.Dock = DockStyle.Top, .Height = 38}
-        Dim derecha As New FlowLayoutPanel() With {.Dock = DockStyle.Right, .Width = 160, .FlowDirection = FlowDirection.RightToLeft}
+        Dim porPagar As Button = Ui.Boton("Cuentas por pagar…", Ui.EstiloBoton.Secundario, 0, 180)
+        AddHandler porPagar.Click, Sub()
+                                       DialogoCuentasPorPagar.Mostrar(Me)
+                                   End Sub
+        Dim derecha As New FlowLayoutPanel() With {.Dock = DockStyle.Right, .Width = 350, .FlowDirection = FlowDirection.RightToLeft}
         anular.Margin = New Padding(0)
+        porPagar.Margin = New Padding(0, 0, 10, 0)
         derecha.Controls.Add(anular)
+        derecha.Controls.Add(porPagar)
         cabecera.Controls.Add(tituloRecientes)
         cabecera.Controls.Add(derecha)
         Dim tCompras As Panel = Ui.Tarjeta()
@@ -275,9 +282,10 @@ Public Class PantallaCompras
                                        If(f.IsNull("Costo"), 0D, Convert.ToDecimal(f("Costo")))))
         Next
         Try
-            Dim numero As Integer = Compras.Registrar(Convert.ToInt32(_proveedor.SelectedValue), _factura.Text, lineas)
+            Dim numero As Integer = Compras.Registrar(Convert.ToInt32(_proveedor.SelectedValue), _factura.Text, lineas, "", _alCredito.Checked)
             _lineas.Rows.Clear()
             _factura.Clear()
+            _alCredito.Checked = False
             ActualizarTotal()
             CargarCompras()
             Util.Informar("Compra N° " & numero & " guardada. El stock y el costo de los productos ya están actualizados.", "Compras")

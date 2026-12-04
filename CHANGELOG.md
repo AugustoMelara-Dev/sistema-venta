@@ -4,6 +4,16 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 
 ## [Sin publicar]
 
+### Cotizaciones, apartados y cuentas por pagar (lote 6 del plan completo, tercera parte)
+
+- **Cotizaciones** (Ventas → **Cotizar / apartar** o **F10**): guarda el carrito con los precios del día, imprime la cotización (con "vale hasta", 15 días) y no toca el stock ni la caja. Después se carga en el carrito para cobrarla con los precios de ese momento; si el total cambió o venció, la caja avisa.
+- **Apartados**: con el cliente elegido, el carrito se aparta con un anticipo. La mercadería sale del stock disponible (kardex "Apartado") y el precio queda fijo. Cada abono en efectivo entra a la caja abierta; con tarjeta o transferencia, solo se anota. Cuando está pagado, **Entregar y facturar** hace la venta con la forma de pago "Apartado" (sin volver a descontar el stock ni a sumar efectivo) y emite la factura.
+- **Cancelar un apartado** (permiso de anular) devuelve la mercadería al stock y, a elección, devuelve lo abonado en efectivo o lo conserva la tienda; queda en la bitácora. Anular la venta de una entrega deja el apartado pendiente otra vez. Una devolución de un apartado entregado se paga en efectivo.
+- El corte muestra los **apartados entregados** aparte (no suman al efectivo esperado: el dinero ya entró con los abonos).
+- **Compras al crédito y cuentas por pagar**: en Compras, la casilla **Al crédito** deja la compra en lo que se le debe al proveedor. **Cuentas por pagar…** muestra el saldo de cada proveedor, su estado de cuenta y registra pagos; en efectivo salen del cajón como salida.
+- El libro de reportes en Excel suma tres hojas: **Cuentas por pagar**, **Salidas de caja** y **Auditoría** (la bitácora del período).
+- Versión de la base 8: tablas `cotizaciones`, `detalle_cotizacion`, `apartados`, `detalle_apartado`, `abonos_apartado`, `pagos_proveedor` y `compras.al_credito` (todas van en las copias). 4 pruebas nuevas (197 en total).
+
 ### Crédito a clientes (lote 6 del plan completo, segunda parte)
 
 - **Límite de crédito** por cliente (**Clientes → Crédito y abonos…**, permiso "Crédito a clientes"). 0 = no compra al crédito.

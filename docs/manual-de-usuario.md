@@ -114,6 +114,13 @@ Si un administrador cambió un precio mientras el carrito estaba abierto, el sis
 
 **Venta en espera (F9):** si el cliente fue a buscar algo más, presione **En espera** para guardar el carrito (puede escribir una seña, como "señora de azul") y atender al siguiente. Para retomarla, con el carrito vacío presione **En espera** de nuevo y elíjala; se puede retomar desde cualquier caja.
 
+**Cotizar / apartar (F10):** abre un menú:
+
+- **Guardar el carrito como cotización:** imprime una cotización con los precios de hoy, válida por 15 días, y vacía el carrito. No toca el stock ni la caja.
+- **Cargar una cotización:** con el carrito vacío, elija la cotización y sus productos pasan al carrito con los precios de hoy. Si el total cambió o la cotización venció, el sistema lo dice.
+- **Apartar el carrito con un anticipo:** con el cliente elegido, escriba cuánto deja (con la forma de pago elegida en la caja). La mercadería queda guardada 30 días con el precio de hoy y sale del stock disponible. Se imprime el comprobante del apartado.
+- **Apartados:** la lista de apartados pendientes con lo pagado y lo que falta. Ahí se registran los **abonos** (en efectivo entran a la caja), se imprime el comprobante, se **entrega y factura** el apartado cuando está pagado (la venta queda con la forma de pago "Apartado") o se **cancela** (la mercadería vuelve al stock y usted elige si devuelve el dinero en efectivo o la tienda lo conserva).
+
 **Varias unidades de una vez:** escriba `3*` antes del código (o escriba `3*` y escanee) para agregar 3.
 
 Si escanea un producto con el cursor en **Recibido**, el sistema se da cuenta y agrega el producto en lugar de cobrar.
@@ -135,6 +142,7 @@ Si sale de Ventas, cierra sesión o cierra el programa con productos sin cobrar,
 | F8 | Pago mixto (varias formas de pago) |
 | F11 | Al crédito (con el cliente elegido) |
 | F9 | Dejar la venta en espera o retomar una |
+| F10 | Cotizar o apartar (menú) |
 | F12 | Cobrar |
 | Supr | Quitar el producto seleccionado |
 
@@ -201,6 +209,8 @@ Abajo están las compras de los últimos 30 días. **Anular compra** pide el mot
 
 Los servicios (productos que no llevan stock) no se compran aquí.
 
+**Al crédito:** si el proveedor le da plazo, marque **Al crédito** antes de guardar: la compra queda en lo que se le debe. **Cuentas por pagar…** muestra cuánto se le debe a cada proveedor, su estado de cuenta (compras al crédito y pagos, con el saldo después de cada uno) y registra los pagos. Un pago en efectivo sale del cajón de la caja abierta (cuenta como salida en el corte); por transferencia, solo baja la deuda. Una compra anulada deja de deberse.
+
 ## Clientes
 
 Funciona igual que Productos: busque en la lista, haga clic para editar, **Nuevo** para crear y **Guardar** para guardar. El código se asigna solo (CL001, CL002…). Solo un administrador puede **Eliminar** clientes.
@@ -246,7 +256,7 @@ Administradores, supervisores y contadores.
 | --- | --- |
 | Reimprimir ticket | Imprime de nuevo el ticket de la venta elegida. |
 | Ver ticket en pantalla | Muestra el ticket sin imprimir. |
-| Exportar | **Ventas de la lista (CSV)** guarda las ventas del período en un archivo que abre Excel. **Utilidad, inventario a costo, cajeros y compras (Excel)** guarda un libro con la utilidad y el margen de cada producto en esas fechas (sin impuesto, después del descuento y sin lo devuelto, con el costo que tenía al venderse), el inventario valorado a costo y a precio, los productos que no se venden hace 90 días, las ventas por cajero, el libro de compras y las cuentas por cobrar con la antigüedad de cada saldo. |
+| Exportar | **Ventas de la lista (CSV)** guarda las ventas del período en un archivo que abre Excel. **Utilidad, inventario a costo, cajeros y compras (Excel)** guarda un libro con la utilidad y el margen de cada producto en esas fechas (sin impuesto, después del descuento y sin lo devuelto, con el costo que tenía al venderse), el inventario valorado a costo y a precio, los productos que no se venden hace 90 días, las ventas por cajero, el libro de compras, las cuentas por cobrar con la antigüedad de cada saldo, las cuentas por pagar a proveedores, las salidas de caja y la bitácora de auditoría del período. |
 | Devolver productos | Devuelve **parte** de una venta (o toda): en la lista escriba cuántas unidades devuelve de cada producto y desmarque **Al inventario** si vuelven dañadas. Pide el motivo. Se devuelve con la misma forma de pago: en efectivo, sale de la caja abierta y se descuenta en su corte. Imprime un comprobante (con facturación, una **nota de crédito**). Sin permiso de devolver, lo autoriza un supervisor. No se puede devolver más de lo vendido. |
 | Anular venta seleccionada | Pide confirmación y un motivo (obligatorio: sin motivo no se anula). Los productos vuelven al inventario, la venta deja de contar en los totales y en la caja, y queda registrado quién la anuló y cuándo. Si se pagó en efectivo, entregue el dinero al cliente. Con facturación, una factura solo se anula el mismo día; después, haga una devolución. Una venta que ya tiene devoluciones no se anula. |
 

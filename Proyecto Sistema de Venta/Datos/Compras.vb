@@ -56,7 +56,9 @@ End Module
 Public Module Compras
 
     ''' <summary>Registra una compra recibida y devuelve su número.</summary>
-    Public Function Registrar(proveedorId As Integer, factura As String, lineas As IList(Of LineaCompra), Optional nota As String = "") As Integer
+    ''' <param name="alCredito">True si se compró al crédito: queda en las cuentas por pagar al proveedor.</param>
+    Public Function Registrar(proveedorId As Integer, factura As String, lineas As IList(Of LineaCompra), Optional nota As String = "",
+                              Optional alCredito As Boolean = False) As Integer
         Seguridad.Exigir(Permiso.Compras, "registrar compras")
         If lineas Is Nothing OrElse lineas.Count = 0 Then Throw New ArgumentException("La compra no tiene productos.")
         Dim codigos As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
@@ -76,7 +78,8 @@ Public Module Compras
                     Dim total As Decimal = lineas.Sum(Function(l) Math.Round(l.Cantidad * l.Costo, 2, MidpointRounding.AwayFromZero))
                     Dim numero As Integer
                     Using cmd As New MySqlCommand(
-                        "INSERT INTO compras (fecha, proveedor_id, factura, usuario, total, nota) VALUES (NOW(), @p, @f, @u, @t, @n)", cn, tx)
+                        "INSERT INTO compras (fecha, proveedor_id, factura, usuario, total, nota, al_credito) VALUES (NOW(), @p, @f, @u, @t, @n, @cr)", cn, tx)
+                        cmd.Parameters.AddWithValue("@cr", alCredito)
                         cmd.Parameters.AddWithValue("@p", proveedorId)
                         cmd.Parameters.AddWithValue("@f", Proveedores.Corto(factura, 40))
                         cmd.Parameters.AddWithValue("@u", Seguridad.UsuarioActual)
@@ -165,6 +168,7 @@ Public Module Compras
     Public Function Lista(desde As Date, hasta As Date) As DataTable
         Return BD.Consultar(
             "SELECT c.id AS 'N°', c.fecha AS 'Fecha', p.nombre AS 'Proveedor', c.factura AS 'Factura', c.total AS 'Total', " &
+            "IF(c.al_credito = 1, 'Crédito', 'Contado') AS 'Pago', " &
             "c.usuario AS 'Usuario', c.estado AS 'Estado' FROM compras c LEFT JOIN proveedores p ON p.id = c.proveedor_id " &
             "WHERE c.fecha >= @d AND c.fecha < @h ORDER BY c.id DESC", "@d", desde.Date, "@h", hasta.Date.AddDays(1))
     End Function
@@ -173,8 +177,105 @@ Public Module Compras
     Public Function Libro(desde As Date, hasta As Date) As DataTable
         Return BD.Consultar(
             "SELECT c.fecha AS 'Fecha', c.id AS 'Compra', p.nombre AS 'Proveedor', p.rtn AS 'RTN', c.factura AS 'Factura', " &
-            "c.total AS 'Total', c.estado AS 'Estado' FROM compras c LEFT JOIN proveedores p ON p.id = c.proveedor_id " &
+            "c.total AS 'Total', IF(c.al_credito = 1, 'Crédito', 'Contado') AS 'Pago', c.estado AS 'Estado' FROM compras c LEFT JOIN proveedores p ON p.id = c.proveedor_id " &
             "WHERE c.fecha >= @d AND c.fecha < @h ORDER BY c.fecha, c.id", "@d", desde.Date, "@h", hasta.Date.AddDays(1))
+    End Function
+
+End Module
+
+''' <summary>
+''' Cuentas por pagar: lo que se le debe a cada proveedor por las compras al crédito (recibidas,
+''' no anuladas) menos lo que se le ha pagado.
+''' </summary>
+Public Module CuentasPorPagar
+
+    Private Const Comprado As String = "SELECT COALESCE(SUM(total), 0) FROM compras WHERE proveedor_id = @p AND al_credito = 1 AND estado <> 'Anulada'"
+    Private Const Pagado As String = "SELECT COALESCE(SUM(monto), 0) FROM pagos_proveedor WHERE proveedor_id = @p"
+
+    ''' <summary>Lo que se le debe al proveedor (negativo = saldo a favor de la tienda).</summary>
+    Public Function Saldo(proveedorId As Integer) As Decimal
+        Return Convert.ToDecimal(BD.Escalar("SELECT (" & Comprado & ") - (" & Pagado & ")", "@p", proveedorId))
+    End Function
+
+    ''' <summary>
+    ''' Registra un pago al proveedor. En efectivo sale del cajón de la caja abierta (como una
+    ''' salida); por transferencia o tarjeta, solo baja la deuda. No se paga más de lo que se debe.
+    ''' Devuelve lo que se sigue debiendo.
+    ''' </summary>
+    Public Function Pagar(proveedorId As Integer, monto As Decimal, metodo As String, Optional referencia As String = "") As Decimal
+        Seguridad.Exigir(Permiso.Compras, "pagar a proveedores")
+        monto = Math.Round(monto, 2, MidpointRounding.AwayFromZero)
+        If monto <= 0D Then Throw New ArgumentException("El pago debe ser mayor que cero.")
+        Dim forma As String = Ventas.MetodosPago.FirstOrDefault(Function(m) String.Equals(m, metodo, StringComparison.OrdinalIgnoreCase))
+        If forma Is Nothing Then Throw New ArgumentException("Forma de pago desconocida: " & metodo)
+        Using cn As MySqlConnection = BD.Abrir()
+            Using tx As MySqlTransaction = cn.BeginTransaction()
+                Try
+                    BD.ExigirVersionEn(cn, tx)
+                    Dim p As DataTable = BD.ConsultarEn(cn, tx, "SELECT nombre FROM proveedores WHERE id = @p FOR UPDATE", "@p", proveedorId)
+                    If p.Rows.Count = 0 Then Throw New InvalidOperationException("El proveedor no existe.")
+                    Dim nombre As String = Convert.ToString(p.Rows(0)("nombre"))
+                    Dim debe As Decimal = Convert.ToDecimal(BD.ConsultarEn(cn, tx, "SELECT (" & Comprado & ") - (" & Pagado & ") AS n", "@p", proveedorId).Rows(0)("n"))
+                    If monto > debe Then Throw New InvalidOperationException("A " & nombre & " se le deben " & ImpresorTicket.Dinero(Math.Max(0D, debe)) & ": no se puede pagar más.")
+                    Dim turno As Integer = 0
+                    If forma = "Efectivo" Then
+                        turno = Caja.TurnoAbiertoEn(cn, tx, False)
+                        If turno = 0 Then Throw New InvalidOperationException("Para pagar en efectivo desde el cajón, abra la caja.")
+                        BD.EjecutarEn(cn, tx,
+                            "INSERT INTO movimientos_caja (turno_id, fecha, tipo, monto, concepto, usuario) VALUES (@t, NOW(), 'Salida', @m, @c, @u)",
+                            "@t", turno, "@m", monto, "@c", Proveedores.Corto("Pago a " & nombre, 120), "@u", Seguridad.UsuarioActual)
+                    End If
+                    BD.EjecutarEn(cn, tx,
+                        "INSERT INTO pagos_proveedor (proveedor_id, fecha, monto, metodo, referencia, usuario, turno_id) VALUES (@p, NOW(), @m, @f, @r, @u, @t)",
+                        "@p", proveedorId, "@m", monto, "@f", forma, "@r", Proveedores.Corto(If(referencia, "").Trim(), 120), "@u", Seguridad.UsuarioActual,
+                        "@t", If(turno > 0, CObj(turno), CObj(DBNull.Value)))
+                    Seguridad.AnotarEn(cn, tx, "Pago a proveedor", nombre & ": " & ImpresorTicket.Dinero(monto) & " (" & forma.ToLowerInvariant() & ")", "")
+                    tx.Commit()
+                    Return debe - monto
+                Catch
+                    tx.Rollback()
+                    Throw
+                End Try
+            End Using
+        End Using
+    End Function
+
+    ''' <summary>Compras al crédito y pagos del proveedor, con lo que se debe después de cada uno.</summary>
+    Public Function EstadoDeCuenta(proveedorId As Integer) As DataTable
+        Dim t As DataTable = BD.Consultar(
+            "SELECT fecha AS 'Fecha', CONCAT('Compra N° ', id, IF(factura = '', '', CONCAT(' (factura ', factura, ')'))) AS 'Movimiento', " &
+            "total AS 'Cargo', CAST(NULL AS DECIMAL(12,2)) AS 'Pago', '' AS 'Forma' " &
+            "FROM compras WHERE proveedor_id = @p AND al_credito = 1 AND estado <> 'Anulada' " &
+            "UNION ALL SELECT fecha, IF(referencia = '', 'Pago', CONCAT('Pago: ', referencia)), NULL, monto, metodo " &
+            "FROM pagos_proveedor WHERE proveedor_id = @p ORDER BY 1", "@p", proveedorId)
+        t.Columns.Add("Saldo", GetType(Decimal))
+        Dim saldo As Decimal = 0D
+        For Each f As DataRow In t.Rows
+            If Not f.IsNull("Cargo") Then saldo += Convert.ToDecimal(f("Cargo"))
+            If Not f.IsNull("Pago") Then saldo -= Convert.ToDecimal(f("Pago"))
+            f("Saldo") = saldo
+        Next
+        Return t
+    End Function
+
+    ''' <summary>Lo que se le debe a cada proveedor (solo los que tienen saldo).</summary>
+    Public Function Resumen() As DataTable
+        Dim t As DataTable = BD.Consultar(
+            "SELECT p.id AS 'Id', p.nombre AS 'Proveedor', p.rtn AS 'RTN', " &
+            "(SELECT COALESCE(SUM(c.total), 0) FROM compras c WHERE c.proveedor_id = p.id AND c.al_credito = 1 AND c.estado <> 'Anulada') AS 'Comprado al crédito', " &
+            "(SELECT COALESCE(SUM(g.monto), 0) FROM pagos_proveedor g WHERE g.proveedor_id = p.id) AS 'Pagado' " &
+            "FROM proveedores p ORDER BY p.nombre")
+        t.Columns.Add("Saldo", GetType(Decimal))
+        For i As Integer = t.Rows.Count - 1 To 0 Step -1
+            Dim f As DataRow = t.Rows(i)
+            Dim s As Decimal = Convert.ToDecimal(f("Comprado al crédito")) - Convert.ToDecimal(f("Pagado"))
+            If s = 0D Then
+                t.Rows.RemoveAt(i)
+            Else
+                f("Saldo") = s
+            End If
+        Next
+        Return t
     End Function
 
 End Module
@@ -248,7 +349,28 @@ Public Module Reportes
             New KeyValuePair(Of String, DataTable)("Sin movimiento", SinMovimiento(90)),
             New KeyValuePair(Of String, DataTable)("Por cajero", PorCajero(desde, hasta)),
             New KeyValuePair(Of String, DataTable)("Libro de compras", Compras.Libro(desde, hasta)),
-            New KeyValuePair(Of String, DataTable)("Cuentas por cobrar", Credito.Antiguedad())})
+            New KeyValuePair(Of String, DataTable)("Cuentas por cobrar", Credito.Antiguedad()),
+            New KeyValuePair(Of String, DataTable)("Cuentas por pagar", CuentasPorPagar.Resumen()),
+            New KeyValuePair(Of String, DataTable)("Salidas de caja", SalidasDeCaja(desde, hasta)),
+            New KeyValuePair(Of String, DataTable)("Auditoría", Auditoria(desde, hasta))})
     End Sub
+
+    ''' <summary>Salidas de efectivo del cajón (gastos, retiros, pagos a proveedores, devoluciones de apartados).</summary>
+    Public Function SalidasDeCaja(desde As Date, hasta As Date) As DataTable
+        Seguridad.Exigir(Permiso.Reportes, "ver las salidas de caja")
+        Return BD.Consultar(
+            "SELECT fecha AS 'Fecha', turno_id AS 'Turno', monto AS 'Monto', concepto AS 'Concepto', usuario AS 'Usuario' " &
+            "FROM movimientos_caja WHERE tipo = 'Salida' AND fecha >= @d AND fecha < @h ORDER BY fecha, id",
+            "@d", desde.Date, "@h", hasta.Date.AddDays(1))
+    End Function
+
+    ''' <summary>Bitácora de auditoría (anulaciones, descuentos, cambios de precio, permisos...).</summary>
+    Public Function Auditoria(desde As Date, hasta As Date) As DataTable
+        Seguridad.Exigir(Permiso.Reportes, "ver la bitácora")
+        Return BD.Consultar(
+            "SELECT fecha AS 'Fecha', usuario AS 'Usuario', accion AS 'Acción', detalle AS 'Detalle', autorizado_por AS 'Autorizó', equipo AS 'Equipo' " &
+            "FROM bitacora WHERE fecha >= @d AND fecha < @h ORDER BY fecha, id",
+            "@d", desde.Date, "@h", hasta.Date.AddDays(1))
+    End Function
 
 End Module

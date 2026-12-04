@@ -338,6 +338,93 @@ Public Module BD
         MigrarVersion5(cn, nombreBd)
         MigrarVersion6(cn, nombreBd)
         MigrarVersion7(cn, nombreBd)
+        MigrarVersion8(cn, nombreBd)
+    End Sub
+
+    ''' <summary>Versión 8: cotizaciones, apartados y cuentas por pagar a proveedores.</summary>
+    Private Sub MigrarVersion8(cn As MySqlConnection, nombreBd As String)
+        AsegurarColumna(cn, nombreBd, "compras", "al_credito", "TINYINT(1) NOT NULL DEFAULT 0")
+        For Each sql As String In {
+            "CREATE TABLE IF NOT EXISTS cotizaciones (" &
+            "  id INT AUTO_INCREMENT PRIMARY KEY," &
+            "  fecha DATETIME NOT NULL," &
+            "  vence DATE NOT NULL," &
+            "  cliente_codigo VARCHAR(20) NULL," &
+            "  cliente_nombre VARCHAR(150) NOT NULL DEFAULT ''," &
+            "  nota VARCHAR(200) NOT NULL DEFAULT ''," &
+            "  subtotal DECIMAL(12,2) NOT NULL DEFAULT 0," &
+            "  impuesto DECIMAL(12,2) NOT NULL DEFAULT 0," &
+            "  total DECIMAL(12,2) NOT NULL DEFAULT 0," &
+            "  tasa_general DECIMAL(5,2) NOT NULL DEFAULT 0," &
+            "  tasa_especial DECIMAL(5,2) NOT NULL DEFAULT 0," &
+            "  usuario VARCHAR(80) NOT NULL DEFAULT ''," &
+            "  KEY ix_cotizaciones_fecha (fecha)" &
+            ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            "CREATE TABLE IF NOT EXISTS detalle_cotizacion (" &
+            "  id INT AUTO_INCREMENT PRIMARY KEY," &
+            "  cotizacion_id INT NOT NULL," &
+            "  producto_codigo VARCHAR(50) NOT NULL," &
+            "  descripcion VARCHAR(255) NOT NULL DEFAULT ''," &
+            "  cantidad INT NOT NULL," &
+            "  precio DECIMAL(12,2) NOT NULL," &
+            "  impuesto VARCHAR(20) NOT NULL DEFAULT 'general'," &
+            "  KEY ix_detalle_cotizacion (cotizacion_id)" &
+            ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            "CREATE TABLE IF NOT EXISTS apartados (" &
+            "  id INT AUTO_INCREMENT PRIMARY KEY," &
+            "  fecha DATETIME NOT NULL," &
+            "  vence DATE NOT NULL," &
+            "  cliente_codigo VARCHAR(20) NOT NULL," &
+            "  cliente_nombre VARCHAR(150) NOT NULL DEFAULT ''," &
+            "  total DECIMAL(12,2) NOT NULL," &
+            "  tasa_general DECIMAL(5,2) NOT NULL DEFAULT 0," &
+            "  tasa_especial DECIMAL(5,2) NOT NULL DEFAULT 0," &
+            "  estado VARCHAR(12) NOT NULL DEFAULT 'Pendiente'," &
+            "  usuario VARCHAR(80) NOT NULL DEFAULT ''," &
+            "  venta_id INT NULL," &
+            "  cerrado DATETIME NULL," &
+            "  motivo VARCHAR(200) NOT NULL DEFAULT ''," &
+            "  KEY ix_apartados_estado (estado, id)," &
+            "  KEY ix_apartados_cliente (cliente_codigo)," &
+            "  KEY ix_apartados_venta (venta_id)" &
+            ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            "CREATE TABLE IF NOT EXISTS detalle_apartado (" &
+            "  id INT AUTO_INCREMENT PRIMARY KEY," &
+            "  apartado_id INT NOT NULL," &
+            "  producto_codigo VARCHAR(50) NOT NULL," &
+            "  descripcion VARCHAR(255) NOT NULL DEFAULT ''," &
+            "  cantidad INT NOT NULL," &
+            "  precio DECIMAL(12,2) NOT NULL," &
+            "  impuesto VARCHAR(20) NOT NULL DEFAULT 'general'," &
+            "  controla_stock TINYINT(1) NOT NULL DEFAULT 1," &
+            "  KEY ix_detalle_apartado (apartado_id)" &
+            ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            "CREATE TABLE IF NOT EXISTS abonos_apartado (" &
+            "  id INT AUTO_INCREMENT PRIMARY KEY," &
+            "  apartado_id INT NOT NULL," &
+            "  fecha DATETIME NOT NULL," &
+            "  monto DECIMAL(12,2) NOT NULL," &
+            "  metodo VARCHAR(20) NOT NULL DEFAULT ''," &
+            "  referencia VARCHAR(120) NOT NULL DEFAULT ''," &
+            "  usuario VARCHAR(80) NOT NULL DEFAULT ''," &
+            "  turno_id INT NULL," &
+            "  KEY ix_abonos_apartado (apartado_id)" &
+            ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            "CREATE TABLE IF NOT EXISTS pagos_proveedor (" &
+            "  id INT AUTO_INCREMENT PRIMARY KEY," &
+            "  proveedor_id INT NOT NULL," &
+            "  fecha DATETIME NOT NULL," &
+            "  monto DECIMAL(12,2) NOT NULL," &
+            "  metodo VARCHAR(20) NOT NULL DEFAULT ''," &
+            "  referencia VARCHAR(120) NOT NULL DEFAULT ''," &
+            "  usuario VARCHAR(80) NOT NULL DEFAULT ''," &
+            "  turno_id INT NULL," &
+            "  KEY ix_pagos_proveedor (proveedor_id, fecha)" &
+            ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"}
+            Using cmd As New MySqlCommand(sql, cn)
+                cmd.ExecuteNonQuery()
+            End Using
+        Next
     End Sub
 
     ''' <summary>Versión 7: crédito a clientes (límite y cuenta con cargos y abonos).</summary>
@@ -583,7 +670,7 @@ Public Module BD
     ''' Versión de las reglas de la base. Sube cuando un cambio hace que un programa más viejo
     ''' guarde datos mal (por ejemplo, ventas sin revisar en el servidor).
     ''' </summary>
-    Public Const VersionEsquema As Integer = 7
+    Public Const VersionEsquema As Integer = 8
 
     Private Const MensajeVersionVieja As String =
         "Este programa es más viejo que la base de datos (otra computadora ya se actualizó). Instale la versión nueva en esta computadora."
