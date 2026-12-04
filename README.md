@@ -15,7 +15,7 @@ Pensado para una tienda pequeña: se vende con lector de código de barras, se i
 | [Base de datos](docs/base-de-datos.md) | Diagrama, tablas y migraciones |
 | [Seguridad](docs/seguridad.md) | Permisos, contraseñas y modelo de amenazas |
 | [Facturación con CAI](docs/facturacion.md) | Facturas del SAR (Honduras): CAI, numeración, ISV 15/18 % y exentos |
-| [Pruebas](docs/pruebas.md) | Las 142 pruebas automáticas y cómo correrlas |
+| [Pruebas](docs/pruebas.md) | Las 164 pruebas automáticas y cómo correrlas |
 | [Cambios](CHANGELOG.md) | Qué cambió en cada versión |
 
 ## Capturas
@@ -34,18 +34,20 @@ Pensado para una tienda pequeña: se vende con lector de código de barras, se i
 | --- | --- |
 | **Inicio** | Panel con lo vendido hoy (y comparación con ayer), tickets, ticket promedio, estado de la caja, gráfico de los últimos 7 días, productos por agotarse, más vendidos del mes y últimas ventas. |
 | **Ventas** | Carrito con lector USB, cámara del celular o búsqueda por nombre. Descuento, impuesto, **formas de pago (efectivo, tarjeta, transferencia)**, cálculo de cambio, ticket térmico (ESC/POS o Windows) y apertura de cajón. Valida stock al agregar y al cobrar. |
-| **Caja** | Apertura de turno con fondo inicial, **entradas y salidas de efectivo**, efectivo esperado en tiempo real, **cierre con arqueo** (sobrante/faltante) y corte de caja impreso. Historial de turnos con reimpresión. |
+| **Caja** | **Varias cajas a la vez**, cada una con su turno. Apertura con fondo inicial, **entradas y salidas de efectivo**, efectivo esperado en tiempo real, **cierre con conteo por billetes y monedas** (sobrante/faltante, fondo para el turno siguiente y retiro) y corte de caja impreso. Historial de turnos con reimpresión. |
 | **Productos** | Alta, edición y baja; código de barras; etiquetas con código de barras; tipo de impuesto (ISV 15 %, 18 % o exento). |
 | **Inventario** | Existencias con filtros (con stock, bajo mínimo, agotados), valor del inventario, **entrada de mercadería**, **ajuste por conteo físico** y **movimientos** (kardex) por producto. |
 | **Clientes / Categorías** | Mantenimiento de clientes y categorías. |
-| **Historial de ventas** | Ventas por rango de fechas con detalle, totales por forma de pago, reimpresión, exportación a Excel (CSV) y **anulación de ventas** (devuelve el stock y queda registrada). |
-| **Facturación** | **Facturas con CAI del SAR (Honduras)**: número de 16 dígitos sin saltos ni repetidos aunque cobren varias cajas, desglose de ISV 15 % y 18 % e importe exento, total en letras, avisos de CAI por vencer o por agotarse y libro de ventas en CSV. Preparado para agregar otros países. |
-| **Usuarios** | Administradores y empleados; claves cifradas con PBKDF2 y cambio de clave obligatorio en el primer ingreso. Los empleados no ven la administración. |
+| **Historial de ventas** | Ventas por rango de fechas con detalle, totales por forma de pago, reimpresión, exportación a Excel (CSV), **devoluciones parciales** (vuelven al stock o salen dañadas; el efectivo sale de la caja) y **anulación de ventas** (devuelve el stock y queda registrada). |
+| **Facturación** | **Facturas y notas de crédito con CAI del SAR (Honduras)**, cada una con su rango: número de 16 dígitos sin saltos ni repetidos aunque cobren varias cajas, desglose de ISV 15 % y 18 %, importe exento y exonerado (clientes exentos), total en letras, avisos de CAI por vencer o por agotarse y **libro de ventas en Excel** (libro, resumen del ISV por mes y control de numeración). Preparado para agregar otros países. |
+| **Usuarios** | Roles **Administrador, Supervisor, Cajero, Inventario y Contador** con permisos que se pueden cambiar; **PIN de autorización** para supervisores; claves cifradas con PBKDF2 y cambio de clave obligatorio en el primer ingreso. Cada rol ve solo lo que puede usar. |
 | **Configuración** | Datos del negocio, moneda, impuesto, descuento, impresora de tickets, papel de 58/80 mm, conexión MySQL y lector con celular. |
 
 ## Seguridad
 
-- **Permisos revisados en la base de datos, no solo en pantalla.** Antes de anular una venta, ajustar stock, cambiar productos, categorías, usuarios o configuración, el sistema vuelve a leer el rol del usuario en MySQL. Un botón oculto no se puede "saltar", y un administrador que pasa a empleado o es desactivado pierde el permiso en ese momento.
+- **Permisos revisados en la base de datos, no solo en pantalla.** Antes de vender, anular, devolver, ajustar stock, cambiar productos, categorías, usuarios o configuración, el sistema vuelve a leer el rol del usuario y sus permisos en MySQL. Un botón oculto no se puede "saltar", y a quien le quitan un permiso o lo desactivan lo pierde en ese momento.
+- **Autorización con PIN.** Un cajero no da descuentos, ni saca efectivo, ni anula, ni devuelve por su cuenta: un supervisor lo autoriza en esa caja con su usuario y su PIN, y queda anotado.
+- **Bitácora encadenada.** Cada anotación lleva la huella de la anterior: si alguien cambia o borra anotaciones directo en la base, el sistema lo detecta.
 - **El stock nunca cambia sin rastro.** Si un administrador edita el stock de un producto, la diferencia queda en el kardex como "Ajuste".
 - **Sin usuario `root`.** Si la primera vez el programa se conecta como `root` a un MySQL local, crea el usuario `pos_app` con una clave aleatoria y permisos solo sobre la base del sistema (no puede borrar la base, ver otras bases ni crear usuarios), y desde ese momento trabaja con él. La clave se guarda cifrada con DPAPI para el usuario de Windows.
 - **Bloqueo por intentos fallidos.** Tras 5 contraseñas incorrectas seguidas, el usuario queda bloqueado 5 minutos (un administrador puede desbloquearlo antes activándolo en Usuarios).
@@ -54,12 +56,17 @@ Pensado para una tienda pequeña: se vende con lector de código de barras, se i
 - **Sin claves de fábrica.** No hay usuarios de demostración: el primer administrador se crea en el primer uso.
 - **Ventas a prueba de cortes.** Una venta no se guarda dos veces aunque se pulse Cobrar otra vez, y dos cajas a la vez nunca venden más stock del que hay.
 
-| Acción | Empleado | Administrador |
-| --- | :---: | :---: |
-| Vender, abrir y cerrar caja, registrar clientes y entradas de mercadería | ✓ | ✓ |
-| Crear o modificar productos y categorías, eliminar clientes | | ✓ |
-| Ajustar stock, anular ventas, ver el historial | | ✓ |
-| Administrar usuarios y configuración | | ✓ |
+| Acción | Cajero | Supervisor | Inventario | Contador | Administrador |
+| --- | :---: | :---: | :---: | :---: | :---: |
+| Vender, abrir y cerrar caja | ✓ | ✓ | ✓ | | ✓ |
+| Descuentos y salidas de efectivo | con PIN de un supervisor | ✓ | | | ✓ |
+| Anular ventas y devolver | | ✓ | | | ✓ |
+| Productos, categorías y ajustes de stock | | | ✓ | | ✓ |
+| Historial de ventas | | ✓ | | ✓ | ✓ |
+| Facturación y libro de ventas | | | | ✓ | ✓ |
+| Usuarios, permisos, configuración y copias | | | | | ✓ |
+
+Los permisos de cada rol se cambian en **Usuarios → Permisos por rol**.
 
 > Como es un programa de escritorio que se conecta directo a MySQL, quien tenga acceso de administrador a Windows y a MySQL siempre podrá cambiar los datos. Estas medidas protegen contra errores y abusos desde el propio programa.
 
@@ -122,7 +129,7 @@ El programa queda en `Proyecto Sistema de Venta/bin/Release/`. El flujo de GitHu
 
 ### Pruebas automáticas
 
-El proyecto `Pruebas/` (MSTest) tiene 142 pruebas:
+El proyecto `Pruebas/` (MSTest) tiene 164 pruebas:
 
 | Qué se prueba | Ejemplos |
 | --- | --- |
@@ -133,6 +140,8 @@ El proyecto `Pruebas/` (MSTest) tiene 142 pruebas:
 | **MySQL** | la venta descuenta stock y anota el kardex, sin stock no se guarda nada, anular devuelve el stock, un empleado no puede anular ni ajustar, el rol se lee de la base |
 | **Concurrencia** | varias cajas venden el último artículo a la vez y solo una lo logra; muchas ventas a la vez dejan el stock igual al kardex; cerrar la caja mientras se vende deja un corte que cuadra; varias computadoras abren la caja a la vez y solo se abre un turno |
 | **Ventas y caja** | cobrar dos veces la misma venta no la duplica; anular tras el cierre no cambia el corte y devuelve el efectivo en el turno abierto |
+| **Roles, cajas y devoluciones** | un cajero no ajusta stock ni anula, un supervisor autoriza con su PIN, la bitácora encadenada nota cambios y borrados, cada caja tiene su turno, las devoluciones parciales devuelven stock y efectivo y emiten nota de crédito con su propio rango |
+| **Excel** | el libro de ventas .xlsx tiene sus hojas, números y fechas reales y no ejecuta fórmulas |
 | **Facturación** | números seguidos sin huecos con 12 cajas a la vez, una venta fallida no gasta número, CAI vencido o agotado rechaza la venta, anular marca la factura, restaurar una copia vieja no repite números, la factura cabe en 58 mm |
 | **Copias** | copiar y restaurar deja los datos iguales; un archivo ajeno se rechaza; se conservan solo las últimas N |
 

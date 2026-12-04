@@ -168,7 +168,7 @@ Public Class PantallaCaja
             Dim d = Function(v As Decimal) ImpresorTicket.Dinero(v)
             ' Arqueo ciego: un empleado no ve cuánto efectivo debería haber, así cuenta lo que hay
             ' de verdad y no lo que espera encontrar. El administrador lo ve todo.
-            Dim ciego As Boolean = Not Seguridad.EsAdministrador
+            Dim ciego As Boolean = Not Seguridad.Puede(Permiso.VerEsperado)
             If abierta AndAlso ciego Then
                 Dim r As ResumenTurno = Caja.Resumen(_turno)
                 _estado.Text = "Turno N° " & r.Id.ToString("0000") & " abierto el " & r.Abierto.ToString("dd/MM/yyyy 'a las' HH:mm") & " por " & r.UsuarioApertura
@@ -258,7 +258,16 @@ Public Class PantallaCaja
 
     Private Sub AbrirCaja(sender As Object, e As EventArgs)
         Dim nada As String = ""
-        Dim monto As Decimal? = Ui.PedirMonto(Me, "Abrir caja", "¿Con cuánto efectivo empieza la caja (fondo de cambio)?", nada, False, "0")
+        Dim sugerido As Decimal = 0D
+        Try
+            sugerido = Caja.FondoSugerido()
+        Catch ex As Exception
+            BD.Registrar(ex)
+        End Try
+        Dim monto As Decimal? = Ui.PedirMonto(Me, "Abrir " & Caja.NombreCajaActual,
+            "¿Con cuánto efectivo empieza la caja (fondo de cambio)?" &
+            If(sugerido > 0, " El cierre anterior dejó " & ImpresorTicket.Dinero(sugerido) & ".", ""),
+            nada, False, sugerido.ToString("0.##", Globalization.CultureInfo.CurrentCulture))
         If Not monto.HasValue Then Return
         Try
             Caja.Abrir(monto.Value)
@@ -286,7 +295,7 @@ Public Class PantallaCaja
         Try
             Dim autorizacion As Autorizacion = Nothing
             If tipo = Caja.Salida Then
-                If Seguridad.EsAdministrador Then
+                If Seguridad.PuedeSinAutorizacion(Seguridad.AccionSalidaEfectivo) Then
                     Dim r As ResumenTurno = Caja.Resumen(_turno)
                     If monto.Value > r.Esperado AndAlso
                        Not Util.Confirmar("La salida (" & ImpresorTicket.Dinero(monto.Value) & ") es mayor que el efectivo esperado en caja (" &
@@ -313,14 +322,15 @@ Public Class PantallaCaja
             Util.Advertir(BD.MensajeError(ex), "Cerrar caja")
             Return
         End Try
-        Dim nota As String = ""
-        Dim ciego As Boolean = Not Seguridad.EsAdministrador
-        Dim contado As Decimal? = Ui.PedirMonto(Me, "Cerrar caja",
-            "Cuente el efectivo del cajón y escriba el total." &
-            If(ciego, " Cuente billete por billete: el sistema compara su conteo con lo esperado al cerrar.",
+        Dim ciego As Boolean = Not Seguridad.Puede(Permiso.VerEsperado)
+        Dim conteo As Ui.ConteoEfectivo = Ui.ContarEfectivo(Me,
+            "Escriba cuántos billetes y monedas hay de cada valor." &
+            If(ciego, " El sistema compara su conteo con lo esperado al cerrar.",
                       " Debería haber " & ImpresorTicket.Dinero(r.Esperado) & "."),
-            nota, True, "", "Nota del cierre (opcional)")
-        If Not contado.HasValue Then Return
+            r.MontoInicial)
+        If conteo Is Nothing Then Return
+        Dim contado As Decimal? = conteo.Contado
+        Dim nota As String = conteo.Nota
 
         If ciego Then
             If Not Util.Confirmar("Contó " & ImpresorTicket.Dinero(contado.Value) & " en efectivo. Después de cerrar no se puede cambiar." &
@@ -332,7 +342,8 @@ Public Class PantallaCaja
             If Not Util.Confirmar(texto & vbCrLf & vbCrLf & "¿Cerrar el turno ahora?", "Cerrar caja", "Cerrar caja") Then Return
         End If
         Try
-            Dim final As ResumenTurno = Caja.Cerrar(contado.Value, nota, If(ciego, CType(Nothing, Decimal?), r.Esperado))
+            Dim final As ResumenTurno = Caja.Cerrar(contado.Value, nota, If(ciego, CType(Nothing, Decimal?), r.Esperado),
+                                                    conteo.Fondo, conteo.Conteo)
             ' Copia de seguridad al cerrar el día, en segundo plano (si falla, queda en el registro).
             Task.Run(Sub()
                          Try

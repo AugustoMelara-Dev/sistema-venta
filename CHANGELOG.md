@@ -4,6 +4,25 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 
 ## [Sin publicar]
 
+### Roles, varias cajas y devoluciones (lote 2 del plan completo)
+
+- **Roles con permisos.** Además de Administrador hay Supervisor, Cajero (antes "Empleado"), Inventario y Contador. Cada rol tiene permisos (vender, dar descuentos, sacar efectivo, anular, devolver, ver el efectivo esperado, autorizar, inventario, eliminar clientes, reportes, facturación, compras, crédito) en la tabla `roles_permisos`; el administrador los cambia en **Usuarios → Permisos por rol**. El administrador siempre puede todo. Los permisos se revisan en la base al hacer cada cosa, no solo en la pantalla, y el menú muestra solo lo que cada rol puede usar.
+- **PIN de autorización.** Un supervisor (o quien tenga permiso de autorizar y de hacer esa acción) autoriza descuentos, salidas de efectivo, anulaciones y devoluciones en la caja de otro con su usuario y su PIN de 4 a 8 números (o su contraseña). Se pone en **Usuarios → PIN de autorización**. Los intentos fallidos bloquean igual que al iniciar sesión.
+- **La sesión sigue al usuario por su número**, no por su nombre: si un administrador le cambia el nombre, no se confunde con otro.
+- **Bitácora encadenada.** Cada anotación lleva la huella (SHA-256) de la anterior. **Usuarios → Bitácora** avisa si alguien cambió, agregó o borró anotaciones directo en la base.
+- **Varias cajas.** Cada computadora es una caja (tabla `cajas`, se asigna sola por el nombre del equipo) con su propio turno: se pueden tener varias cajas abiertas a la vez y cada corte es de su caja. `Caja.ResumenDelDia` suma todas las cajas de un día.
+- **Cierre con conteo por billetes y monedas**, y cuánto se deja de fondo para el turno siguiente (el resto es el retiro). El próximo turno propone ese fondo al abrir. El corte impreso muestra la caja, el conteo, el fondo y el retiro.
+- **Devoluciones parciales** desde el Historial de ventas: se elige cuántas unidades de cada producto y si vuelven al inventario (o salen dañadas). Se devuelve con la misma forma de pago; en efectivo sale de la caja abierta y se descuenta en su corte. No se puede devolver más de lo vendido y un reintento no la registra dos veces.
+- **Notas de crédito (SAR, tipo 06).** Con facturación fiscal, cada devolución emite una nota de crédito con su propio CAI y rango (se registra en Facturación eligiendo "Notas de crédito"), que indica la factura que modifica. Una venta puede tener varias.
+- **Anular** una factura fiscal solo se puede el mismo día; después se hace una devolución. Una venta con devoluciones ya no se anula.
+- **Clientes exentos de ISV** (orden de compra exenta, constancia o registro): se marcan en Clientes; al venderles, la caja pide el número del documento y todo va exento; en la factura sale como importe exonerado, con el número de la orden de compra exenta. El servidor revisa que el cliente esté marcado como exento.
+- Con facturación fiscal, una venta de L 10,000 o más debe llevar el RTN o el documento del cliente (ajuste `fiscal.monto_identificar`).
+- **Libro de ventas en Excel (.xlsx)**, sin instalar nada: hojas con el libro (facturas y notas de crédito), el resumen para la declaración del ISV por mes (las notas restan) y el control de numeración (emitidos, anulados con sus números y sin usar por cada CAI). Sigue disponible en .csv.
+- **Cola de impresión.** Si un comprobante no se imprime (impresora apagada, sin papel), queda guardado en la base y la barra de abajo avisa "N comprobantes sin imprimir": con un clic se imprimen. El cajón se abre aparte, así el cambio se entrega aunque el ticket no salga.
+- Las copias de seguridad incluyen roles, cajas y devoluciones. Restaurar una copia vieja que no los tenía deja los permisos y las cajas como están.
+- Versión de la base 3.
+- 22 pruebas nuevas (164 en total).
+
 ### Seguridad del cobro (lote 1 del plan completo)
 
 - **El servidor revisa y recalcula cada venta.** Dentro de la misma transacción vuelve a leer el precio y el tipo de impuesto de cada producto (bloqueándolo), toma el descuento y las tasas de la tabla `ajustes` y recalcula subtotal, descuento, impuesto, total y cambio. Si algo no coincide con lo que mostró la caja, la venta se rechaza sin guardar nada. Si cambió un precio, la caja pone los precios nuevos en el carrito y pide cobrar de nuevo.

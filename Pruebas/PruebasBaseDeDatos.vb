@@ -1228,4 +1228,399 @@ Public Class PruebasBaseDeDatos
         Assert.AreEqual("jefe", Seguridad.Autorizar("jefe", "clave-del-jefe", Seguridad.AccionDescuento).Administrador)
     End Sub
 
+    ' ------------------------------------------------------------------ roles y permisos (versión 3)
+
+    Private Shared Sub Usuario(codigo As String, nombre As String, rol As String)
+        BD.Ejecutar("INSERT IGNORE INTO usuarios (codigo, nombre, clave_hash, tipo) VALUES (@c, @n, @h, @t)",
+                    "@c", codigo, "@n", nombre, "@h", Seguridad.CrearHash("clave-de-" & nombre), "@t", rol)
+    End Sub
+
+    <TestMethod>
+    Public Sub CadaRolNaceConSusPermisos()
+        CollectionAssert.AreEquivalent(Roles.PorOmision(Roles.Cajero), Seguridad.PermisosDeRol(Roles.Cajero))
+        CollectionAssert.AreEquivalent(Roles.PorOmision(Roles.Supervisor), Seguridad.PermisosDeRol(Roles.Supervisor))
+        Assert.AreEqual(Permiso.Todos.Count, Seguridad.PermisosDeRol(Roles.Administrador).Count)
+        ' Volver a migrar no devuelve un permiso que el administrador quitó.
+        Seguridad.GuardarPermisos(Roles.Contador, Roles.PorOmision(Roles.Contador).Where(Function(p) p <> Permiso.Credito))
+        Try
+            BD.AsegurarEsquema()
+            Assert.IsFalse(Seguridad.PermisosDeRol(Roles.Contador).Contains(Permiso.Credito))
+        Finally
+            Seguridad.UsuarioActual = "admin"
+            Seguridad.TipoActual = "Administrador"
+            Seguridad.GuardarPermisos(Roles.Contador, Roles.PorOmision(Roles.Contador))
+        End Try
+    End Sub
+
+    <TestMethod>
+    Public Sub UnCajeroNoTocaElInventario_ElDeInventarioSi()
+        Dim codigo As String = NuevoProducto(5)
+        Usuario("UR201", "bodega", Roles.Inventario)
+        Seguridad.UsuarioActual = "cajero"
+        Seguridad.TipoActual = Roles.Cajero
+        Assert.IsFalse(Seguridad.Puede(Permiso.Inventario))
+        Assert.ThrowsException(Of UnauthorizedAccessException)(Sub() Seguridad.Exigir(Permiso.Inventario, "ajustar el stock"))
+        Seguridad.UsuarioActual = "bodega"
+        Seguridad.TipoActual = Roles.Inventario
+        Assert.IsTrue(Seguridad.Puede(Permiso.Inventario))
+        Seguridad.Exigir(Permiso.Inventario, "ajustar el stock")
+        ' El rol se revisa en la base: si la pantalla cree que es de inventario pero es cajero, no pasa.
+        Seguridad.UsuarioActual = "cajero"
+        Seguridad.TipoActual = Roles.Inventario
+        Assert.ThrowsException(Of UnauthorizedAccessException)(Sub() Seguridad.Exigir(Permiso.Inventario, "ajustar el stock"))
+    End Sub
+
+    <TestMethod>
+    Public Sub UnContadorNoVende()
+        Usuario("UR202", "contadora", Roles.Contador)
+        Dim codigo As String = NuevoProducto(5)
+        Seguridad.UsuarioActual = "contadora"
+        Seguridad.TipoActual = Roles.Contador
+        Assert.ThrowsException(Of UnauthorizedAccessException)(Function() Ventas.Guardar(Venta(codigo, 1, 100D), ""))
+        Assert.AreEqual(5, Stock(codigo))
+    End Sub
+
+    <TestMethod>
+    Public Sub UnSupervisorAutorizaConSuPin_UnCajeroNo()
+        Usuario("UR203", "supervisora", Roles.Supervisor)
+        Dim codigoSup As String = "UR203"
+        Seguridad.CambiarPin(codigoSup, "4321")
+        ' Con el PIN o con la contraseña.
+        Assert.AreEqual("supervisora", Seguridad.Autorizar("supervisora", "4321", Seguridad.AccionDescuento).Administrador)
+        Assert.AreEqual("supervisora", Seguridad.Autorizar("supervisora", "clave-de-supervisora", Seguridad.AccionSalidaEfectivo).Administrador)
+        ' Un cajero no autoriza aunque sepa su propia clave.
+        Assert.ThrowsException(Of UnauthorizedAccessException)(Function() Seguridad.Autorizar("cajero", "clave-del-cajero", Seguridad.AccionDescuento))
+        ' Un PIN de letras o muy corto no se acepta.
+        Assert.ThrowsException(Of ArgumentException)(Sub() Seguridad.CambiarPin(codigoSup, "12"))
+        Assert.ThrowsException(Of ArgumentException)(Sub() Seguridad.CambiarPin(codigoSup, "abcd"))
+        ' Un cajero no puede cambiar el PIN de otro.
+        Seguridad.UsuarioActual = "cajero"
+        Seguridad.TipoActual = Roles.Cajero
+        Assert.ThrowsException(Of UnauthorizedAccessException)(Sub() Seguridad.CambiarPin(codigoSup, "9999"))
+        ' Si al supervisor le quitan el permiso de descuentos, ya no los autoriza.
+        Seguridad.UsuarioActual = "admin"
+        Seguridad.TipoActual = "Administrador"
+        Dim antes As List(Of String) = Seguridad.PermisosDeRol(Roles.Supervisor)
+        Seguridad.GuardarPermisos(Roles.Supervisor, antes.Where(Function(p) p <> Permiso.Descontar))
+        Try
+            Assert.ThrowsException(Of UnauthorizedAccessException)(Function() Seguridad.Autorizar("supervisora", "4321", Seguridad.AccionDescuento))
+        Finally
+            Seguridad.GuardarPermisos(Roles.Supervisor, antes)
+        End Try
+    End Sub
+
+    <TestMethod>
+    Public Sub UnSupervisorDescuentaSinPedirAutorizacion()
+        Usuario("UR204", "jefa", Roles.Supervisor)
+        Dim codigo As String = NuevoProducto(5)
+        Seguridad.UsuarioActual = "jefa"
+        Seguridad.TipoActual = Roles.Supervisor
+        Assert.IsTrue(Seguridad.PuedeSinAutorizacion(Seguridad.AccionDescuento))
+        Dim t As DatosTicket = Venta(codigo, 1, 100D)
+        t.DescuentoPorc = 15D
+        Totalizar(t)
+        Dim numero As Integer = Ventas.Guardar(t, "")
+        Assert.AreEqual("jefa", Convert.ToString(BD.Escalar("SELECT descuento_autorizado_por FROM ventas WHERE id = @id", "@id", numero)))
+    End Sub
+
+    <TestMethod>
+    Public Sub LaSesionSigueAlUsuarioAunqueLeCambienElNombre()
+        Usuario("UR205", "pedro", Roles.Cajero)
+        Dim id As Integer = Convert.ToInt32(BD.Escalar("SELECT id FROM usuarios WHERE codigo = 'UR205'"))
+        Seguridad.IniciarSesion(id, "pedro", Roles.Cajero)
+        Assert.AreEqual(id, Seguridad.UsuarioId)
+        BD.Ejecutar("UPDATE usuarios SET nombre = 'pedro.luis' WHERE codigo = 'UR205'")
+        Dim codigo As String = NuevoProducto(5)
+        Dim numero As Integer = Ventas.Guardar(Venta(codigo, 1, 100D), "")
+        Assert.AreEqual("pedro.luis", Seguridad.UsuarioActual)
+        ' Otro usuario que tome el nombre viejo no hereda la sesión.
+        Usuario("UR206", "pedro", Roles.Administrador)
+        Seguridad.IniciarSesion(id, "pedro.luis", Roles.Cajero)
+        BD.Ejecutar("UPDATE usuarios SET activo = 0 WHERE codigo = 'UR205'")
+        Assert.ThrowsException(Of UnauthorizedAccessException)(Function() Ventas.Guardar(Venta(codigo, 1, 100D), ""))
+        BD.Ejecutar("UPDATE usuarios SET activo = 0 WHERE codigo = 'UR206'")
+    End Sub
+
+    ' ------------------------------------------------------------------ bitácora encadenada
+
+    <TestMethod>
+    Public Sub LaBitacoraNotaSiAlguienLaCambiaOBorra()
+        Seguridad.Anotar("Prueba", "uno", "")
+        Seguridad.Anotar("Prueba", "dos", "")
+        Seguridad.Anotar("Prueba", "tres", "")
+        Assert.IsNull(Seguridad.VerificarBitacora())
+        Dim id As Integer = Convert.ToInt32(BD.Escalar("SELECT id FROM bitacora WHERE accion = 'Prueba' AND detalle = 'dos' ORDER BY id DESC LIMIT 1"))
+        BD.Ejecutar("UPDATE bitacora SET detalle = 'otro' WHERE id = @id", "@id", id)
+        StringAssert.Contains(Seguridad.VerificarBitacora(), "cambiada")
+        BD.Ejecutar("UPDATE bitacora SET detalle = 'dos' WHERE id = @id", "@id", id)
+        Assert.IsNull(Seguridad.VerificarBitacora())
+        ' Borrar una del medio o la última también se nota.
+        Dim respaldo As DataTable = BD.Consultar("SELECT * FROM bitacora WHERE id = @id", "@id", id)
+        BD.Ejecutar("DELETE FROM bitacora WHERE id = @id", "@id", id)
+        StringAssert.Contains(Seguridad.VerificarBitacora(), "borró")
+        Dim f As DataRow = respaldo.Rows(0)
+        BD.Ejecutar("INSERT INTO bitacora (id, fecha, usuario, accion, detalle, autorizado_por, equipo, anterior, huella) " &
+                    "VALUES (@id, @f, @u, @a, @d, @p, @e, @ant, @h)", "@id", f("id"), "@f", f("fecha"), "@u", f("usuario"),
+                    "@a", f("accion"), "@d", f("detalle"), "@p", f("autorizado_por"), "@e", f("equipo"), "@ant", f("anterior"), "@h", f("huella"))
+        Assert.IsNull(Seguridad.VerificarBitacora())
+        Dim ultima As Integer = Convert.ToInt32(BD.Escalar("SELECT MAX(id) FROM bitacora"))
+        respaldo = BD.Consultar("SELECT * FROM bitacora WHERE id = @id", "@id", ultima)
+        BD.Ejecutar("DELETE FROM bitacora WHERE id = @id", "@id", ultima)
+        Try
+            StringAssert.Contains(Seguridad.VerificarBitacora(), "últimas")
+        Finally
+            f = respaldo.Rows(0)
+            BD.Ejecutar("INSERT INTO bitacora (id, fecha, usuario, accion, detalle, autorizado_por, equipo, anterior, huella) " &
+                        "VALUES (@id, @f, @u, @a, @d, @p, @e, @ant, @h)", "@id", f("id"), "@f", f("fecha"), "@u", f("usuario"),
+                        "@a", f("accion"), "@d", f("detalle"), "@p", f("autorizado_por"), "@e", f("equipo"), "@ant", f("anterior"), "@h", f("huella"))
+        End Try
+        Assert.IsNull(Seguridad.VerificarBitacora())
+    End Sub
+
+    <TestMethod>
+    Public Sub DosCajasAnotanALaVezSinRomperLaCadena()
+        Dim bien As Integer = EnParalelo(8, Sub(i) Seguridad.Anotar("Paralelo", "anotación " & i.ToString(), ""))
+        Assert.AreEqual(8, bien)
+        Assert.IsNull(Seguridad.VerificarBitacora())
+    End Sub
+
+    ' ------------------------------------------------------------------ varias cajas
+
+    <TestMethod>
+    Public Sub CadaCajaTieneSuTurno_YElCorteDelDiaLasSuma()
+        CajaNueva(100D)
+        Dim codigo As String = NuevoProducto(20)
+        Ventas.Guardar(Venta(codigo, 1, 100D), "")
+        BD.Ejecutar("INSERT IGNORE INTO cajas (id, nombre, equipo) VALUES (2, 'Caja 2', 'OTRA-PC')")
+        Caja.UsarCaja(2, "Caja 2")
+        Try
+            If Caja.TurnoAbiertoId() > 0 Then Caja.Cerrar(0D, "Cierre previo de la prueba")
+            Assert.AreEqual(0, Caja.TurnoAbiertoId())
+            Caja.Abrir(50D)
+            Dim turno2 As Integer = Caja.TurnoAbiertoId()
+            Ventas.Guardar(Venta(codigo, 2, 100D), "")
+            Dim r2 As ResumenTurno = Caja.Resumen(turno2)
+            Assert.AreEqual(2, r2.CajaId)
+            Assert.AreEqual(50D + 230D, r2.Esperado)
+            ' Cerrar la caja 2 dejando 50 de fondo: se retira el resto y el próximo turno lo sugiere.
+            Dim texto As String = ""
+            Dim contado As Decimal = Caja.SumarConteo(New Dictionary(Of Decimal, Integer) From {{200D, 1}, {50D, 1}, {20D, 1}, {10D, 1}}, texto)
+            Assert.AreEqual(280D, contado)
+            Assert.AreEqual("200x1; 50x1; 20x1; 10x1", texto)
+            Assert.ThrowsException(Of ArgumentException)(Function() Caja.Cerrar(contado, "", Nothing, 300D, texto))
+            Dim cierre As ResumenTurno = Caja.Cerrar(contado, "", Nothing, 50D, texto)
+            Assert.AreEqual(230D, cierre.Retiro)
+            Assert.AreEqual(50D, Caja.FondoSugerido())
+            Assert.AreEqual(texto, cierre.Conteo)
+        Finally
+            Caja.UsarCaja(1, "Caja 1")
+        End Try
+        ' La caja 1 sigue abierta con su venta.
+        Assert.IsTrue(Caja.TurnoAbiertoId() > 0)
+        Dim dia As ResumenTurno = Caja.ResumenDelDia(Date.Today)
+        Assert.IsTrue(dia.TotalVentas >= 115D + 230D)
+    End Sub
+
+    ' ------------------------------------------------------------------ devoluciones y notas de crédito
+
+    Private Shared Function Linea(numero As Integer, codigo As String) As Integer
+        Return Convert.ToInt32(BD.Escalar("SELECT id FROM detalle_venta WHERE venta_id = @v AND producto_codigo = @c", "@v", numero, "@c", codigo))
+    End Function
+
+    <TestMethod>
+    Public Sub UnaDevolucionParcial_DevuelveStockYSaleDeLaCaja()
+        CajaNueva(500D)
+        Dim a As String = NuevoProducto(10)
+        Dim b As String = NuevoProducto(10, 50D)
+        Dim t As DatosTicket = Venta(a, 3, 100D)
+        t.Lineas.Add(New LineaVenta() With {.Codigo = b, .Descripcion = "Otro", .Cantidad = 2, .Precio = 50D})
+        Totalizar(t)
+        Dim numero As Integer = Ventas.Guardar(t, "")            ' 400 + 15 % = 460
+        Dim r As ResultadoDevolucion = Devoluciones.Registrar(numero,
+            {New LineaDevolucion() With {.DetalleId = Linea(numero, a), .Cantidad = 1},
+             New LineaDevolucion() With {.DetalleId = Linea(numero, b), .Cantidad = 2, .AlStock = False}}, "No le quedó")
+        Assert.AreEqual(230D, r.Total)                           ' (100 + 100) + 15 %
+        Assert.IsNull(r.NotaCredito)
+        Assert.AreEqual(8, Stock(a))                             ' 10 - 3 + 1
+        Assert.AreEqual(8, Stock(b))                             ' dañados: no vuelven
+        Dim corte As ResumenTurno = Caja.Resumen(Caja.TurnoAbiertoId())
+        Assert.AreEqual(500D + 460D - 230D, corte.Esperado)
+        Assert.AreEqual(1, corte.CantidadDevoluciones)
+        ' No se devuelve más de lo vendido, y con devoluciones ya no se anula.
+        Assert.ThrowsException(Of InvalidOperationException)(Function() Devoluciones.Registrar(numero,
+            {New LineaDevolucion() With {.DetalleId = Linea(numero, a), .Cantidad = 3}}, "Otra vez"))
+        Assert.ThrowsException(Of InvalidOperationException)(Sub() Ventas.Anular(numero, "Ya no"))
+        Assert.AreEqual(230D, Devoluciones.Cargar(r.Id).Total)
+    End Sub
+
+    <TestMethod>
+    Public Sub UnaDevolucionReintentada_NoSeRegistraDosVeces()
+        Dim a As String = NuevoProducto(10)
+        Dim numero As Integer = Ventas.Guardar(Venta(a, 2, 100D), "")
+        Dim uid As String = Guid.NewGuid().ToString()
+        Dim lineas As LineaDevolucion() = {New LineaDevolucion() With {.DetalleId = Linea(numero, a), .Cantidad = 1}}
+        Dim r1 As ResultadoDevolucion = Devoluciones.Registrar(numero, lineas, "Cambio", Nothing, uid)
+        Dim r2 As ResultadoDevolucion = Devoluciones.Registrar(numero, lineas, "Cambio", Nothing, uid)
+        Assert.AreEqual(r1.Id, r2.Id)
+        Assert.AreEqual(9, Stock(a))
+    End Sub
+
+    <TestMethod>
+    Public Sub UnCajeroDevuelveSoloConAutorizacion()
+        Dim a As String = NuevoProducto(10)
+        Dim numero As Integer = Ventas.Guardar(Venta(a, 2, 100D), "")
+        Dim lineas As LineaDevolucion() = {New LineaDevolucion() With {.DetalleId = Linea(numero, a), .Cantidad = 1}}
+        Seguridad.UsuarioActual = "cajero"
+        Seguridad.TipoActual = Roles.Cajero
+        Assert.ThrowsException(Of UnauthorizedAccessException)(Function() Devoluciones.Registrar(numero, lineas, "Cambio"))
+        Dim aut As Autorizacion = Seguridad.Autorizar("admin", ClaveAdmin, Seguridad.AccionDevolver)
+        Dim r As ResultadoDevolucion = Devoluciones.Registrar(numero, lineas, "Cambio", aut)
+        Assert.AreEqual("admin", Convert.ToString(BD.Escalar("SELECT autorizado_por FROM devoluciones WHERE id = @id", "@id", r.Id)))
+    End Sub
+
+    <TestMethod>
+    Public Sub ConCai_LaDevolucionEmiteNotaDeCreditoConSuPropioRango()
+        PrenderFiscal(1, 100)
+        Try
+            Fiscal.AgregarAutorizacion(CaiPrueba, "000", AppConfig.FiscalPuntoEmision, 1, 50, DateTime.Today.AddMonths(6), Fiscal.TipoNotaCredito)
+            Dim a As String = NuevoProducto(10)
+            Dim numero As Integer = Ventas.Guardar(VentaFiscal(a, 2, 100D), "")
+            Dim factura As String = Ventas.Cargar(numero).Fiscal.Numero
+            Dim lineas As LineaDevolucion() = {New LineaDevolucion() With {.DetalleId = Linea(numero, a), .Cantidad = 1}}
+            Dim r As ResultadoDevolucion = Devoluciones.Registrar(numero, lineas, "Defecto")
+            Assert.IsNotNull(r.NotaCredito)
+            Assert.AreEqual("000-" & AppConfig.FiscalPuntoEmision & "-06-00000001", r.NotaCredito.Numero)
+            Assert.AreEqual(factura, r.NotaCredito.DocumentoReferencia)
+            Assert.AreEqual(115D, Convert.ToDecimal(BD.Escalar("SELECT total FROM fiscal_documentos WHERE devolucion_id = @d", "@d", r.Id)))
+            ' Una segunda devolución de la misma venta lleva otra nota.
+            Dim r2 As ResultadoDevolucion = Devoluciones.Registrar(numero, lineas, "Defecto")
+            Assert.AreEqual("000-" & AppConfig.FiscalPuntoEmision & "-06-00000002", r2.NotaCredito.Numero)
+            Assert.AreEqual(factura, Fiscal.CargarNotaCredito(r2.Id).DocumentoReferencia)
+            ' La factura sigue siendo la 01 de la venta.
+            Assert.AreEqual(factura, Ventas.Cargar(numero).Fiscal.Numero)
+            StringAssert.Contains(String.Join(vbLf, Devoluciones.Componer(Devoluciones.Cargar(r.Id)).Select(Function(x) x.Texto)), "NOTA DE CRÉDITO")
+        Finally
+            ApagarFiscal()
+        End Try
+    End Sub
+
+    <TestMethod>
+    Public Sub ConCai_SinRangoDeNotasDeCredito_NoDevuelveNada()
+        PrenderFiscal(1, 100)
+        Try
+            Dim a As String = NuevoProducto(10)
+            Dim numero As Integer = Ventas.Guardar(VentaFiscal(a, 2, 100D), "")
+            Dim lineas As LineaDevolucion() = {New LineaDevolucion() With {.DetalleId = Linea(numero, a), .Cantidad = 1}}
+            Assert.ThrowsException(Of InvalidOperationException)(Function() Devoluciones.Registrar(numero, lineas, "Defecto"))
+            Assert.AreEqual(8, Stock(a))
+            Assert.AreEqual(0L, Contar("SELECT COUNT(*) FROM devoluciones WHERE venta_id = @v", "@v", numero))
+        Finally
+            ApagarFiscal()
+        End Try
+    End Sub
+
+    <TestMethod>
+    Public Sub ConCai_UnaFacturaDeAyerNoSeAnula()
+        PrenderFiscal(1, 100)
+        Try
+            Dim a As String = NuevoProducto(10)
+            Dim numero As Integer = Ventas.Guardar(VentaFiscal(a, 1, 100D), "")
+            BD.Ejecutar("UPDATE fiscal_documentos SET fecha = fecha - INTERVAL 1 DAY WHERE venta_id = @v", "@v", numero)
+            Assert.ThrowsException(Of InvalidOperationException)(Sub() Ventas.Anular(numero, "Error"))
+            Assert.AreEqual("Completada", Ventas.Cargar(numero).Estado)
+        Finally
+            ApagarFiscal()
+        End Try
+    End Sub
+
+    <TestMethod>
+    Public Sub ConCai_UnaVentaGrandePideIdentificarAlCliente()
+        PrenderFiscal(1, 100)
+        Try
+            Dim a As String = NuevoProducto(10, 9000D)
+            Assert.ThrowsException(Of InvalidOperationException)(Function() Ventas.Guardar(VentaFiscal(a, 1, 9000D), ""))
+            Dim t As DatosTicket = VentaFiscal(a, 1, 9000D)
+            t.ClienteDocumento = "0801199912345"
+            Ventas.Guardar(t, "")
+        Finally
+            ApagarFiscal()
+        End Try
+    End Sub
+
+    <TestMethod>
+    Public Sub UnClienteExentoCompraSinIsv_UnoNormalNo()
+        BD.Ejecutar("INSERT IGNORE INTO clientes (codigo, nombre, direccion, ruc, dni, celular, mail, exento, fecha_registro, fecha) " &
+                    "VALUES ('CL901', 'Embajada', '', '', '', '', '', 1, CURDATE(), CURDATE())")
+        Dim a As String = NuevoProducto(10)
+        Dim t As DatosTicket = Venta(a, 1, 100D)
+        t.ExentoDocumento = "OCE-2026-001"
+        For Each l As LineaVenta In t.Lineas
+            l.Impuesto = Impuestos.Exento
+        Next
+        Totalizar(t)
+        Assert.AreEqual(100D, t.Total)
+        ' Sin cliente exento, se rechaza.
+        Assert.ThrowsException(Of InvalidOperationException)(Function() Ventas.Guardar(t, "CL001"))
+        Dim numero As Integer = Ventas.Guardar(t, "CL901")
+        Assert.AreEqual("OCE-2026-001", Convert.ToString(BD.Escalar("SELECT exento_documento FROM ventas WHERE id = @id", "@id", numero)))
+        Assert.AreEqual(100D, Convert.ToDecimal(BD.Escalar("SELECT base_exenta FROM ventas WHERE id = @id", "@id", numero)))
+        ' El número del documento sale en el ticket (también al reimprimir).
+        Dim renglones As List(Of RenglonTicket) = ImpresorTicket.Componer(Ventas.Cargar(numero))
+        Assert.IsTrue(renglones.Any(Function(x) x.Texto.Contains("OCE-2026-001")))
+    End Sub
+
+    ' ------------------------------------------------------------------ cola de impresión y libro en Excel
+
+    <TestMethod>
+    Public Sub UnTicketQueNoSeImprimio_QuedaEnLaColaHastaQueSale()
+        BD.Ejecutar("UPDATE cola_impresion SET impreso = NOW() WHERE impreso IS NULL")
+        Dim a As String = NuevoProducto(5)
+        Dim numero As Integer = Ventas.Guardar(Venta(a, 1, 100D), "")
+        ColaImpresion.Encolar(ColaImpresion.TipoVenta, numero, "Sin papel")
+        Assert.AreEqual(1, ColaImpresion.CantidadPendiente())
+        ' Si la impresora sigue fallando, queda pendiente con el error.
+        Dim n As Integer = ColaImpresion.Reintentar(Sub(r) Throw New InvalidOperationException("Impresora apagada"))
+        Assert.AreEqual(0, n)
+        Assert.AreEqual(1, ColaImpresion.CantidadPendiente())
+        Assert.AreEqual(1L, Contar("SELECT intentos FROM cola_impresion WHERE referencia = @r AND impreso IS NULL", "@r", numero))
+        ' Cuando vuelve, sale (como COPIA si ya se había intentado imprimir).
+        Dim impresos As New List(Of List(Of RenglonTicket))()
+        n = ColaImpresion.Reintentar(Sub(r) impresos.Add(r))
+        Assert.AreEqual(1, n)
+        Assert.AreEqual(0, ColaImpresion.CantidadPendiente())
+        Assert.IsTrue(impresos(0).Any(Function(x) x.Texto.Contains(numero.ToString("000000"))))
+    End Sub
+
+    <TestMethod>
+    Public Sub ConCai_ElLibroEnExcelTraeLibroResumenYNumeracion()
+        PrenderFiscal(1, 100)
+        Dim ruta As String = IO.Path.Combine(IO.Path.GetTempPath(), "libro_" & Guid.NewGuid().ToString("N") & ".xlsx")
+        Try
+            Fiscal.AgregarAutorizacion(CaiPrueba, "000", AppConfig.FiscalPuntoEmision, 1, 50, DateTime.Today.AddMonths(6), Fiscal.TipoNotaCredito)
+            Dim a As String = NuevoProducto(10)
+            Dim numero As Integer = Ventas.Guardar(VentaFiscal(a, 2, 100D), "")
+            Devoluciones.Registrar(numero, {New LineaDevolucion() With {.DetalleId = Linea(numero, a), .Cantidad = 1}}, "Defecto")
+            Dim resumen As DataTable = Fiscal.ResumenIsv(Date.Today, Date.Today)
+            Assert.AreEqual(1, resumen.Rows.Count)
+            ' Las facturas suman y las notas de crédito restan (de todas las pruebas de hoy, al menos 230 - 115).
+            Assert.IsTrue(Convert.ToInt64(resumen.Rows(0)("Notas de crédito")) >= 1)
+            Fiscal.ExportarLibro(ruta, Date.Today, Date.Today)
+            Using zip As IO.Compression.ZipArchive = IO.Compression.ZipFile.OpenRead(ruta)
+                Using r As New IO.StreamReader(zip.GetEntry("xl/workbook.xml").Open())
+                    Dim libro As String = r.ReadToEnd()
+                    StringAssert.Contains(libro, "Libro de ventas")
+                    StringAssert.Contains(libro, "Resumen ISV")
+                    StringAssert.Contains(libro, "Numeración")
+                End Using
+            End Using
+            ' Un cajero no exporta el libro.
+            Seguridad.UsuarioActual = "cajero"
+            Seguridad.TipoActual = Roles.Cajero
+            Assert.ThrowsException(Of UnauthorizedAccessException)(Sub() Fiscal.ExportarLibro(ruta, Date.Today, Date.Today))
+        Finally
+            If IO.File.Exists(ruta) Then IO.File.Delete(ruta)
+            ApagarFiscal()
+        End Try
+    End Sub
+
 End Class

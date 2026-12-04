@@ -172,7 +172,7 @@ Public Module Ventas
                     ' Un programa más viejo que la base no vende: no conoce sus reglas nuevas.
                     BD.ExigirVersionEn(cn, tx)
                     ' Un usuario desactivado mientras tenía la sesión abierta ya no vende.
-                    Seguridad.ExigirUsuarioActivoEn(cn, tx)
+                    Seguridad.ExigirEn(cn, tx, Permiso.Vender, "vender")
                     ' El turno se lee dentro de la transacción y queda bloqueado (compartido) hasta
                     ' el final: un cierre de caja espera a esta venta, y si la caja ya se cerró,
                     ' la venta no se anota en el turno cerrado.
@@ -201,7 +201,9 @@ Public Module Ventas
                             Throw New PrecioCambiadoException(l.Codigo, "El precio de """ & l.Descripcion & """ cambió: ahora es " &
                                 ImpresorTicket.Dinero(precio) & ". Quítelo y vuelva a agregarlo.")
                         End If
-                        If Impuestos.Normalizar(Convert.ToString(p.Rows(0)("impuesto"))) <> Impuestos.Normalizar(l.Impuesto) Then
+                        ' En una venta exonerada todas las líneas van exentas (se revisa el cliente más abajo).
+                        If String.IsNullOrWhiteSpace(t.ExentoDocumento) AndAlso
+                           Impuestos.Normalizar(Convert.ToString(p.Rows(0)("impuesto"))) <> Impuestos.Normalizar(l.Impuesto) Then
                             Throw New PrecioCambiadoException(l.Codigo, "El impuesto de """ & l.Descripcion & """ cambió. Quítelo y vuelva a agregarlo.")
                         End If
                         Dim filas As Integer = BD.EjecutarEn(cn, tx,
@@ -215,18 +217,18 @@ Public Module Ventas
                     ' Los totales los calcula el servidor con las reglas vigentes (descuento y tasas
                     ' de la tabla ajustes, iguales en todas las cajas) y deben coincidir con lo que
                     ' vio el cajero.
-                    Recalcular(cn, tx, t)
-
                     ' El cliente sale de la base: su nombre y RTN no se escriben a mano en la factura.
                     PonerCliente(cn, tx, t, clienteCodigo)
+                    Recalcular(cn, tx, t, clienteCodigo)
 
                     Dim numero As Integer
                     Using cmd As New MySqlCommand(
                         "INSERT INTO ventas (fecha, cliente_codigo, cliente_nombre, cliente_ruc, cajero, subtotal, descuento, impuesto, impuesto_porc, total, recibido, cambio, metodo_pago, estado, turno_id, uid, " &
                         "  impuesto_especial_porc, base_general, base_especial, base_exenta, isv_general, isv_especial, " &
-                        "  huella, descuento_porc, descuento_autorizado_por, cliente_documento) " &
+                        "  huella, descuento_porc, descuento_autorizado_por, cliente_documento, exento_documento) " &
                         "VALUES (@fecha, @ccod, @cnom, @cruc, @cajero, @sub, @desc, @imp, @porc, @total, @rec, @cambio, @metodo, 'Completada', @turno, @uid, " &
-                        "  @porce, @bg, @be, @bx, @ig, @ie, @huella, @dporc, @dpor, @cdoc)", cn, tx)
+                        "  @porce, @bg, @be, @bx, @ig, @ie, @huella, @dporc, @dpor, @cdoc, @exdoc)", cn, tx)
+                        cmd.Parameters.AddWithValue("@exdoc", If(t.ExentoDocumento, "").Trim())
                         cmd.Parameters.AddWithValue("@huella", huella)
                         cmd.Parameters.AddWithValue("@dporc", t.DescuentoPorc)
                         cmd.Parameters.AddWithValue("@dpor", t.DescuentoAutorizadoPor)
@@ -292,7 +294,7 @@ Public Module Ventas
     ''' (o las fiscales), y la rechaza si no coincide con lo que mostró la caja. Un descuento exige
     ''' que lo dé o lo autorice un administrador. Llena los montos de la venta con los calculados.
     ''' </summary>
-    Private Sub Recalcular(cn As MySqlConnection, tx As MySqlTransaction, t As DatosTicket)
+    Private Sub Recalcular(cn As MySqlConnection, tx As MySqlTransaction, t As DatosTicket, clienteCodigo As String)
         Dim pais As String = Fiscal.LeerAjusteEn(cn, tx, "fiscal.pais", "").Trim().ToUpperInvariant()
         If t.ModoFiscal IsNot Nothing AndAlso Not String.Equals(t.ModoFiscal.Trim(), pais, StringComparison.OrdinalIgnoreCase) Then
             Throw New InvalidOperationException(If(pais = "",
@@ -318,12 +320,35 @@ Public Module Ventas
             t.DescuentoAutorizadoPor = ""
         End If
 
+        ' Cliente exonerado (orden de compra exenta, constancia o registro): todo va exento. Solo
+        ' para un cliente marcado como exento en la base, y con el número del documento.
+        t.ExentoDocumento = If(t.ExentoDocumento, "").Trim()
+        If t.ExentoDocumento <> "" Then
+            If String.IsNullOrWhiteSpace(clienteCodigo) OrElse
+               Convert.ToInt64(BD.ConsultarEn(cn, tx, "SELECT COUNT(*) AS n FROM clientes WHERE codigo = @c AND exento = 1",
+                                              "@c", clienteCodigo.Trim()).Rows(0)("n")) = 0 Then
+                Throw New InvalidOperationException("Solo un cliente marcado como exento puede comprar sin ISV. Revíselo en Clientes.")
+            End If
+            If t.ExentoDocumento.Length > 60 Then t.ExentoDocumento = t.ExentoDocumento.Substring(0, 60)
+            For Each l As LineaVenta In t.Lineas
+                l.Impuesto = Impuestos.Exento
+            Next
+        End If
+
         Dim calc As TotalesVenta = TotalesVenta.Calcular(t.Lineas, t.DescuentoPorc, general, especial)
         If calc.Subtotal <> t.Subtotal OrElse calc.Descuento <> t.Descuento OrElse calc.Impuesto <> t.Impuesto OrElse calc.Total <> t.Total Then
             Throw New InvalidOperationException("El total de la caja (" & ImpresorTicket.Dinero(t.Total) & ") no coincide con el calculado (" &
                                                 ImpresorTicket.Dinero(calc.Total) & "). Las tasas o el descuento cambiaron: vuelva a abrir Ventas.")
         End If
         t.PonerTotales(calc, general, especial)
+
+        ' Con factura fiscal, desde cierto monto la venta debe llevar RTN o documento del cliente.
+        If Fiscal.ProveedorPara(pais) IsNot Nothing Then
+            Dim tope As Decimal = DecimalDe(Fiscal.LeerAjusteEn(cn, tx, "fiscal.monto_identificar", "10000"))
+            If tope > 0D AndAlso t.Total >= tope AndAlso String.IsNullOrWhiteSpace(t.ClienteRuc) AndAlso String.IsNullOrWhiteSpace(t.ClienteDocumento) Then
+                Throw New InvalidOperationException("Una venta de " & ImpresorTicket.Dinero(tope) & " o más debe llevar el RTN o el documento del cliente.")
+            End If
+        End If
 
         If String.Equals(t.MetodoPago, "Efectivo", StringComparison.OrdinalIgnoreCase) Then
             If t.Recibido < t.Total Then Throw New InvalidOperationException("El efectivo recibido no alcanza para el total.")
@@ -372,7 +397,7 @@ Public Module Ventas
     ''' (una salida "Devolución ticket …") y el corte del turno original no cambia.
     ''' </summary>
     Public Sub Anular(numero As Integer, motivo As String)
-        Seguridad.ExigirAdministrador("anular ventas")
+        Seguridad.Exigir(Permiso.Anular, "anular ventas")
         If String.IsNullOrWhiteSpace(motivo) Then Throw New ArgumentException("Escriba el motivo de la anulación.")
         motivo = motivo.Trim()
         Using cn As MySqlConnection = BD.Abrir()
@@ -394,6 +419,19 @@ Public Module Ventas
                             total = r.GetDecimal(2)
                         End Using
                     End Using
+
+                    ' Una venta con devoluciones ya no se anula: lo que queda se devuelve.
+                    If Convert.ToInt64(BD.ConsultarEn(cn, tx, "SELECT COALESCE(SUM(devuelto), 0) AS n FROM detalle_venta WHERE venta_id = @id",
+                                                      "@id", numero).Rows(0)("n")) > 0 Then
+                        Throw New InvalidOperationException("Esta venta ya tiene devoluciones. Para el resto, haga otra devolución.")
+                    End If
+                    ' Una factura fiscal solo se anula el mismo día; después se hace una devolución
+                    ' (con su nota de crédito), como pide el SAR.
+                    If Convert.ToInt64(BD.ConsultarEn(cn, tx,
+                        "SELECT COUNT(*) AS n FROM fiscal_documentos WHERE venta_id = @id AND tipo_documento = '01' AND DATE(fecha) < CURDATE()",
+                        "@id", numero).Rows(0)("n")) > 0 Then
+                        Throw New InvalidOperationException("Una factura solo se puede anular el mismo día. Haga una devolución: se emite una nota de crédito.")
+                    End If
 
                     Dim devolverDeOtroTurno As Boolean =
                         turnoVenta > 0 AndAlso turnoVenta <> turnoAbierto AndAlso
@@ -471,6 +509,7 @@ Public Module Ventas
         t.MetodoPago = Convert.ToString(f("metodo_pago"))
         t.Estado = Convert.ToString(f("estado"))
         t.ImpuestoEspecialPorc = Convert.ToDecimal(f("impuesto_especial_porc"))
+        If v.Columns.Contains("exento_documento") Then t.ExentoDocumento = Convert.ToString(f("exento_documento"))
         If f.IsNull("base_general") Then
             ' Venta de antes del desglose por tipo de impuesto: todo era gravado con una sola tasa.
             t.BaseGeneral = t.Subtotal - t.Descuento

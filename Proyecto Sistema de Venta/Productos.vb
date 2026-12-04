@@ -21,7 +21,7 @@ Public Class Productos
         buttonNuevo.Location = BTNACTUALIZAR.Location
         buttonEliminar.SetBounds(buttonGuardar.Left, buttonEliminar.Top, BTNACTUALIZAR.Right - buttonGuardar.Left, buttonEliminar.Height)
         ' Los empleados consultan productos e imprimen etiquetas, pero no cambian precios ni stock.
-        Dim admin As Boolean = Seguridad.EsAdministrador
+        Dim admin As Boolean = Seguridad.Puede(Permiso.Inventario)
         buttonGuardar.Visible = admin
         buttonEliminar.Visible = admin
         PrepararImpuesto()

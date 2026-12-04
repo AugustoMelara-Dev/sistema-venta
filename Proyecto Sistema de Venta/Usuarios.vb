@@ -15,6 +15,34 @@ Public Class Usuarios
             c.Top -= delta
         Next
         PanelForm.Height -= delta
+        ' Roles: el "Empleado" de antes se muestra como Cajero.
+        cmbtipousuario.Items.Clear()
+        For Each r As String In Roles.Todos
+            cmbtipousuario.Items.Add(Roles.Mostrar(r))
+        Next
+        lblAyuda.Text = "Cajero: vende. Supervisor: además autoriza descuentos, salidas y anulaciones con su PIN. " &
+                        "Inventario: productos y compras. Contador: reportes y libro de ventas."
+        lblAyuda.Height = 64
+        ' Botones para el PIN de autorización y para los permisos de cada rol.
+        _btnPin = New Button() With {.Text = "PIN de autorización", .Size = btnEstado.Size, .Font = btnEstado.Font,
+                                     .FlatStyle = btnEstado.FlatStyle, .BackColor = btnEstado.BackColor, .ForeColor = btnEstado.ForeColor,
+                                     .Location = New Point(btnEstado.Right + 10, btnEstado.Top), .TabIndex = btnEstado.TabIndex + 1}
+        _btnPin.FlatAppearance.BorderColor = btnEstado.FlatAppearance.BorderColor
+        _btnPermisos = New Button() With {.Text = "Permisos por rol", .Size = btnEstado.Size, .Font = btnEstado.Font,
+                                          .FlatStyle = btnEstado.FlatStyle, .BackColor = btnEstado.BackColor, .ForeColor = btnEstado.ForeColor,
+                                          .Location = New Point(_btnPin.Right + 10, btnEstado.Top), .TabIndex = btnEstado.TabIndex + 2}
+        _btnPermisos.FlatAppearance.BorderColor = btnEstado.FlatAppearance.BorderColor
+        btnEstado.Parent.Controls.Add(_btnPin)
+        btnEstado.Parent.Controls.Add(_btnPermisos)
+        _btnBitacora = New Button() With {.Text = "Bitácora", .Size = New Size(92, btnEstado.Height), .Font = btnEstado.Font,
+                                          .FlatStyle = btnEstado.FlatStyle, .BackColor = btnEstado.BackColor, .ForeColor = btnEstado.ForeColor,
+                                          .Location = New Point(_btnPermisos.Right + 10, btnEstado.Top), .TabIndex = btnEstado.TabIndex + 3,
+                                          .AccessibleName = "Revisar la bitácora"}
+        _btnBitacora.FlatAppearance.BorderColor = btnEstado.FlatAppearance.BorderColor
+        btnEstado.Parent.Controls.Add(_btnBitacora)
+        AddHandler _btnBitacora.Click, AddressOf RevisarBitacora
+        AddHandler _btnPin.Click, AddressOf CambiarPin
+        AddHandler _btnPermisos.Click, Sub(s As Object, ev As EventArgs) Ui.EditarPermisos(Me)
         CargarLista()
         Limpiar()
     End Sub
@@ -22,7 +50,8 @@ Public Class Usuarios
     Private Sub CargarLista()
         Try
             dgvUsuarios.DataSource = BD.Consultar(
-                "SELECT codigo AS 'Código', nombre AS 'Usuario', tipo AS 'Rol', " &
+                "SELECT codigo AS 'Código', nombre AS 'Usuario', IF(tipo = 'Empleado', 'Cajero', tipo) AS 'Rol', " &
+                "IF(pin_hash <> '', 'Sí', '') AS 'PIN', " &
                 "IF(activo = 1, 'Activo', 'Desactivado') AS 'Estado' FROM usuarios ORDER BY nombre")
             dgvUsuarios.Columns("Código").Visible = False
         Catch ex As Exception
@@ -39,6 +68,7 @@ Public Class Usuarios
     Private Sub ActualizarBotonEstado()
         Dim fila As DataGridViewRow = FilaElegida()
         btnEstado.Enabled = (fila IsNot Nothing)
+        If _btnPin IsNot Nothing Then _btnPin.Enabled = (fila IsNot Nothing)
         If fila Is Nothing Then Return
         btnEstado.Text = If(Convert.ToString(fila.Cells("Estado").Value) = "Activo", "Desactivar usuario", "Activar usuario")
     End Sub
@@ -75,7 +105,7 @@ Public Class Usuarios
             Util.Advertir("Elija el rol del usuario.", "Usuarios")
             Return
         End If
-        Dim tipo As String = cmbtipousuario.SelectedItem.ToString()
+        Dim tipo As String = Roles.DesdeTexto(cmbtipousuario.SelectedItem.ToString())
         ' Si el administrador pone la clave de otra persona, esa persona debe cambiarla al entrar.
         Dim debeCambiar As Integer = If(String.Equals(nombre, Seguridad.UsuarioActual, StringComparison.OrdinalIgnoreCase), 0, 1)
 
@@ -119,7 +149,7 @@ Public Class Usuarios
     Private Sub Limpiar()
         txtclaveusuario.Text = ""
         txtnombreusuario.Text = ""
-        cmbtipousuario.SelectedItem = "Empleado"
+        cmbtipousuario.SelectedItem = Roles.Mostrar(Roles.Cajero)
         Try
             txtcodigousuario.Text = Util.SiguienteCodigo("usuarios", "UR")
         Catch ex As Exception
@@ -127,6 +157,48 @@ Public Class Usuarios
         End Try
         dgvUsuarios.ClearSelection()
         txtnombreusuario.Focus()
+    End Sub
+
+    Private _btnPin As Button
+    Private _btnPermisos As Button
+    Private _btnBitacora As Button
+
+    ''' <summary>Revisa que nadie haya cambiado ni borrado anotaciones de la bitácora directo en la base.</summary>
+    Private Sub RevisarBitacora(sender As Object, e As EventArgs)
+        Try
+            Dim problema As String
+            Cursor = Cursors.WaitCursor
+            Try
+                problema = Seguridad.VerificarBitacora()
+            Finally
+                Cursor = Cursors.Default
+            End Try
+            If problema Is Nothing Then
+                Util.Informar("La bitácora está completa: ninguna anotación fue cambiada ni borrada.", "Bitácora")
+            Else
+                Util.Advertir(problema, "Bitácora")
+            End If
+        Catch ex As Exception
+            Util.Advertir(BD.MensajeError(ex), "Bitácora")
+        End Try
+    End Sub
+
+    ''' <summary>Pone o quita el PIN con que un supervisor o administrador autoriza en una caja.</summary>
+    Private Sub CambiarPin(sender As Object, e As EventArgs)
+        Dim fila As DataGridViewRow = FilaElegida()
+        If fila Is Nothing Then Return
+        Dim nombre As String = Convert.ToString(fila.Cells("Usuario").Value)
+        Dim pin As String = Ui.PedirSecreto(Me, "PIN de autorización",
+            "Escriba el PIN de " & nombre & " (de " & Seguridad.LargoMinimoPin & " a " & Seguridad.LargoMaximoPin &
+            " números). Sirve para autorizar en la caja de otro. Déjelo vacío para quitarlo.", Seguridad.LargoMaximoPin)
+        If pin Is Nothing Then Return
+        Try
+            Seguridad.CambiarPin(Convert.ToString(fila.Cells("Código").Value), pin)
+            Util.Informar(If(pin.Trim() = "", "PIN quitado.", "PIN guardado."), "Usuarios")
+            CargarLista()
+        Catch ex As Exception
+            Util.Advertir(BD.MensajeError(ex), "Usuarios")
+        End Try
     End Sub
 
     Private Sub btnnuevo_Click(sender As Object, e As EventArgs) Handles btnnuevo.Click

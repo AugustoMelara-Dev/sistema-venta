@@ -19,9 +19,15 @@ Public Module Respaldo
 
     ''' <summary>Tablas del sistema, en orden (las que dependen de otras van después).</summary>
     Private ReadOnly Tablas As String() = {
-        "usuarios", "genero", "productos", "clientes", "turnos_caja", "ventas",
-        "detalle_venta", "movimientos_caja", "movimientos_inventario",
+        "usuarios", "roles_permisos", "cajas", "genero", "productos", "clientes", "turnos_caja", "ventas",
+        "detalle_venta", "devoluciones", "detalle_devolucion", "movimientos_caja", "movimientos_inventario",
         "ajustes", "fiscal_autorizaciones", "fiscal_documentos", "bitacora"}
+
+    ''' <summary>
+    ''' Configuración que se deja como está si la copia es de una versión que no la tenía (así una
+    ''' copia vieja no deja a los cajeros sin permiso de vender ni a las computadoras sin caja).
+    ''' </summary>
+    Private ReadOnly ConservarSiFalta As String() = {"roles_permisos", "cajas"}
 
     ''' <summary>Guarda una copia completa en el archivo indicado.</summary>
     Public Sub Crear(archivo As String)
@@ -123,6 +129,7 @@ Public Module Respaldo
                         ' restauración) no se borra con una copia vieja.
                         For i As Integer = Tablas.Length - 1 To 0 Step -1
                             If Tablas(i) = "bitacora" Then Continue For
+                            If ConservarSiFalta.Contains(Tablas(i)) AndAlso Not ds.Tables.Contains(Tablas(i)) Then Continue For
                             BD.EjecutarEn(cn, tx, "DELETE FROM `" & Tablas(i) & "`")
                         Next
                         For Each tabla As String In Tablas
@@ -143,6 +150,11 @@ Public Module Respaldo
                 ' Las ventas nuevas no reciben el número de una venta facturada que la copia no tenía.
                 Dim mayor As Object = BD.Escalar("SELECT GREATEST(COALESCE((SELECT MAX(venta_id) FROM fiscal_documentos), 0), COALESCE((SELECT MAX(id) FROM ventas), 0))")
                 Using cmd As New MySqlCommand("ALTER TABLE ventas AUTO_INCREMENT = " & (Convert.ToInt64(mayor) + 1).ToString(), cn)
+                    cmd.ExecuteNonQuery()
+                End Using
+                ' Igual las devoluciones: una nueva no toma el número de una que ya tiene nota de crédito.
+                mayor = BD.Escalar("SELECT GREATEST(COALESCE((SELECT MAX(devolucion_id) FROM fiscal_documentos), 0), COALESCE((SELECT MAX(id) FROM devoluciones), 0))")
+                Using cmd As New MySqlCommand("ALTER TABLE devoluciones AUTO_INCREMENT = " & (Convert.ToInt64(mayor) + 1).ToString(), cn)
                     cmd.ExecuteNonQuery()
                 End Using
             Finally

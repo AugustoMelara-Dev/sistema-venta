@@ -59,7 +59,7 @@ Public Class PuntoDeVenta
         Catch ex As Exception
             BD.Registrar(ex)
         End Try
-        CheckBox1.Text = "Descuento del " & _descuentoPorc.ToString("0.##") & "%" & If(Seguridad.EsAdministrador, "", " (autoriza un administrador)")
+        CheckBox1.Text = "Descuento del " & _descuentoPorc.ToString("0.##") & "%" & If(Seguridad.PuedeSinAutorizacion(Seguridad.AccionDescuento), "", " (autoriza un supervisor)")
         CheckBox1.Visible = _descuentoPorc > 0D
         ' Un monto de efectivo nunca tiene más de 12 caracteres: un código escaneado ahí por error no entra entero.
         txtr.MaxLength = 12
@@ -519,6 +519,7 @@ Public Class PuntoDeVenta
         _autorizacionDescuento = Nothing
         _rafaga.Reiniciar()
         _carrito.Rows.Clear()
+        _exentoDocumento = ""
         TxtCodigoDC.Clear()
         TxtNombreDC.Clear()
         TxtRucDC.Clear()
@@ -539,6 +540,9 @@ Public Class PuntoDeVenta
     ' ------------------------------------------------------------------
 
     ''' <summary>Productos del carrito como líneas de venta.</summary>
+    ''' <summary>Documento de exoneración del cliente elegido ("" = cobra con ISV).</summary>
+    Private _exentoDocumento As String = ""
+
     Private Function LineasDelCarrito() As List(Of LineaVenta)
         Dim lineas As New List(Of LineaVenta)()
         For Each f As DataRow In _carrito.Rows
@@ -547,7 +551,7 @@ Public Class PuntoDeVenta
             l.Descripcion = Convert.ToString(f("Producto"))
             l.Cantidad = Convert.ToInt32(f("Cantidad"))
             l.Precio = Convert.ToDecimal(f("Precio"))
-            l.Impuesto = Impuestos.Normalizar(Convert.ToString(f("Impuesto")))
+            l.Impuesto = If(_exentoDocumento <> "", Impuestos.Exento, Impuestos.Normalizar(Convert.ToString(f("Impuesto"))))
             lineas.Add(l)
         Next
         Return lineas
@@ -598,7 +602,7 @@ Public Class PuntoDeVenta
             CarritoBloqueado()
             Return
         End If
-        If CheckBox1.Checked AndAlso Not Seguridad.EsAdministrador Then
+        If CheckBox1.Checked AndAlso Not Seguridad.PuedeSinAutorizacion(Seguridad.AccionDescuento) Then
             ' Un empleado da el descuento solo si un administrador lo autoriza en esta caja.
             Dim cancelado As Boolean
             _autorizacionDescuento = Ui.PedirAutorizacion(Me, Seguridad.AccionDescuento,
@@ -653,9 +657,9 @@ Public Class PuntoDeVenta
         Try
             Dim t As DataTable
             If codigo <> "" Then
-                t = BD.Consultar("SELECT codigo, nombre, ruc, dni FROM clientes WHERE codigo = @c", "@c", codigo)
+                t = BD.Consultar("SELECT codigo, nombre, ruc, dni, exento FROM clientes WHERE codigo = @c", "@c", codigo)
             Else
-                t = BD.Consultar("SELECT codigo AS 'Código', nombre AS 'Nombre', ruc AS 'RTN', dni AS 'DNI' FROM clientes " &
+                t = BD.Consultar("SELECT codigo AS 'Código', nombre AS 'Nombre', ruc AS 'RTN', dni AS 'DNI', IF(exento = 1, 'Sí', '') AS 'Exento' FROM clientes " &
                                  "WHERE nombre LIKE @n OR ruc LIKE @n OR dni LIKE @n ORDER BY nombre LIMIT 200", "@n", "%" & nombre & "%")
             End If
             If t.Rows.Count = 0 Then
@@ -672,7 +676,16 @@ Public Class PuntoDeVenta
             TxtNombreDC.Text = Convert.ToString(f(1))
             TxtRucDC.Text = Convert.ToString(f(2))
             TxtDniDC.Text = Convert.ToString(f(3))
-            Avisar("Cliente: " & TxtNombreDC.Text, True)
+            ' Cliente exonerado del ISV: se pide el número de su orden de compra exenta o constancia.
+            Dim exento As Boolean = Convert.ToString(f(4)) = "Sí" OrElse Convert.ToString(f(4)) = "1" OrElse Convert.ToString(f(4)) = "True"
+            _exentoDocumento = ""
+            If exento Then
+                Dim doc As String = InputBox("Este cliente está exonerado del ISV. Escriba el número de la orden de compra exenta, " &
+                                             "constancia o registro (déjelo vacío para cobrar con ISV):", "Cliente exento").Trim()
+                _exentoDocumento = doc
+            End If
+            Recalcular()
+            Avisar("Cliente: " & TxtNombreDC.Text & If(_exentoDocumento <> "", " (exento, documento " & _exentoDocumento & ")", ""), True)
         Catch ex As Exception
             Avisar(BD.MensajeError(ex), False)
         End Try
@@ -696,6 +709,7 @@ Public Class PuntoDeVenta
         t.ClienteNombre = TxtNombreDC.Text.Trim()
         t.ClienteRuc = TxtRucDC.Text.Trim()
         t.ClienteDocumento = TxtDniDC.Text.Trim()
+        t.ExentoDocumento = _exentoDocumento
         t.Lineas.AddRange(LineasDelCarrito())
         t.DescuentoPorc = If(CheckBox1.Checked, _descuentoPorc, 0D)
         t.AutorizacionDescuento = _autorizacionDescuento
@@ -808,8 +822,19 @@ Public Class PuntoDeVenta
                 ticket.EsCopia = Ventas.RegistrarImpresion(ticket.Numero) > 1
                 ImpresorTicket.Imprimir(ImpresorTicket.Componer(ticket), AppConfig.AbrirCajon)
             Catch ex As Exception
-                aviso &= vbCrLf & "No se imprimió el ticket. " & BD.MensajeError(ex, "Revise que la impresora esté encendida, conectada y con papel.")
+                ' El comprobante queda en la cola de esta caja y se imprime después (barra de abajo).
+                ColaImpresion.Encolar(ColaImpresion.TipoVenta, ticket.Numero, BD.MensajeError(ex))
+                aviso &= vbCrLf & "No se imprimió el ticket: quedó en la cola para imprimirlo después. " &
+                         BD.MensajeError(ex, "Revise que la impresora esté encendida, conectada y con papel.")
                 bien = False
+                ' El cajón se abre aparte: el cambio se puede entregar aunque el ticket no salga.
+                If AppConfig.AbrirCajon AndAlso EsEfectivo() Then
+                    Try
+                        ImpresorTicket.AbrirCajon()
+                    Catch ex2 As Exception
+                        BD.Registrar(ex2)
+                    End Try
+                End If
             End Try
         End If
 

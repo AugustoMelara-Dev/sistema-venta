@@ -42,9 +42,9 @@ Para instalarlo, vea la [guía de instalación](instalacion.md).
 
 ## La pantalla principal
 
-- **Menú lateral (izquierda):** cada pantalla del sistema. La sección **Administración** solo la ven los administradores.
+- **Menú lateral (izquierda):** cada pantalla del sistema. Cada rol ve solo lo que puede usar (vea [Qué puede hacer cada rol](#qué-puede-hacer-cada-rol)).
 - **Abajo a la izquierda:** el usuario que inició sesión, su rol y **Cerrar sesión**.
-- **Barra inferior:** si la caja está abierta, si hay impresora de tickets y si el lector con celular está encendido.
+- **Barra inferior:** qué caja es esta computadora y si está abierta, si hay impresora de tickets, si el lector con celular está encendido y si quedaron **comprobantes sin imprimir** (haga clic en el aviso para imprimirlos).
 
 Todo se puede usar con el teclado: Tab avanza entre campos y botones, Enter confirma y Esc cierra los diálogos.
 
@@ -92,14 +92,16 @@ Para quitar un producto, selecciónelo y presione **Supr** (o **Quitar producto*
 
 Escriba el código del cliente o use **Buscar** (**F3** lleva directo a ese campo). Si no elige ninguno, la venta queda a nombre de "Consumidor final".
 
-Con [facturación con CAI](#facturación), el campo se llama **RTN**: si el cliente pide factura a su nombre, escriba su RTN de 14 dígitos. Junto al total se ve el número de la próxima factura (o "Sin CAI vigente": entonces no se puede cobrar hasta que un administrador registre un CAI).
+Con [facturación con CAI](#facturación), el campo se llama **RTN**: si el cliente pide factura a su nombre, escriba su RTN de 14 dígitos. Junto al total se ve el número de la próxima factura (o "Sin CAI vigente": entonces no se puede cobrar hasta que un administrador registre un CAI). Con facturación, una venta de L 10,000 o más debe llevar el RTN o el documento del cliente.
+
+**Clientes exentos de ISV.** Si el cliente está marcado como exento en **Clientes**, al elegirlo la caja pide el número de su orden de compra exenta, constancia o registro. Toda la venta va sin ISV y el número sale en el ticket.
 
 ### Cobrar
 
-1. Marque **Descuento** (F4) si corresponde. El porcentaje se define en Configuración y es el mismo en todas las cajas. Si usted es empleado, un administrador escribe su usuario y contraseña para autorizarlo.
+1. Marque **Descuento** (F4) si corresponde. El porcentaje se define en Configuración y es el mismo en todas las cajas. Si usted es cajero, un supervisor escribe su usuario y su PIN para autorizarlo.
 2. Elija la forma de pago: **Efectivo** (F5), **Tarjeta** (F6) o **Transferencia** (F7).
 3. En efectivo, escriba lo **Recibido**; el sistema calcula el **Cambio**.
-4. Presione **Cobrar** (F12). Si está marcado **Imprimir ticket al cobrar**, sale el ticket.
+4. Presione **Cobrar** (F12). Si está marcado **Imprimir ticket al cobrar**, sale el ticket. Si la impresora falla (apagada, sin papel), la venta ya está guardada y el cajón se abre igual: el ticket queda en la lista de **comprobantes sin imprimir** de la barra inferior.
 
 Después de cobrar, el **cambio** queda a la vista hasta que empieza la venta siguiente.
 
@@ -128,15 +130,15 @@ Si sale de Ventas, cierra sesión o cierra el programa con productos sin cobrar,
 
 ## Caja
 
-Controla el efectivo de cada turno.
+Controla el efectivo de cada turno. **Cada computadora es una caja** (Caja 1, Caja 2…, se asigna sola) con su propio turno: varias cajas pueden estar abiertas a la vez y cada corte es solo de su caja.
 
-- **Abrir caja:** se indica el fondo inicial (el efectivo con que empieza el cajón).
+- **Abrir caja:** se indica el fondo inicial (el efectivo con que empieza el cajón). Si el turno anterior dejó un fondo, el sistema lo propone.
 - **Registrar entrada de efectivo:** dinero que entra y no es una venta, como cambio en monedas.
-- **Registrar salida de efectivo:** dinero que sale, como un pago a un proveedor. Siempre lleva el motivo. Si usted es empleado, un administrador la autoriza con su usuario y contraseña.
+- **Registrar salida de efectivo:** dinero que sale, como un pago a un proveedor. Siempre lleva el motivo. Si usted es cajero, un supervisor la autoriza con su usuario y su PIN.
 - **Corte parcial (sin cerrar):** imprime cómo va el turno sin cerrarlo.
-- **Cerrar caja y contar dinero:** se escribe el efectivo contado y el sistema cierra el turno. El empleado **no ve el efectivo esperado** (arqueo ciego): cuenta billete por billete y la diferencia sale en el corte. El administrador sí lo ve; si cambia mientras cuenta (otra caja vendió), el sistema pide volver a cerrar.
+- **Cerrar caja y contar dinero:** escriba cuántos billetes y monedas hay de cada valor; el sistema suma el total. Indique cuánto **deja de fondo** para el turno siguiente (el resto es el **retiro**) y cierre. El cajero **no ve el efectivo esperado** (arqueo ciego): la diferencia sale en el corte. El supervisor y el administrador sí lo ven; si cambia mientras cuentan (se vendió en esa caja), el sistema pide volver a cerrar.
 
-**Efectivo esperado = fondo inicial + ventas en efectivo + entradas − salidas.** Las ventas con tarjeta o transferencia se muestran aparte y no cuentan para el efectivo. Las ventas anuladas no cuentan.
+**Efectivo esperado = fondo inicial + ventas en efectivo + entradas − salidas − devoluciones en efectivo.** Las ventas con tarjeta o transferencia se muestran aparte y no cuentan para el efectivo. Las ventas anuladas no cuentan. El corte impreso muestra la caja, el conteo, las devoluciones, el fondo que queda y el retiro.
 
 Abajo aparecen los **turnos anteriores**; elija uno y use **Reimprimir corte**.
 
@@ -168,14 +170,16 @@ El stock se escribe solo al crear el producto (queda como "Entrada"). Después n
 - **Buscar** y filtrar: **Todos**, **Con stock**, **Bajo mínimo**, **Agotados**.
 - Arriba se ven el total de productos, las unidades, el valor del inventario a precio de venta y cuántos están agotados o bajo mínimo.
 - Al elegir un producto, a la derecha aparecen sus **Movimientos**: cada venta, entrada, ajuste o anulación, con el saldo resultante y quién lo hizo.
-- **Entrada de mercadería:** suma unidades que llegaron (cualquier usuario).
-- **Ajustar por conteo:** corrige el stock según un conteo físico (solo administradores). Si mientras contaba se vendió o entró mercadería de ese producto, el sistema avisa y hay que volver a contar.
+- **Entrada de mercadería:** suma unidades que llegaron.
+- **Ajustar por conteo:** corrige el stock según un conteo físico (roles con permiso de inventario). Si mientras contaba se vendió o entró mercadería de ese producto, el sistema avisa y hay que volver a contar.
 
 Las filas en rojo están agotadas y las amarillas, bajo el mínimo. El estado también aparece escrito en la columna **Estado**.
 
 ## Clientes
 
 Funciona igual que Productos: busque en la lista, haga clic para editar, **Nuevo** para crear y **Guardar** para guardar. El código se asigna solo (CL001, CL002…). Solo un administrador puede **Eliminar** clientes.
+
+Marque **Exento de ISV** solo para clientes con orden de compra exenta, constancia o registro (por ejemplo, instituciones exoneradas). A ellos se les vende sin ISV.
 
 ## Categorías
 
@@ -197,7 +201,7 @@ Un lector USB no necesita nada de esto: se conecta y funciona.
 
 ## Historial de ventas
 
-Solo administradores.
+Administradores, supervisores y contadores.
 
 1. Elija **Desde** y **Hasta** (o **Hoy** / **Este mes**) y presione **Buscar**.
 2. Arriba a la derecha aparecen la cantidad de ventas y los totales por forma de pago.
@@ -208,7 +212,8 @@ Solo administradores.
 | Reimprimir ticket | Imprime de nuevo el ticket de la venta elegida. |
 | Ver ticket en pantalla | Muestra el ticket sin imprimir. |
 | Exportar a Excel | Guarda las ventas del período en un archivo que abre Excel. |
-| Anular venta seleccionada | Pide confirmación y un motivo (obligatorio: sin motivo no se anula). Los productos vuelven al inventario, la venta deja de contar en los totales y en la caja, y queda registrado quién la anuló y cuándo. Si se pagó en efectivo, entregue el dinero al cliente. |
+| Devolver productos | Devuelve **parte** de una venta (o toda): en la lista escriba cuántas unidades devuelve de cada producto y desmarque **Al inventario** si vuelven dañadas. Pide el motivo. Se devuelve con la misma forma de pago: en efectivo, sale de la caja abierta y se descuenta en su corte. Imprime un comprobante (con facturación, una **nota de crédito**). Sin permiso de devolver, lo autoriza un supervisor. No se puede devolver más de lo vendido. |
+| Anular venta seleccionada | Pide confirmación y un motivo (obligatorio: sin motivo no se anula). Los productos vuelven al inventario, la venta deja de contar en los totales y en la caja, y queda registrado quién la anuló y cuándo. Si se pagó en efectivo, entregue el dinero al cliente. Con facturación, una factura solo se anula el mismo día; después, haga una devolución. Una venta que ya tiene devoluciones no se anula. |
 
 **Anular una venta de un turno que ya se cerró.** El corte de ese turno no cambia (lo que se contó ese día sigue igual). Si la venta se pagó en efectivo, la caja debe estar abierta: la devolución queda como una **salida** del turno abierto, con el número de ticket, para que el efectivo esperado cuadre. Las ventas con tarjeta o transferencia se pueden anular con la caja cerrada.
 
@@ -218,11 +223,17 @@ Solo administradores.
 
 - **Crear:** escriba el nombre de usuario, una contraseña y el rol, y presione **Guardar**. La persona deberá cambiar la contraseña al entrar.
 - **Cambiar una contraseña:** elija el usuario en la lista, escriba la nueva y presione **Guardar**.
-- **Desactivar usuario:** impide que entre sin borrar su historial. Activarlo de nuevo también quita un bloqueo por intentos fallidos. Siempre debe quedar al menos un administrador activo: el último no se puede desactivar ni pasar a empleado.
+- **Desactivar usuario:** impide que entre sin borrar su historial. Activarlo de nuevo también quita un bloqueo por intentos fallidos. Siempre debe quedar al menos un administrador activo: el último no se puede desactivar ni pasar a otro rol.
+- **PIN de autorización:** elija el usuario y escriba un PIN de 4 a 8 números. Con su usuario y ese PIN, un supervisor autoriza descuentos, salidas, anulaciones y devoluciones en la caja de un cajero (sin cerrar la sesión del cajero). Déjelo vacío para quitarlo.
+- **Permisos por rol:** marque qué puede hacer cada rol. El administrador siempre puede todo.
+- **Bitácora:** revisa que nadie haya cambiado ni borrado anotaciones de la bitácora (lo delicado que pasó en las cajas) directamente en la base de datos.
 
 | Rol | Uso |
 | --- | --- |
-| Empleado | Vender y manejar la caja. |
+| Cajero | Vender y manejar su caja. |
+| Supervisor | Lo del cajero, más descuentos, salidas, anulaciones y devoluciones, y autorizar a los cajeros con su PIN. Ve el efectivo esperado y el historial. |
+| Inventario | Productos, categorías, entradas de mercadería y ajustes de stock. También vende. |
+| Contador | Historial, facturación y libro de ventas. No vende. |
 | Administrador | Todo, incluida la administración. |
 
 ## Copias de seguridad
@@ -242,19 +253,19 @@ Antes de restaurar, compruebe que nadie esté vendiendo en otra caja: lo que se 
 
 ## Facturación
 
-Solo administradores. Menú **Facturación**.
+Administradores y contadores. Menú **Facturación**.
 
 Sirve para emitir **facturas con CAI del SAR** (Honduras). Marque **Facturar con CAI del SAR**, revise las tasas de ISV (15 % y 18 %) y el establecimiento y punto de emisión de esta caja, y pulse **Guardar**. Antes, ponga el RTN del negocio en Configuración.
 
 | Botón | Qué hace |
 | --- | --- |
-| Agregar CAI… | Registra la resolución del SAR: CAI, establecimiento, punto de emisión, número inicial y final y fecha límite. |
+| Agregar CAI… | Registra la resolución del SAR: tipo de documento (**Facturas** o **Notas de crédito**, cada uno con su propio CAI y rango), CAI, establecimiento, punto de emisión, número inicial y final y fecha límite. |
 | Desactivar | Deja de usar el CAI elegido (por ejemplo, si se registró con un error). Las facturas ya emitidas no cambian. |
-| Exportar… | Guarda el libro de ventas de las fechas elegidas en un archivo para Excel. |
+| Exportar… | Guarda el libro de ventas de las fechas elegidas en Excel (.xlsx), con tres hojas: el libro (facturas y notas de crédito), el resumen del ISV por mes para la declaración y el control de numeración de cada CAI. También se puede guardar en .csv. |
 
 Arriba se ven los avisos: CAI por vencer, pocos números o ningún CAI vigente. También aparecen en **Inicio**.
 
-Todos los detalles, y lo que todavía no hace (notas de crédito, ventas a exonerados), están en la [guía de facturación](facturacion.md). **Revise el formato de la factura con su contador antes de usarla.**
+Para hacer devoluciones con facturación, registre también un CAI de **Notas de crédito**: sin él, el sistema no deja devolver. Todos los detalles están en la [guía de facturación](facturacion.md). **Revise el formato de la factura y de la nota de crédito con su contador antes de usarlas.**
 
 ## Configuración
 
@@ -266,23 +277,27 @@ Solo administradores.
 
 ## Qué puede hacer cada rol
 
-| Acción | Empleado | Administrador |
-| --- | :---: | :---: |
-| Vender, abrir y cerrar caja, entradas y salidas de efectivo | ✓ | ✓ |
-| Registrar clientes y entradas de mercadería | ✓ | ✓ |
-| Consultar productos e imprimir etiquetas | ✓ | ✓ |
-| Crear o modificar productos y categorías, eliminar clientes | | ✓ |
-| Ajustar stock por conteo | | ✓ |
-| Ver el historial y anular ventas | | ✓ |
-| Administrar usuarios y configuración | | ✓ |
-| Hacer y restaurar copias de seguridad | | ✓ |
-| Activar la facturación y registrar CAI | | ✓ |
+Así nacen los roles; el administrador lo cambia en **Usuarios → Permisos por rol**.
 
-El sistema vuelve a comprobar el rol en la base de datos antes de cada acción de administrador. Si un administrador pasa a empleado, pierde el permiso en ese momento, aunque tenga la sesión abierta.
+| Acción | Cajero | Supervisor | Inventario | Contador | Administrador |
+| --- | :---: | :---: | :---: | :---: | :---: |
+| Vender, abrir y cerrar caja, entradas de efectivo | ✓ | ✓ | ✓ | | ✓ |
+| Dar descuentos y sacar efectivo sin pedir autorización | | ✓ | | | ✓ |
+| Anular ventas y hacer devoluciones | | ✓ | | | ✓ |
+| Ver el efectivo esperado al cerrar | | ✓ | | | ✓ |
+| Autorizar con su PIN en la caja de otro | | ✓ | | | ✓ |
+| Productos, categorías y ajustes de stock | | | ✓ | | ✓ |
+| Ver el historial de ventas | | ✓ | | ✓ | ✓ |
+| Facturación, CAI y libro de ventas | | | | ✓ | ✓ |
+| Eliminar clientes | | | | | ✓ |
+| Administrar usuarios, permisos y configuración | | | | | ✓ |
+| Hacer y restaurar copias de seguridad | | | | | ✓ |
+
+El sistema vuelve a comprobar el rol y sus permisos en la base de datos antes de cada acción. Si a alguien le quitan un permiso o le cambian el rol, lo pierde en ese momento, aunque tenga la sesión abierta.
 
 ## Preguntas frecuentes
 
-**¿Puedo deshacer una venta?** Sí, un administrador puede anularla en **Historial de ventas**. No se borra: queda marcada como anulada, con su motivo.
+**¿Puedo deshacer una venta?** Sí, un supervisor o un administrador puede anularla en **Historial de ventas**. No se borra: queda marcada como anulada, con su motivo. Si el cliente devuelve solo una parte, use **Devolver productos**.
 
 **Se dañó la computadora. ¿Pierdo todo?** No, si las copias de seguridad se guardan en otro disco o en la nube. Instale el sistema en otra computadora, cree un administrador provisional en **Primer uso** y restaure la última copia en **Copias de seguridad**; después entre con los usuarios de la copia.
 
@@ -290,8 +305,8 @@ El sistema vuelve a comprobar el rol en la base de datos antes de cada acción d
 
 **El escáner escribe el código pero no agrega el producto.** El código de barras no está registrado en ningún producto. Búsquelo en **Productos** y escanéelo en el campo **Código de barras**.
 
-**No sale el ticket.** Revise que la impresora esté encendida, conectada y con papel, y que esté elegida en **Configuración**. Pruebe con **Imprimir prueba**.
+**No sale el ticket.** Revise que la impresora esté encendida, conectada y con papel, y que esté elegida en **Configuración**. Pruebe con **Imprimir prueba**. Los tickets que no salieron quedan guardados: haga clic en "comprobantes sin imprimir" en la barra inferior para imprimirlos.
 
 **El cambio no aparece.** Solo se calcula en pagos en efectivo, cuando lo recibido es mayor o igual al total.
 
-**Me equivoqué en el stock.** Un administrador puede corregirlo con **Inventario → Ajustar por conteo**. El cambio queda en los movimientos del producto.
+**Me equivoqué en el stock.** Un administrador o el encargado de inventario puede corregirlo con **Inventario → Ajustar por conteo**. El cambio queda en los movimientos del producto.

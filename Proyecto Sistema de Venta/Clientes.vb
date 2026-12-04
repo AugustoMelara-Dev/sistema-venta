@@ -32,12 +32,23 @@ Public Class Clientes
         Next
         PanelForm.Height -= delta
 
+        ' Exonerados del ISV (orden de compra exenta, constancia o registro): al venderles se pide el número.
+        Dim alto As Integer = CInt(Math.Round(30 * DeviceDpi / 96.0))
+        _chkExento = New CheckBox() With {.Text = "Exento de ISV (orden de compra exenta, constancia o registro)", .AutoSize = False,
+                                          .Width = txtmail.Width, .Height = alto, .Left = txtmail.Left, .Top = txtmail.Bottom + alto \ 4,
+                                          .Font = txtmail.Font, .TabIndex = txtmail.TabIndex + 1}
+        txtmail.Parent.Controls.Add(_chkExento)
+        For Each c As Control In New Control() {buttonGuardar, BTNACTUALIZAR, buttonNuevo, buttonEliminar}
+            c.Top += alto
+        Next
+        PanelForm.Height += alto
+
         BTNACTUALIZAR.Visible = False
         buttonGuardar.Text = "Guardar"
         buttonNuevo.Text = "Nuevo"
         buttonNuevo.Location = BTNACTUALIZAR.Location
         buttonEliminar.SetBounds(buttonGuardar.Left, buttonEliminar.Top, BTNACTUALIZAR.Right - buttonGuardar.Left, buttonEliminar.Height)
-        buttonEliminar.Visible = Seguridad.EsAdministrador
+        buttonEliminar.Visible = Seguridad.Puede(Permiso.EliminarClientes)
         If Not buttonEliminar.Visible Then PanelForm.Height -= (buttonEliminar.Bottom - buttonNuevo.Bottom)
     End Sub
 
@@ -65,6 +76,7 @@ Public Class Clientes
         txtdni.Text = Convert.ToString(f("dni"))
         txtcelular.Text = Convert.ToString(f("celular"))
         txtmail.Text = Convert.ToString(f("mail"))
+        _chkExento.Checked = Convert.ToBoolean(f("exento"))
         _editando = True
     End Sub
 
@@ -91,15 +103,16 @@ Public Class Clientes
         Try
             If _editando Then
                 BD.Ejecutar(
-                    "UPDATE clientes SET nombre = @nombre, direccion = @direccion, ruc = @ruc, dni = @dni, celular = @celular, mail = @mail " &
-                    "WHERE codigo = @codigo",
+                    "UPDATE clientes SET nombre = @nombre, direccion = @direccion, ruc = @ruc, dni = @dni, celular = @celular, mail = @mail, " &
+                    "exento = @exento WHERE codigo = @codigo", "@exento", If(_chkExento.Checked, 1, 0),
                     "@nombre", txtnombre.Text.Trim(), "@direccion", txtdireccion.Text.Trim(), "@ruc", txtruc.Text.Trim(),
                     "@dni", txtdni.Text.Trim(), "@celular", txtcelular.Text.Trim(), "@mail", txtmail.Text.Trim(), "@codigo", txtcodigo.Text)
             Else
                 txtcodigo.Text = Util.SiguienteCodigo("clientes", "CL")
                 BD.Ejecutar(
-                    "INSERT INTO clientes (codigo, nombre, direccion, ruc, dni, celular, mail, fecha_registro, fecha) " &
-                    "VALUES (@codigo, @nombre, @direccion, @ruc, @dni, @celular, @mail, CURDATE(), CURDATE())",
+                    "INSERT INTO clientes (codigo, nombre, direccion, ruc, dni, celular, mail, exento, fecha_registro, fecha) " &
+                    "VALUES (@codigo, @nombre, @direccion, @ruc, @dni, @celular, @mail, @exento, CURDATE(), CURDATE())",
+                    "@exento", If(_chkExento.Checked, 1, 0),
                     "@codigo", txtcodigo.Text, "@nombre", txtnombre.Text.Trim(), "@direccion", txtdireccion.Text.Trim(),
                     "@ruc", txtruc.Text.Trim(), "@dni", txtdni.Text.Trim(), "@celular", txtcelular.Text.Trim(), "@mail", txtmail.Text.Trim())
                 _editando = True
@@ -127,7 +140,7 @@ Public Class Clientes
         End If
         If Not Util.Confirmar("¿Eliminar al cliente “" & txtnombre.Text.Trim() & "”?", "Clientes", "Eliminar cliente", True) Then Return
         Try
-            Seguridad.ExigirAdministrador("eliminar clientes")
+            Seguridad.Exigir(Permiso.EliminarClientes, "eliminar clientes")
             BD.Ejecutar("DELETE FROM clientes WHERE codigo = @c", "@c", txtcodigo.Text)
             ActualizarDataGridView()
             Limpiar()
@@ -145,11 +158,14 @@ Public Class Clientes
         End Try
     End Sub
 
+    Private _chkExento As CheckBox
+
     Private Sub Limpiar()
         _editando = False
         For Each t As TextBox In New TextBox() {txtcelular, txtdireccion, txtdni, txtmail, txtnombre, txtruc}
             t.Text = ""
         Next
+        If _chkExento IsNot Nothing Then _chkExento.Checked = False
         Try
             txtcodigo.Text = Util.SiguienteCodigo("clientes", "CL")
         Catch ex As Exception

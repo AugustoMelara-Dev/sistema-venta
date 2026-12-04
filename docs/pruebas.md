@@ -1,6 +1,6 @@
 # Pruebas
 
-El proyecto [`Pruebas/`](../Pruebas) usa MSTest y tiene **142 pruebas** en cuatro archivos. Corren en cada `push` a `main` en GitHub Actions, contra un MySQL 8.0 real.
+El proyecto [`Pruebas/`](../Pruebas) usa MSTest y tiene **164 pruebas** en cinco archivos. Corren en cada `push` a `main` en GitHub Actions, contra un MySQL 8.0 real.
 
 ## Cómo correrlas
 
@@ -151,6 +151,33 @@ Las pruebas de base de datos usan un MySQL real:
 | `SiElEsperadoCambioMientrasSeContaba_NoSeCierra` | si el esperado cambió mientras se contaba, el cierre se rechaza |
 | `AlRestaurar_UnaAutorizacionDesactivadaNoRevive` | restaurar no reactiva un CAI desactivado, queda en la bitácora y deja la versión de la base |
 | `AdivinarLaClaveDeUnAdministradorDesdeLaCaja_LoBloquea` | 5 claves incorrectas al autorizar bloquean a ese administrador |
+| `CadaRolNaceConSusPermisos` | cada rol empieza con los permisos de fábrica y el administrador puede todo |
+| `UnCajeroNoTocaElInventario_ElDeInventarioSi` | un cajero no ajusta el stock y el rol de inventario sí |
+| `UnContadorNoVende` | un contador no puede guardar una venta |
+| `UnSupervisorAutorizaConSuPin_UnCajeroNo` | un supervisor autoriza con su PIN; un cajero, aunque tenga PIN, no |
+| `UnSupervisorDescuentaSinPedirAutorizacion` | quien tiene el permiso de descontar no necesita autorización |
+| `LaSesionSigueAlUsuarioAunqueLeCambienElNombre` | la sesión sigue al usuario por su número aunque le cambien el nombre |
+| `LaBitacoraNotaSiAlguienLaCambiaOBorra` | cambiar o borrar una anotación de la bitácora rompe la cadena y se avisa |
+| `DosCajasAnotanALaVezSinRomperLaCadena` | muchas anotaciones a la vez dejan la cadena de la bitácora intacta |
+| `CadaCajaTieneSuTurno_YElCorteDelDiaLasSuma` | dos cajas abren su turno a la vez, cada corte es de su caja y el resumen del día las suma |
+| `UnaDevolucionParcial_DevuelveStockYSaleDeLaCaja` | una devolución parcial devuelve el stock (o no, si salió dañado), anota el kardex y baja el efectivo esperado |
+| `UnaDevolucionReintentada_NoSeRegistraDosVeces` | la misma devolución con el mismo `uid` se registra una sola vez y no se devuelve más de lo vendido |
+| `UnCajeroDevuelveSoloConAutorizacion` | un cajero devuelve solo con la autorización de un supervisor |
+| `ConCai_LaDevolucionEmiteNotaDeCreditoConSuPropioRango` | con CAI, la devolución emite una nota de crédito con su propio rango y la factura de referencia |
+| `ConCai_SinRangoDeNotasDeCredito_NoDevuelveNada` | sin CAI de notas de crédito, la devolución se rechaza sin tocar stock ni caja |
+| `ConCai_UnaFacturaDeAyerNoSeAnula` | una factura de otro día no se anula |
+| `ConCai_UnaVentaGrandePideIdentificarAlCliente` | con CAI, una venta de L 10,000 o más sin RTN ni documento se rechaza |
+| `UnClienteExentoCompraSinIsv_UnoNormalNo` | un cliente exento compra sin ISV con su documento (que sale en el ticket); uno normal no puede |
+| `UnTicketQueNoSeImprimio_QuedaEnLaColaHastaQueSale` | un ticket que no se imprimió queda en la cola hasta que la impresora vuelve |
+| `ConCai_ElLibroEnExcelTraeLibroResumenYNumeracion` | el libro en Excel trae sus tres hojas, las notas de crédito restan y un cajero no lo exporta |
+
+### Excel — `PruebasXlsx.vb`
+
+| Prueba | Comprueba que |
+| --- | --- |
+| `LasCeldasSeNombranComoEnExcel` | las columnas se nombran A, Z, AA, AZ, BA… |
+| `LosNombresDeHojaSeLimpianYNoSeRepiten` | los nombres de hoja quitan caracteres inválidos, no pasan de 31 y no se repiten |
+| `UnLibroTieneSusHojasConNumerosYFechasDeVerdad` | el archivo tiene las partes que Excel pide, el XML es válido, los números y fechas no van como texto y un texto que parece fórmula no se ejecuta |
 
 ## Qué no cubren las pruebas automáticas
 

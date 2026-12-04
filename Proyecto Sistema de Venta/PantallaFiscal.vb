@@ -105,7 +105,7 @@ Public Class PantallaFiscal
     End Sub
 
     ''' <summary>Etiqueta encima de un cuadro de texto, como una columna de la fila.</summary>
-    Private Shared Function Campo(texto As String, caja As TextBox, ancho As Integer) As Panel
+    Private Shared Function Campo(texto As String, caja As Control, ancho As Integer) As Panel
         Dim p As New Panel() With {.Width = ancho, .Height = 56, .Margin = New Padding(0, 0, 14, 0)}
         Dim l As Label = Ui.Etiqueta(texto, True, 9.0F)
         l.Dock = DockStyle.Top : l.Height = 22
@@ -144,7 +144,7 @@ Public Class PantallaFiscal
             Dim t As DataTable = Fiscal.Autorizaciones()
             _grilla.DataSource = t
             Dim titulos As New Dictionary(Of String, String) From {
-                {"cai", "CAI"}, {"establecimiento", "Estab."}, {"punto_emision", "Punto"}, {"rango_desde", "Desde"},
+                {"documento", "Documento"}, {"cai", "CAI"}, {"establecimiento", "Estab."}, {"punto_emision", "Punto"}, {"rango_desde", "Desde"},
                 {"rango_hasta", "Hasta"}, {"siguiente", "Siguiente"}, {"fecha_limite", "Fecha límite"},
                 {"disponibles", "Quedan"}, {"estado", "Estado"}}
             For Each c As DataGridViewColumn In _grilla.Columns
@@ -214,7 +214,7 @@ Public Class PantallaFiscal
         Dim datos As DatosCai = PedirCai(_txtEstablecimiento.Text.Trim(), _txtPunto.Text.Trim())
         If datos Is Nothing Then Return
         Try
-            Fiscal.AgregarAutorizacion(datos.Cai, datos.Establecimiento, datos.Punto, datos.Desde, datos.Hasta, datos.FechaLimite)
+            Fiscal.AgregarAutorizacion(datos.Cai, datos.Establecimiento, datos.Punto, datos.Desde, datos.Hasta, datos.FechaLimite, datos.Tipo)
         Catch ex As Exception
             Util.Advertir(BD.MensajeError(ex), TituloPantalla)
         End Try
@@ -256,11 +256,16 @@ Public Class PantallaFiscal
             Return
         End If
         Using d As New SaveFileDialog()
-            d.Filter = "Archivo para Excel (*.csv)|*.csv"
-            d.FileName = "libro_ventas_" & _desde.Value.ToString("yyyyMMdd") & "_" & _hasta.Value.ToString("yyyyMMdd") & ".csv"
+            d.Filter = "Libro de Excel (*.xlsx)|*.xlsx|Texto separado por comas (*.csv)|*.csv"
+            d.FileName = "libro_ventas_" & _desde.Value.ToString("yyyyMMdd") & "_" & _hasta.Value.ToString("yyyyMMdd") & ".xlsx"
             If d.ShowDialog(Me) <> DialogResult.OK Then Return
             Try
-                Util.GuardarCsv(t, d.FileName)
+                If d.FileName.EndsWith(".csv", StringComparison.OrdinalIgnoreCase) Then
+                    Util.GuardarCsv(t, d.FileName)
+                Else
+                    ' Tres hojas: el libro, el resumen para la declaración del ISV y la numeración.
+                    Fiscal.ExportarLibro(d.FileName, _desde.Value.Date, _hasta.Value.Date)
+                End If
                 Util.Informar("Archivo guardado:" & vbCrLf & d.FileName, TituloPantalla)
             Catch ex As Exception
                 Util.Advertir("No se pudo guardar el archivo." & vbCrLf & BD.MensajeError(ex, "Si el archivo está abierto en Excel, ciérrelo e intente de nuevo."), TituloPantalla)
@@ -277,6 +282,7 @@ Public Class PantallaFiscal
         Public Desde As Integer
         Public Hasta As Integer
         Public FechaLimite As Date
+        Public Tipo As String = Fiscal.TipoFactura
     End Class
 
     ''' <summary>Pide los datos de la resolución del SAR. Devuelve Nothing si se cancela.</summary>
@@ -289,7 +295,7 @@ Public Class PantallaFiscal
             f.StartPosition = FormStartPosition.CenterParent
             f.BackColor = Color.White
             f.Font = New Font("Segoe UI", 10.0F)
-            f.ClientSize = New Size(460, 330)
+            f.ClientSize = New Size(460, 390)
             f.Padding = New Padding(20, 14, 20, 16)
 
             Dim explica As Label = Ui.Etiqueta("Copie los datos tal como vienen en la resolución del SAR.", True, 9.5F)
@@ -301,6 +307,10 @@ Public Class PantallaFiscal
             Dim txtHasta As New TextBox() With {.MaxLength = 8}
             Dim fecha As New DateTimePicker() With {.Format = DateTimePickerFormat.Short, .Value = DateTime.Today.AddMonths(6)}
 
+            Dim cmbTipo As New ComboBox() With {.DropDownStyle = ComboBoxStyle.DropDownList, .AccessibleName = "Tipo de documento"}
+            cmbTipo.Items.AddRange(New Object() {"Facturas (01)", "Notas de crédito (06)"})
+            cmbTipo.SelectedIndex = 0
+            Dim filaTipo As FlowLayoutPanel = Ui.Fila(58, Campo("Documento que autoriza", cmbTipo, 240))
             Dim filaCai As FlowLayoutPanel = Ui.Fila(58, Campo("CAI (XXXXXX-XXXXXX-XXXXXX-XXXXXX-XXXXXX-XX)", txtCai, 410))
             Dim filaPunto As FlowLayoutPanel = Ui.Fila(58, Campo("Establecimiento", txtEst, 120), Campo("Punto de emisión", txtPun, 120))
             Dim panelFecha As New Panel() With {.Width = 140, .Height = 56, .Margin = New Padding(0, 0, 14, 0)}
@@ -324,6 +334,7 @@ Public Class PantallaFiscal
             f.Controls.Add(filaRango)
             f.Controls.Add(filaPunto)
             f.Controls.Add(filaCai)
+            f.Controls.Add(filaTipo)
             f.Controls.Add(explica)
             f.AutoScaleDimensions = New SizeF(96.0F, 96.0F)
             f.AutoScaleMode = AutoScaleMode.Dpi
@@ -347,7 +358,8 @@ Public Class PantallaFiscal
                 End If
                 If problema = "" Then
                     Return New DatosCai() With {.Cai = txtCai.Text.Trim(), .Establecimiento = txtEst.Text.Trim(), .Punto = txtPun.Text.Trim(),
-                                                .Desde = desde, .Hasta = hasta, .FechaLimite = fecha.Value.Date}
+                                                .Desde = desde, .Hasta = hasta, .FechaLimite = fecha.Value.Date,
+                                                .Tipo = If(cmbTipo.SelectedIndex = 1, Fiscal.TipoNotaCredito, Fiscal.TipoFactura)}
                 End If
                 MessageBox.Show(f, problema, "Agregar CAI", MessageBoxButtons.OK, MessageBoxIcon.Warning)
             Loop

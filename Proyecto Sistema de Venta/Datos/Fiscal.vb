@@ -19,6 +19,8 @@ Public Class DocumentoFiscal
     Public ClienteRtn As String = ""
     ''' <summary>Emitida o Anulada.</summary>
     Public Estado As String = "Emitida"
+    ''' <summary>En una nota de crédito, el número de la factura que modifica.</summary>
+    Public DocumentoReferencia As String = ""
 End Class
 
 ''' <summary>
@@ -38,6 +40,12 @@ Public Interface IProveedorFiscal
     ''' si la venta no se confirma, el número tampoco se usa.
     ''' </summary>
     Function Emitir(cn As MySqlConnection, tx As MySqlTransaction, ventaId As Integer, t As DatosTicket) As DocumentoFiscal
+    ''' <summary>
+    ''' Emite la nota de crédito de una devolución (con los montos devueltos en t), que hace
+    ''' referencia a la factura de la venta. Corre dentro de la transacción de la devolución.
+    ''' </summary>
+    Function EmitirNotaCredito(cn As MySqlConnection, tx As MySqlTransaction, ventaId As Integer, devolucionId As Integer,
+                               factura As DocumentoFiscal, t As DatosTicket) As DocumentoFiscal
     ''' <summary>Avisos para el administrador (autorización por vencer, pocos números…). Vacío si todo está bien.</summary>
     Function Avisos() As List(Of String)
     Function MontoEnLetras(total As Decimal) As String
@@ -206,17 +214,58 @@ Public Module Fiscal
         Return prov.Emitir(cn, tx, ventaId, t)
     End Function
 
-    ''' <summary>Marca como anulado el documento fiscal de una venta (si tiene). El número no se vuelve a usar.</summary>
+    ''' <summary>
+    ''' Emite la nota de crédito de una devolución si la venta tiene factura fiscal. Devuelve
+    ''' Nothing si la venta se hizo sin factura (entonces la devolución lleva solo su comprobante).
+    ''' </summary>
+    Friend Function EmitirNotaCreditoEn(cn As MySqlConnection, tx As MySqlTransaction, ventaId As Integer, devolucionId As Integer,
+                                        t As DatosTicket) As DocumentoFiscal
+        Dim f As DataTable = BD.ConsultarEn(cn, tx,
+            "SELECT numero, estado FROM fiscal_documentos WHERE venta_id = @v AND tipo_documento = '01' AND devolucion_id = 0", "@v", ventaId)
+        If f.Rows.Count = 0 Then Return Nothing
+        If String.Equals(Convert.ToString(f.Rows(0)("estado")), "Anulada", StringComparison.OrdinalIgnoreCase) Then
+            Throw New InvalidOperationException("La factura de esta venta está anulada.")
+        End If
+        Dim prov As IProveedorFiscal = ProveedorPara(LeerAjusteEn(cn, tx, "fiscal.pais", ""))
+        If prov Is Nothing Then
+            Throw New InvalidOperationException("La venta se facturó con CAI, pero la facturación fiscal está apagada. Préndala para emitir la nota de crédito.")
+        End If
+        Dim factura As New DocumentoFiscal() With {.Numero = Convert.ToString(f.Rows(0)("numero"))}
+        Return prov.EmitirNotaCredito(cn, tx, ventaId, devolucionId, factura, t)
+    End Function
+
+    ''' <summary>Nota de crédito de una devolución, o Nothing si no tiene.</summary>
+    Public Function CargarNotaCredito(devolucionId As Integer) As DocumentoFiscal
+        Dim t As DataTable = BD.Consultar("SELECT * FROM fiscal_documentos WHERE devolucion_id = @d AND tipo_documento = '06'", "@d", devolucionId)
+        If t.Rows.Count = 0 Then Return Nothing
+        Dim f As DataRow = t.Rows(0)
+        Return New DocumentoFiscal() With {
+            .TipoDocumento = "06",
+            .Numero = Convert.ToString(f("numero")),
+            .Correlativo = Convert.ToInt32(f("correlativo")),
+            .Cai = Convert.ToString(f("cai")),
+            .FechaLimite = Convert.ToDateTime(f("fecha_limite")),
+            .RangoDesde = Convert.ToString(f("rango_desde")),
+            .RangoHasta = Convert.ToString(f("rango_hasta")),
+            .EmisorNombre = Convert.ToString(f("emisor_nombre")),
+            .EmisorRtn = Convert.ToString(f("emisor_rtn")),
+            .ClienteNombre = Convert.ToString(f("cliente_nombre")),
+            .ClienteRtn = Convert.ToString(f("cliente_rtn")),
+            .Estado = Convert.ToString(f("estado")),
+            .DocumentoReferencia = Convert.ToString(f("documento_referencia"))}
+    End Function
+
+    ''' <summary>Marca como anulada la factura de una venta (si tiene). El número no se vuelve a usar.</summary>
     Friend Sub AnularEn(cn As MySqlConnection, tx As MySqlTransaction, ventaId As Integer, motivo As String)
         BD.EjecutarEn(cn, tx,
             "UPDATE fiscal_documentos SET estado = 'Anulada', anulada_por = @u, anulada_fecha = NOW(), anulada_motivo = @m " &
-            "WHERE venta_id = @v AND estado <> 'Anulada'",
+            "WHERE venta_id = @v AND tipo_documento = '01' AND estado <> 'Anulada'",
             "@u", Seguridad.UsuarioActual, "@m", If(motivo, ""), "@v", ventaId)
     End Sub
 
     ''' <summary>Documento fiscal de una venta, o Nothing si se vendió sin facturación fiscal.</summary>
     Public Function Cargar(ventaId As Integer) As DocumentoFiscal
-        Dim t As DataTable = BD.Consultar("SELECT * FROM fiscal_documentos WHERE venta_id = @v AND tipo_documento = '01'", "@v", ventaId)
+        Dim t As DataTable = BD.Consultar("SELECT * FROM fiscal_documentos WHERE venta_id = @v AND tipo_documento = '01' AND devolucion_id = 0", "@v", ventaId)
         If t.Rows.Count = 0 Then Return Nothing
         Dim f As DataRow = t.Rows(0)
         Return New DocumentoFiscal() With {
@@ -260,10 +309,19 @@ Public Module Fiscal
         Return FormatoCai.IsMatch(If(cai, "").Trim().ToUpperInvariant())
     End Function
 
-    ''' <summary>Registra una autorización (CAI con su rango). Solo un administrador.</summary>
+    ''' <summary>Tipos de documento del SAR que maneja el sistema.</summary>
+    Public Const TipoFactura As String = "01"
+    Public Const TipoNotaCredito As String = "06"
+
+    ''' <summary>
+    ''' Registra una autorización (CAI con su rango) para facturas ("01") o notas de crédito ("06").
+    ''' Lo hace quien tenga el permiso de facturación.
+    ''' </summary>
     Public Function AgregarAutorizacion(cai As String, establecimiento As String, punto As String,
-                                        desde As Integer, hasta As Integer, fechaLimite As Date) As Integer
-        Seguridad.ExigirAdministrador("registrar autorizaciones de facturación")
+                                        desde As Integer, hasta As Integer, fechaLimite As Date,
+                                        Optional tipo As String = TipoFactura) As Integer
+        Seguridad.Exigir(Permiso.Fiscal, "registrar autorizaciones de facturación")
+        If tipo <> TipoFactura AndAlso tipo <> TipoNotaCredito Then Throw New ArgumentException("Tipo de documento desconocido.")
         cai = If(cai, "").Trim().ToUpperInvariant()
         establecimiento = If(establecimiento, "").Trim()
         punto = If(punto, "").Trim()
@@ -279,7 +337,7 @@ Public Module Fiscal
         Using cn As MySqlConnection = BD.Abrir()
             ' Dos administradores que registran a la vez un rango para el mismo punto de emisión no
             ' pueden pasar los dos la revisión: uno espera al otro.
-            Dim candado As String = "cai_" & establecimiento & "_" & punto
+            Dim candado As String = "cai_" & establecimiento & "_" & punto & "_" & tipo
             Using cmd As New MySqlCommand("SELECT GET_LOCK(CONCAT(DATABASE(), '.', @l), 10)", cn)
                 cmd.Parameters.AddWithValue("@l", candado)
                 Dim r As Object = cmd.ExecuteScalar()
@@ -288,7 +346,7 @@ Public Module Fiscal
                 End If
             End Using
             Try
-                Return AgregarAutorizacionBloqueada(cn, cai, establecimiento, punto, desde, hasta, fechaLimite)
+                Return AgregarAutorizacionBloqueada(cn, cai, establecimiento, punto, desde, hasta, fechaLimite, tipo)
             Finally
                 Using cmd As New MySqlCommand("DO RELEASE_LOCK(CONCAT(DATABASE(), '.', @l))", cn)
                     cmd.Parameters.AddWithValue("@l", candado)
@@ -299,13 +357,14 @@ Public Module Fiscal
     End Function
 
     Private Function AgregarAutorizacionBloqueada(cn As MySqlConnection, cai As String, establecimiento As String, punto As String,
-                                                  desde As Integer, hasta As Integer, fechaLimite As Date) As Integer
+                                                  desde As Integer, hasta As Integer, fechaLimite As Date, tipo As String) As Integer
         ' Los rangos del mismo punto de emisión van en orden: el nuevo empieza después del último
         ' (así no se repiten números y las facturas salen siempre en orden creciente).
         ' De una autorización desactivada solo cuentan los números que llegó a usar.
         Using cmd As New MySqlCommand(
             "SELECT MAX(CASE WHEN activa = 1 THEN rango_hasta ELSE siguiente - 1 END) FROM fiscal_autorizaciones " &
-            "WHERE tipo_documento = '01' AND establecimiento = @e AND punto_emision = @p", cn)
+            "WHERE tipo_documento = @tipo AND establecimiento = @e AND punto_emision = @p", cn)
+            cmd.Parameters.AddWithValue("@tipo", tipo)
             cmd.Parameters.AddWithValue("@e", establecimiento)
             cmd.Parameters.AddWithValue("@p", punto)
             Dim ultimo As Object = cmd.ExecuteScalar()
@@ -316,7 +375,8 @@ Public Module Fiscal
         End Using
         Using cmd As New MySqlCommand(
             "INSERT INTO fiscal_autorizaciones (tipo_documento, cai, establecimiento, punto_emision, rango_desde, rango_hasta, siguiente, fecha_limite, usuario) " &
-            "VALUES ('01', @cai, @e, @p, @d, @h, @d, @f, @u)", cn)
+            "VALUES (@tipo, @cai, @e, @p, @d, @h, @d, @f, @u)", cn)
+            cmd.Parameters.AddWithValue("@tipo", tipo)
             cmd.Parameters.AddWithValue("@cai", cai)
             cmd.Parameters.AddWithValue("@e", establecimiento)
             cmd.Parameters.AddWithValue("@p", punto)
@@ -331,14 +391,15 @@ Public Module Fiscal
 
     ''' <summary>Deja de usar una autorización (por ejemplo, se registró con un error). No borra nada.</summary>
     Public Sub DesactivarAutorizacion(id As Integer)
-        Seguridad.ExigirAdministrador("desactivar autorizaciones de facturación")
+        Seguridad.Exigir(Permiso.Fiscal, "desactivar autorizaciones de facturación")
         BD.Ejecutar("UPDATE fiscal_autorizaciones SET activa = 0 WHERE id = @id", "@id", id)
     End Sub
 
     ''' <summary>Autorizaciones con su estado, de la más nueva a la más vieja.</summary>
     Public Function Autorizaciones() As DataTable
         Return BD.Consultar(
-            "SELECT id, cai, establecimiento, punto_emision, rango_desde, rango_hasta, siguiente, fecha_limite, activa, " &
+            "SELECT id, IF(tipo_documento = '06', 'Nota de crédito', 'Factura') AS documento, cai, establecimiento, punto_emision, " &
+            "  rango_desde, rango_hasta, siguiente, fecha_limite, activa, " &
             "  GREATEST(rango_hasta - siguiente + 1, 0) AS disponibles, " &
             "  CASE WHEN activa = 0 THEN 'Desactivada' WHEN fecha_limite < CURDATE() THEN 'Vencida' " &
             "       WHEN siguiente > rango_hasta THEN 'Agotada' ELSE 'Vigente' END AS estado " &
@@ -348,11 +409,62 @@ Public Module Fiscal
     ''' <summary>Facturas de un período para el libro de ventas (desde y hasta, inclusive).</summary>
     Public Function LibroVentas(desde As Date, hasta As Date) As DataTable
         Return BD.Consultar(
-            "SELECT fecha, numero, cai, cliente_nombre, cliente_rtn, base_exenta, base_general, isv_general, " &
-            "  base_especial, isv_especial, descuento, total, estado " &
-            "FROM fiscal_documentos WHERE fecha >= @d AND fecha < @h ORDER BY autorizacion_id, correlativo",
+            "SELECT fecha AS `Fecha`, IF(tipo_documento = '06', 'Nota de crédito', 'Factura') AS `Documento`, numero AS `Número`, " &
+            "  cai AS `CAI`, cliente_nombre AS `Cliente`, cliente_rtn AS `RTN`, " &
+            "  base_exenta AS `Exento`, base_general AS `Gravado 15%`, isv_general AS `ISV 15%`, " &
+            "  base_especial AS `Gravado 18%`, isv_especial AS `ISV 18%`, descuento AS `Descuento`, total AS `Total`, " &
+            "  estado AS `Estado`, documento_referencia AS `Factura que modifica` " &
+            "FROM fiscal_documentos WHERE fecha >= @d AND fecha < @h ORDER BY tipo_documento, autorizacion_id, correlativo",
             "@d", desde.Date, "@h", hasta.Date.AddDays(1))
     End Function
+
+    ''' <summary>
+    ''' Resumen para la declaración del ISV, por mes: facturas menos notas de crédito (sin contar
+    ''' los documentos anulados).
+    ''' </summary>
+    Public Function ResumenIsv(desde As Date, hasta As Date) As DataTable
+        Return BD.Consultar(
+            "SELECT DATE_FORMAT(fecha, '%Y-%m') AS `Mes`, " &
+            "  SUM(tipo_documento = '01') AS `Facturas`, SUM(tipo_documento = '06') AS `Notas de crédito`, " &
+            "  SUM(IF(tipo_documento = '06', -1, 1) * base_exenta) AS `Exento`, " &
+            "  SUM(IF(tipo_documento = '06', -1, 1) * base_general) AS `Gravado 15%`, " &
+            "  SUM(IF(tipo_documento = '06', -1, 1) * isv_general) AS `ISV 15%`, " &
+            "  SUM(IF(tipo_documento = '06', -1, 1) * base_especial) AS `Gravado 18%`, " &
+            "  SUM(IF(tipo_documento = '06', -1, 1) * isv_especial) AS `ISV 18%`, " &
+            "  SUM(IF(tipo_documento = '06', -1, 1) * total) AS `Total` " &
+            "FROM fiscal_documentos WHERE estado <> 'Anulada' AND fecha >= @d AND fecha < @h " &
+            "GROUP BY DATE_FORMAT(fecha, '%Y-%m') ORDER BY 1",
+            "@d", desde.Date, "@h", hasta.Date.AddDays(1))
+    End Function
+
+    ''' <summary>
+    ''' Control de la numeración: por cada autorización, cuántos números se emitieron y anularon en
+    ''' el período y cuántos quedan sin usar (los de un CAI vencido ya no se pueden usar).
+    ''' </summary>
+    Public Function ControlNumeracion(desde As Date, hasta As Date) As DataTable
+        Return BD.Consultar(
+            "SELECT IF(a.tipo_documento = '06', 'Nota de crédito', 'Factura') AS `Documento`, a.cai AS `CAI`, " &
+            "  a.establecimiento AS `Estab.`, a.punto_emision AS `Punto`, a.rango_desde AS `Desde`, a.rango_hasta AS `Hasta`, " &
+            "  a.fecha_limite AS `Fecha límite`, " &
+            "  (SELECT COUNT(*) FROM fiscal_documentos d WHERE d.autorizacion_id = a.id AND d.fecha >= @d AND d.fecha < @h) AS `Emitidos`, " &
+            "  (SELECT COUNT(*) FROM fiscal_documentos d WHERE d.autorizacion_id = a.id AND d.estado = 'Anulada' AND d.fecha >= @d AND d.fecha < @h) AS `Anulados`, " &
+            "  (SELECT COALESCE(GROUP_CONCAT(d.correlativo ORDER BY d.correlativo SEPARATOR ', '), '') FROM fiscal_documentos d " &
+            "     WHERE d.autorizacion_id = a.id AND d.estado = 'Anulada' AND d.fecha >= @d AND d.fecha < @h) AS `Números anulados`, " &
+            "  GREATEST(a.rango_hasta - a.siguiente + 1, 0) AS `Sin usar`, " &
+            "  CASE WHEN a.activa = 0 THEN 'Desactivada' WHEN a.fecha_limite < CURDATE() THEN 'Vencida' " &
+            "       WHEN a.siguiente > a.rango_hasta THEN 'Agotada' ELSE 'Vigente' END AS `Estado` " &
+            "FROM fiscal_autorizaciones a ORDER BY a.tipo_documento, a.establecimiento, a.punto_emision, a.rango_desde",
+            "@d", desde.Date, "@h", hasta.Date.AddDays(1))
+    End Function
+
+    ''' <summary>Guarda en un .xlsx el libro de ventas, el resumen del ISV y el control de numeración.</summary>
+    Public Sub ExportarLibro(ruta As String, desde As Date, hasta As Date)
+        Seguridad.Exigir(Permiso.Fiscal, "exportar el libro de ventas")
+        Xlsx.Guardar(ruta, New List(Of KeyValuePair(Of String, DataTable)) From {
+            New KeyValuePair(Of String, DataTable)("Libro de ventas", LibroVentas(desde, hasta)),
+            New KeyValuePair(Of String, DataTable)("Resumen ISV", ResumenIsv(desde, hasta)),
+            New KeyValuePair(Of String, DataTable)("Numeración", ControlNumeracion(desde, hasta))})
+    End Sub
 
 End Module
 
@@ -398,6 +510,16 @@ Public Class FiscalHonduras
     End Function
 
     Public Function Emitir(cn As MySqlConnection, tx As MySqlTransaction, ventaId As Integer, t As DatosTicket) As DocumentoFiscal Implements IProveedorFiscal.Emitir
+        Return EmitirTipo(cn, tx, ventaId, 0, Fiscal.TipoFactura, "", t)
+    End Function
+
+    Public Function EmitirNotaCredito(cn As MySqlConnection, tx As MySqlTransaction, ventaId As Integer, devolucionId As Integer,
+                                      factura As DocumentoFiscal, t As DatosTicket) As DocumentoFiscal Implements IProveedorFiscal.EmitirNotaCredito
+        Return EmitirTipo(cn, tx, ventaId, devolucionId, Fiscal.TipoNotaCredito, factura.Numero, t)
+    End Function
+
+    Private Function EmitirTipo(cn As MySqlConnection, tx As MySqlTransaction, ventaId As Integer, devolucionId As Integer,
+                                tipo As String, referencia As String, t As DatosTicket) As DocumentoFiscal
         If Not IdentificacionValida(AppConfig.NegocioRuc) Then
             Throw New InvalidOperationException("Para facturar, un administrador debe escribir el RTN del negocio (14 dígitos) en Configuración.")
         End If
@@ -405,6 +527,7 @@ Public Class FiscalHonduras
         If rtnCliente <> "" AndAlso Not IdentificacionValida(rtnCliente) Then
             Throw New InvalidOperationException("El RTN del cliente debe tener 14 dígitos.")
         End If
+        Dim nombreDoc As String = If(tipo = Fiscal.TipoNotaCredito, "notas de crédito", "facturas")
 
         Dim est As String = AppConfig.FiscalEstablecimiento
         Dim punto As String = AppConfig.FiscalPuntoEmision
@@ -416,9 +539,10 @@ Public Class FiscalHonduras
         Dim fechaLimite As Date
         Using cmd As New MySqlCommand(
             "SELECT id, cai, rango_desde, rango_hasta, siguiente, fecha_limite FROM fiscal_autorizaciones " &
-            "WHERE activa = 1 AND tipo_documento = '01' AND establecimiento = @e AND punto_emision = @p " &
+            "WHERE activa = 1 AND tipo_documento = @tipo AND establecimiento = @e AND punto_emision = @p " &
             "  AND fecha_limite >= CURDATE() AND siguiente <= rango_hasta " &
             "ORDER BY rango_desde, id LIMIT 1 FOR UPDATE", cn, tx)
+            cmd.Parameters.AddWithValue("@tipo", tipo)
             cmd.Parameters.AddWithValue("@e", est)
             cmd.Parameters.AddWithValue("@p", punto)
             Using r As MySqlDataReader = cmd.ExecuteReader()
@@ -433,19 +557,20 @@ Public Class FiscalHonduras
             End Using
         End Using
         If autId = 0 Then
-            Throw New InvalidOperationException("No hay un CAI vigente con números disponibles para esta caja (establecimiento " &
-                                                est & ", punto de emisión " & punto & "). Un administrador debe registrarlo en Facturación.")
+            Throw New InvalidOperationException("No hay un CAI vigente con números disponibles de " & nombreDoc & " para esta caja (establecimiento " &
+                                                est & ", punto de emisión " & punto & "). Regístrelo en Facturación.")
         End If
         BD.EjecutarEn(cn, tx, "UPDATE fiscal_autorizaciones SET siguiente = siguiente + 1 WHERE id = @id", "@id", autId)
 
         Dim d As New DocumentoFiscal() With {
-            .TipoDocumento = "01",
+            .TipoDocumento = tipo,
             .Correlativo = correlativo,
-            .Numero = Fiscal.NumeroCompleto(est, punto, "01", correlativo),
+            .Numero = Fiscal.NumeroCompleto(est, punto, tipo, correlativo),
             .Cai = cai,
             .FechaLimite = fechaLimite,
-            .RangoDesde = Fiscal.NumeroCompleto(est, punto, "01", desde),
-            .RangoHasta = Fiscal.NumeroCompleto(est, punto, "01", hasta),
+            .RangoDesde = Fiscal.NumeroCompleto(est, punto, tipo, desde),
+            .RangoHasta = Fiscal.NumeroCompleto(est, punto, tipo, hasta),
+            .DocumentoReferencia = If(referencia, ""),
             .EmisorNombre = AppConfig.NegocioNombre,
             .EmisorRtn = SoloDigitos(AppConfig.NegocioRuc),
             .ClienteNombre = If(String.IsNullOrWhiteSpace(t.ClienteNombre), "Consumidor final", t.ClienteNombre.Trim()),
@@ -454,9 +579,9 @@ Public Class FiscalHonduras
         BD.EjecutarEn(cn, tx,
             "INSERT INTO fiscal_documentos (venta_id, tipo_documento, autorizacion_id, correlativo, numero, cai, fecha_limite, rango_desde, rango_hasta, " &
             "  fecha, emisor_nombre, emisor_rtn, cliente_nombre, cliente_rtn, base_general, base_especial, base_exenta, tasa_general, tasa_especial, " &
-            "  isv_general, isv_especial, descuento, total) " &
-            "VALUES (@v, '01', @a, @c, @n, @cai, @fl, @rd, @rh, @fecha, @en, @er, @cn, @cr, @bg, @be, @bx, @tg, @te, @ig, @ie, @desc, @tot)",
-            "@v", ventaId, "@fecha", t.Fecha, "@a", autId, "@c", correlativo, "@n", d.Numero, "@cai", cai, "@fl", fechaLimite, "@rd", d.RangoDesde, "@rh", d.RangoHasta,
+            "  isv_general, isv_especial, descuento, total, devolucion_id, documento_referencia) " &
+            "VALUES (@v, @tipo, @a, @c, @n, @cai, @fl, @rd, @rh, @fecha, @en, @er, @cn, @cr, @bg, @be, @bx, @tg, @te, @ig, @ie, @desc, @tot, @dev, @ref)",
+            "@v", ventaId, "@tipo", tipo, "@dev", devolucionId, "@ref", If(referencia, ""), "@fecha", t.Fecha, "@a", autId, "@c", correlativo, "@n", d.Numero, "@cai", cai, "@fl", fechaLimite, "@rd", d.RangoDesde, "@rh", d.RangoHasta,
             "@en", d.EmisorNombre, "@er", d.EmisorRtn, "@cn", d.ClienteNombre, "@cr", d.ClienteRtn,
             "@bg", t.BaseGeneral, "@be", t.BaseEspecial, "@bx", t.BaseExenta, "@tg", t.ImpuestoPorc, "@te", t.ImpuestoEspecialPorc,
             "@ig", t.ImpuestoGeneral, "@ie", t.ImpuestoEspecial, "@desc", t.Descuento, "@tot", t.Total)

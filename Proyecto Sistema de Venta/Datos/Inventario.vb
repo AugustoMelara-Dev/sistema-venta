@@ -13,7 +13,7 @@ Public Module Inventario
         ' Una entrada solo suma: restar es un ajuste, y eso lo hace un administrador.
         If esEntrada AndAlso cantidad < 0 Then Throw New ArgumentException("Una entrada de mercadería debe ser mayor que cero.")
         If Not esEntrada Then
-            Seguridad.ExigirAdministrador("ajustar el stock")
+            Seguridad.Exigir(Permiso.Inventario, "ajustar el stock")
         End If
         Using cn As MySqlConnection = BD.Abrir()
             Using tx As MySqlTransaction = cn.BeginTransaction()
@@ -41,7 +41,7 @@ Public Module Inventario
     ''' vendió o entró mercadería), no se ajusta y hay que volver a contar. Devuelve la diferencia.
     ''' </summary>
     Public Function AjustarA(codigo As String, contado As Integer, leido As Integer, referencia As String) As Integer
-        Seguridad.ExigirAdministrador("ajustar el stock")
+        Seguridad.Exigir(Permiso.Inventario, "ajustar el stock")
         If contado < 0 Then Throw New ArgumentException("La cantidad contada no puede ser negativa.")
         Using cn As MySqlConnection = BD.Abrir()
             Using tx As MySqlTransaction = cn.BeginTransaction()
@@ -78,7 +78,7 @@ Public Module Inventario
     ''' siguen funcionando) y su código de barras queda libre. Devuelve True si se borró del todo.
     ''' </summary>
     Public Function EliminarProducto(codigo As String) As Boolean
-        Seguridad.ExigirAdministrador("eliminar productos")
+        Seguridad.Exigir(Permiso.Inventario, "eliminar productos")
         Using cn As MySqlConnection = BD.Abrir()
             Using tx As MySqlTransaction = cn.BeginTransaction()
                 Try
@@ -114,7 +114,7 @@ Public Module Inventario
     Public Function GuardarProducto(esNuevo As Boolean, codigo As String, barras As Object, descripcion As String,
                                     nombre As String, genero As String, precio As Decimal, stock As Integer, minimo As Integer,
                                     Optional impuesto As String = Impuestos.General) As Boolean
-        Seguridad.ExigirAdministrador(If(esNuevo, "crear productos", "modificar productos"))
+        Seguridad.Exigir(Permiso.Inventario, If(esNuevo, "crear productos", "modificar productos"))
         impuesto = Impuestos.Normalizar(impuesto)
         Using cn As MySqlConnection = BD.Abrir()
             Using tx As MySqlTransaction = cn.BeginTransaction()

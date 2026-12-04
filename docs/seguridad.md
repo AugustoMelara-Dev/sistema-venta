@@ -22,31 +22,46 @@ Qué protege el sistema, cómo lo hace y qué queda fuera de su alcance.
 
 **Fuera de alcance:** es un programa de escritorio que se conecta directamente a MySQL. Quien sea administrador de Windows y de MySQL puede leer y cambiar los datos sin pasar por el programa. Estas medidas protegen contra errores y abusos desde el propio programa, no contra el dueño del servidor.
 
-## Permisos en la base, no en la pantalla
+## Roles y permisos
 
-`Seguridad.ExigirAdministrador(acción)` consulta `usuarios` (activo y tipo) del usuario de la sesión. Si no es un administrador activo, lanza un error y la acción no se hace. Se llama en la capa de datos antes de:
+Hay cinco roles (`Datos/Permisos.vb`): **Administrador**, **Supervisor**, **Cajero** (en la base se guarda como `Empleado`, el nombre de antes), **Inventario** y **Contador**. Cada rol tiene permisos en la tabla `roles_permisos`:
 
-- crear, modificar o eliminar productos;
-- modificar o eliminar categorías;
-- eliminar clientes;
-- ajustar el stock;
-- anular ventas;
-- administrar usuarios;
-- cambiar la configuración (incluidos el impuesto sin factura y el descuento);
-- restaurar una copia de seguridad.
+| Permiso | Qué deja hacer | Supervisor | Cajero | Inventario | Contador |
+| --- | --- | :---: | :---: | :---: | :---: |
+| `vender` | cobrar y manejar la caja | ✓ | ✓ | ✓ | |
+| `descontar` | dar descuentos sin pedir autorización | ✓ | | | |
+| `sacar_efectivo` | registrar salidas de efectivo sin autorización | ✓ | | | |
+| `anular` | anular ventas | ✓ | | | |
+| `devolver` | registrar devoluciones | ✓ | | | |
+| `ver_esperado` | ver el efectivo esperado antes de contar | ✓ | | | |
+| `autorizar` | autorizar con su PIN en la caja de otro | ✓ | | | |
+| `inventario` | productos, categorías y ajustes de stock | | | ✓ | |
+| `eliminar_clientes` | eliminar clientes | | | | |
+| `reportes` | historial y reportes de ventas | ✓ | | | ✓ |
+| `fiscal` | facturación (CAI) y libro de ventas | | | | ✓ |
+| `compras` | entradas de mercadería | | | ✓ | ✓ |
+| `credito` | crédito a clientes (para las cuentas por cobrar) | ✓ | | | ✓ |
+
+Esa tabla es la de fábrica: se carga una sola vez (ajuste `permisos.iniciales`) y después el administrador la cambia en **Usuarios → Permisos por rol** (`Seguridad.GuardarPermisos`, que queda en la bitácora). El **Administrador** siempre puede todo y es el único que administra usuarios, la configuración y las copias de seguridad.
+
+`Seguridad.Exigir(permiso, acción)` y `ExigirEn(cn, tx, permiso, acción)` consultan en la base el usuario de la sesión (activo y rol) y los permisos de su rol. Si no tiene el permiso, lanzan un error y la acción no se hace. Se llaman en la capa de datos, no solo en la pantalla: el menú esconde lo que el rol no puede usar, pero saltarse la pantalla no sirve.
+
+La sesión sigue al usuario por su `id` (`Seguridad.IniciarSesion`), no por su nombre: si un administrador le cambia el nombre a alguien con la sesión abierta, no se confunde con otro usuario.
 
 Al guardar una venta o un movimiento de caja, además se revisa dentro de la transacción que el usuario de la sesión siga activo.
 
 ## Autorizaciones en la caja
 
-Un empleado no da descuentos ni saca efectivo por su cuenta. Para hacerlo, un administrador escribe su usuario y contraseña en esa caja (`Ui.PedirAutorizacion` → `Seguridad.Autorizar`), sin cerrar la sesión del empleado:
+Un cajero no da descuentos, ni saca efectivo, ni anula, ni devuelve por su cuenta. Para hacerlo, un supervisor (o un administrador) escribe su usuario y su **PIN** (o su contraseña) en esa caja (`Ui.PedirAutorizacion` → `Seguridad.Autorizar`), sin cerrar la sesión del cajero:
 
-- la clave se revisa en la base y un fallo cuenta como intento fallido (a los 5, el administrador queda bloqueado 5 minutos, igual que al iniciar sesión);
-- la autorización vale para **una acción** (`dar descuentos` o `sacar efectivo de la caja`), durante **10 minutos**, y se gasta al usarse;
+- quien autoriza necesita el permiso `autorizar` **y** el permiso de esa acción (`descontar`, `sacar_efectivo`, `anular` o `devolver`);
+- el PIN tiene de 4 a 8 números y se guarda con el mismo hash que las contraseñas (`usuarios.pin_hash`). Lo pone el propio usuario o un administrador en **Usuarios → PIN de autorización** (`Seguridad.CambiarPin`);
+- la clave o el PIN se revisan en la base y un fallo cuenta como intento fallido (a los 5, esa persona queda bloqueada 5 minutos, igual que al iniciar sesión);
+- la autorización vale para **una acción**, durante **10 minutos**, y se gasta al usarse;
 - la capa de datos la exige (`Seguridad.QuienAutoriza`): saltarse el cuadro no sirve;
-- el nombre de quien autorizó queda en la venta o en el movimiento, y en la bitácora.
+- el nombre de quien autorizó queda en la venta, el movimiento o la devolución, y en la bitácora.
 
-Si quien usa la caja ya es administrador, no se pide nada y la acción queda a su nombre.
+Si quien usa la caja ya tiene el permiso de esa acción (`Seguridad.PuedeSinAutorizacion`), no se pide nada y la acción queda a su nombre.
 
 ## La venta se revisa en el servidor
 
@@ -59,13 +74,15 @@ Si quien usa la caja ya es administrador, no se pide nada y la acción queda a s
 
 ## Bitácora
 
-La tabla `bitacora` anota lo delicado: descuentos autorizados, salidas de efectivo, productos quitados del carrito, ventas descartadas, reimpresiones y restauraciones. Guarda fecha, usuario, equipo, detalle y quién autorizó. Restaurar una copia no la reemplaza.
+La tabla `bitacora` anota lo delicado: descuentos autorizados, salidas de efectivo, productos quitados del carrito, ventas descartadas, reimpresiones, devoluciones, cambios de permisos y de PIN, comprobantes descartados de la cola de impresión y restauraciones. Guarda fecha (del servidor), usuario, equipo, detalle y quién autorizó. Restaurar una copia no la reemplaza.
+
+**Está encadenada.** Cada anotación guarda la huella (SHA-256) de la anterior (`anterior`) y la suya (`huella`), calculada sobre esa huella anterior, la fecha, el usuario, la acción, el detalle, quién autorizó y el equipo. La última huella se guarda en `bitacora_cadena`, que se bloquea con `FOR UPDATE` al anotar: dos cajas que anotan a la vez no rompen la cadena. `Seguridad.VerificarBitacora()` (solo administrador) recorre la cadena y avisa si una anotación fue **cambiada**, si alguien **borró** anotaciones o si faltan las **últimas**. No impide que alguien con acceso directo a MySQL cambie la tabla, pero el cambio se nota.
 
 ## Arqueo ciego
 
-Un empleado no ve el efectivo esperado (ni en Caja ni en Inicio): cuenta el dinero y el sistema compara al cerrar. Un administrador sí lo ve; si el esperado cambia mientras cuenta, el cierre se rechaza.
+Quien no tiene el permiso `ver_esperado` no ve el efectivo esperado (ni en Caja ni en Inicio): cuenta el dinero por billetes y monedas y el sistema compara al cerrar. Quien sí lo tiene lo ve; si el esperado cambia mientras cuenta, el cierre se rechaza.
 
-Las pruebas comprueban que un empleado no puede anular ni ajustar, que el rol se lee de la base y no de la memoria, y que un administrador desactivado pierde el permiso.
+Las pruebas comprueban que un cajero no puede anular ni ajustar, que el de inventario sí ajusta, que un contador no vende, que un supervisor autoriza con su PIN y un cajero no, que el rol se lee de la base y no de la memoria, que un administrador desactivado pierde el permiso, y que la bitácora nota si alguien la cambia o borra.
 
 
 ## Primer administrador
