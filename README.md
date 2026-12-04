@@ -15,7 +15,7 @@ Pensado para una tienda pequeña: se vende con lector de código de barras, se i
 | [Base de datos](docs/base-de-datos.md) | Diagrama, tablas y migraciones |
 | [Seguridad](docs/seguridad.md) | Permisos, contraseñas y modelo de amenazas |
 | [Facturación con CAI](docs/facturacion.md) | Facturas del SAR (Honduras): CAI, numeración, ISV 15/18 % y exentos |
-| [Pruebas](docs/pruebas.md) | Las 164 pruebas automáticas y cómo correrlas |
+| [Pruebas](docs/pruebas.md) | Las 172 pruebas automáticas y cómo correrlas |
 | [Cambios](CHANGELOG.md) | Qué cambió en cada versión |
 
 ## Capturas
@@ -33,7 +33,7 @@ Pensado para una tienda pequeña: se vende con lector de código de barras, se i
 | Módulo | Qué hace |
 | --- | --- |
 | **Inicio** | Panel con lo vendido hoy (y comparación con ayer), tickets, ticket promedio, estado de la caja, gráfico de los últimos 7 días, productos por agotarse, más vendidos del mes y últimas ventas. |
-| **Ventas** | Carrito con lector USB, cámara del celular o búsqueda por nombre. Descuento, impuesto, **formas de pago (efectivo, tarjeta, transferencia)**, cálculo de cambio, ticket térmico (ESC/POS o Windows) y apertura de cajón. Valida stock al agregar y al cobrar. |
+| **Ventas** | Carrito con lector USB, cámara del celular o búsqueda por nombre. Descuento, impuesto, **formas de pago (efectivo, tarjeta, transferencia, o varias a la vez)**, **ventas en espera**, cálculo de cambio, ticket térmico (ESC/POS o Windows) y apertura de cajón. Valida stock al agregar y al cobrar. |
 | **Caja** | **Varias cajas a la vez**, cada una con su turno. Apertura con fondo inicial, **entradas y salidas de efectivo**, efectivo esperado en tiempo real, **cierre con conteo por billetes y monedas** (sobrante/faltante, fondo para el turno siguiente y retiro) y corte de caja impreso. Historial de turnos con reimpresión. |
 | **Productos** | Alta, edición y baja; código de barras; etiquetas con código de barras; tipo de impuesto (ISV 15 %, 18 % o exento). |
 | **Inventario** | Existencias con filtros (con stock, bajo mínimo, agotados), valor del inventario, **entrada de mercadería**, **ajuste por conteo físico** y **movimientos** (kardex) por producto. |
@@ -129,7 +129,7 @@ El programa queda en `Proyecto Sistema de Venta/bin/Release/`. El flujo de GitHu
 
 ### Pruebas automáticas
 
-El proyecto `Pruebas/` (MSTest) tiene 164 pruebas:
+El proyecto `Pruebas/` (MSTest) tiene 172 pruebas:
 
 | Qué se prueba | Ejemplos |
 | --- | --- |

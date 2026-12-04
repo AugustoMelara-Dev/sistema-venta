@@ -46,7 +46,7 @@ Para instalarlo, vea la [guía de instalación](instalacion.md).
 - **Abajo a la izquierda:** el usuario que inició sesión, su rol y **Cerrar sesión**.
 - **Barra inferior:** qué caja es esta computadora y si está abierta, si hay impresora de tickets, si el lector con celular está encendido y si quedaron **comprobantes sin imprimir** (haga clic en el aviso para imprimirlos).
 
-Todo se puede usar con el teclado: Tab avanza entre campos y botones, Enter confirma y Esc cierra los diálogos.
+Todo se puede usar con el teclado: Tab avanza entre campos y botones, Enter confirma y Esc cierra los diálogos. **Ctrl+1** a **Ctrl+9** abren las pantallas del menú en orden. El botón **«** arriba del menú lo pliega a solo íconos (para ganar espacio en pantallas chicas); **»** lo vuelve a abrir.
 
 ## El día de trabajo, paso a paso
 
@@ -109,6 +109,12 @@ Si aparece "No se pudo confirmar la venta" (por ejemplo, se cortó la red), **no
 
 Si un administrador cambió un precio mientras el carrito estaba abierto, el sistema pone el precio nuevo y pide revisar el total antes de cobrar.
 
+**Pago mixto (F8):** si el cliente paga con varias formas (por ejemplo, parte con tarjeta y el resto en efectivo), presione **Mixto**. Escriba cuánto paga con tarjeta y con transferencia (con el voucher o el número, si quiere) y cuánto efectivo entrega; el sistema muestra lo que falta o el cambio. Con tarjeta o transferencia no se puede pagar más que el total.
+
+**Venta en espera (F9):** si el cliente fue a buscar algo más, presione **En espera** para guardar el carrito (puede escribir una seña, como "señora de azul") y atender al siguiente. Para retomarla, con el carrito vacío presione **En espera** de nuevo y elíjala; se puede retomar desde cualquier caja.
+
+**Varias unidades de una vez:** escriba `3*` antes del código (o escriba `3*` y escanee) para agregar 3.
+
 Si escanea un producto con el cursor en **Recibido**, el sistema se da cuenta y agrega el producto en lugar de cobrar.
 
 El orden de cálculo es: subtotal → descuento → impuesto sobre lo que queda → total. Cada producto paga su propio tipo de impuesto (general, especial o exento); el descuento se reparte entre ellos. Los montos se redondean como en una calculadora (0,225 → 0,23).
@@ -125,6 +131,8 @@ Si sale de Ventas, cierra sesión o cierra el programa con productos sin cobrar,
 | F3 | Ir al cliente |
 | F4 | Activar o quitar el descuento |
 | F5 / F6 / F7 | Efectivo / Tarjeta / Transferencia |
+| F8 | Pago mixto (varias formas de pago) |
+| F9 | Dejar la venta en espera o retomar una |
 | F12 | Cobrar |
 | Supr | Quitar el producto seleccionado |
 
@@ -223,6 +231,7 @@ Solo administradores.
 
 - **Crear:** escriba el nombre de usuario, una contraseña y el rol, y presione **Guardar**. La persona deberá cambiar la contraseña al entrar.
 - **Cambiar una contraseña:** elija el usuario en la lista, escriba la nueva y presione **Guardar**.
+- **Cambiar el nombre o el rol:** elija el usuario, cámbielos y presione **Guardar** con la contraseña vacía: la contraseña no cambia.
 - **Desactivar usuario:** impide que entre sin borrar su historial. Activarlo de nuevo también quita un bloqueo por intentos fallidos. Siempre debe quedar al menos un administrador activo: el último no se puede desactivar ni pasar a otro rol.
 - **PIN de autorización:** elija el usuario y escriba un PIN de 4 a 8 números. Con su usuario y ese PIN, un supervisor autoriza descuentos, salidas, anulaciones y devoluciones en la caja de un cajero (sin cerrar la sesión del cajero). Déjelo vacío para quitarlo.
 - **Permisos por rol:** marque qué puede hacer cada rol. El administrador siempre puede todo.

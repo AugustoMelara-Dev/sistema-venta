@@ -1,6 +1,6 @@
 # Pruebas
 
-El proyecto [`Pruebas/`](../Pruebas) usa MSTest y tiene **164 pruebas** en cinco archivos. Corren en cada `push` a `main` en GitHub Actions, contra un MySQL 8.0 real.
+El proyecto [`Pruebas/`](../Pruebas) usa MSTest y tiene **172 pruebas** en cinco archivos. Corren en cada `push` a `main` en GitHub Actions, contra un MySQL 8.0 real.
 
 ## Cómo correrlas
 
@@ -170,6 +170,14 @@ Las pruebas de base de datos usan un MySQL real:
 | `UnClienteExentoCompraSinIsv_UnoNormalNo` | un cliente exento compra sin ISV con su documento (que sale en el ticket); uno normal no puede |
 | `UnTicketQueNoSeImprimio_QuedaEnLaColaHastaQueSale` | un ticket que no se imprimió queda en la cola hasta que la impresora vuelve |
 | `ConCai_ElLibroEnExcelTraeLibroResumenYNumeracion` | el libro en Excel trae sus tres hojas, las notas de crédito restan y un cajero no lo exporta |
+| `UnPagoMixto_RepartePorFormaYElCorteSoloCuentaElEfectivo` | un pago con tarjeta y efectivo guarda cada parte, el cambio sale solo del efectivo, el corte cuenta cada forma y el ticket muestra la referencia |
+| `UnPagoMixtoMalArmado_SeRechaza` | tarjeta por más del total, pagos que no cubren, efectivo de más, forma desconocida o monto cero se rechazan sin guardar nada |
+| `AlAnularUnaVentaMixtaDeOtroTurno_SoloSaleElEfectivo` | al anular una venta mixta de un turno cerrado, solo la parte en efectivo sale del turno abierto |
+| `UnaDevolucionDeVentaMixta_SaleEnEfectivoSiAlcanza` | una devolución de venta mixta sale en efectivo si alcanza lo pagado así; si no, por la tarjeta |
+| `LasVentasDeAntes_TienenSuFormaDePagoEnLaTablaPagos` | las ventas sin filas en `pagos` (versiones anteriores, copias viejas) reciben su forma de pago al migrar |
+| `UnaVentaEnEspera_SeRetomaUnaSolaVez` | varias cajas retoman a la vez la misma venta en espera y solo una la recibe; un contador no deja ventas en espera |
+| `LaVentaEnEsperaGuardaCodigoYCantidad` | la venta en espera conserva productos, cantidades y cliente |
+| `CambiarElRolONombre_NoTocaLaContrasena` | cambiar el nombre o el rol sin contraseña no toca la clave; una contraseña corta se rechaza |
 
 ### Excel — `PruebasXlsx.vb`
 

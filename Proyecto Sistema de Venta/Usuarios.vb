@@ -21,8 +21,9 @@ Public Class Usuarios
             cmbtipousuario.Items.Add(Roles.Mostrar(r))
         Next
         lblAyuda.Text = "Cajero: vende. Supervisor: además autoriza descuentos, salidas y anulaciones con su PIN. " &
-                        "Inventario: productos y compras. Contador: reportes y libro de ventas."
-        lblAyuda.Height = 64
+                        "Inventario: productos y compras. Contador: reportes y libro de ventas. " &
+                        "Para cambiar solo el nombre o el rol, deje la contraseña vacía."
+        lblAyuda.Height = 84
         ' Botones para el PIN de autorización y para los permisos de cada rol.
         _btnPin = New Button() With {.Text = "PIN de autorización", .Size = btnEstado.Size, .Font = btnEstado.Font,
                                      .FlatStyle = btnEstado.FlatStyle, .BackColor = btnEstado.BackColor, .ForeColor = btnEstado.ForeColor,
@@ -96,8 +97,17 @@ Public Class Usuarios
             Util.Advertir("Escriba el nombre de usuario.", "Usuarios")
             Return
         End If
-        If clave.Length < Seguridad.LargoMinimoClave Then
-            Util.Advertir("La contraseña debe tener al menos " & Seguridad.LargoMinimoClave & " caracteres.", "Usuarios")
+        Dim existente As Boolean
+        Try
+            existente = Convert.ToInt64(BD.Escalar("SELECT COUNT(*) FROM usuarios WHERE codigo = @c", "@c", codigo)) > 0
+        Catch ex As Exception
+            Util.Advertir(BD.MensajeError(ex), "Usuarios")
+            Return
+        End Try
+        ' A un usuario que ya existe se le puede cambiar el nombre o el rol sin tocar su contraseña.
+        If (clave <> "" OrElse Not existente) AndAlso clave.Length < Seguridad.LargoMinimoClave Then
+            Util.Advertir("La contraseña debe tener al menos " & Seguridad.LargoMinimoClave & " caracteres." &
+                          If(existente, " Déjela vacía para no cambiarla.", ""), "Usuarios")
             txtclaveusuario.Focus()
             Return
         End If
@@ -113,7 +123,7 @@ Public Class Usuarios
             Seguridad.ExigirAdministrador("administrar usuarios")
             Dim existe As Boolean = Convert.ToInt64(BD.Escalar("SELECT COUNT(*) FROM usuarios WHERE codigo = @c", "@c", codigo)) > 0
             If existe Then
-                If Not Util.Confirmar("¿Guardar los cambios de “" & nombre & "” (nombre, contraseña y rol)?", "Usuarios", "Guardar cambios") Then Return
+                If Not Util.Confirmar("¿Guardar los cambios de “" & nombre & "” (nombre" & If(clave = "", "", ", contraseña") & " y rol)?", "Usuarios", "Guardar cambios") Then Return
                 Seguridad.ActualizarUsuario(codigo, nombre, clave, tipo, debeCambiar = 1)
                 Util.Informar("Usuario actualizado.", "Usuarios")
             Else

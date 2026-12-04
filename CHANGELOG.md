@@ -4,6 +4,18 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 
 ## [Sin publicar]
 
+### Cobro más rápido y pantallas que caben (lote 3 del plan completo)
+
+- **Pago mixto (F8):** una venta se paga con varias formas a la vez (por ejemplo, parte con tarjeta y el resto en efectivo), con la referencia del voucher o de la transferencia. El servidor reparte el total, no deja pagar con tarjeta más que el total y calcula el cambio solo sobre el efectivo. Cada parte se guarda en la tabla `pagos`; el corte, el historial, las anulaciones y las devoluciones cuentan cada forma por separado (una devolución de una venta mixta sale en efectivo mientras alcance lo pagado en efectivo).
+- **Ventas en espera (F9):** con productos en el carrito, la venta queda guardada en la base (con una seña opcional) y se atiende al siguiente; con el carrito vacío, se elige una para retomarla en cualquier caja. Dos cajas no retoman la misma.
+- **3*código** agrega 3 unidades de una vez (también escribiendo `3*` y escaneando).
+- **Menú plegable** a solo íconos (botón « arriba del menú); en pantallas de menos de 1280 de ancho empieza plegado. La ventana ahora entra en 1000×700.
+- **Ctrl+1 a Ctrl+9** abren las pantallas del menú en orden.
+- **Historial de ventas** con el número de factura y un buscador por ticket, factura, cliente, cajero o forma de pago.
+- **Productos** muestra el costo y el margen a quien maneja el inventario.
+- **Usuarios:** se cambia el nombre o el rol sin tener que poner una contraseña nueva (queda en la bitácora).
+- Versión de la base 4. 8 pruebas nuevas (172 en total).
+
 ### Roles, varias cajas y devoluciones (lote 2 del plan completo)
 
 - **Roles con permisos.** Además de Administrador hay Supervisor, Cajero (antes "Empleado"), Inventario y Contador. Cada rol tiene permisos (vender, dar descuentos, sacar efectivo, anular, devolver, ver el efectivo esperado, autorizar, inventario, eliminar clientes, reportes, facturación, compras, crédito) en la tabla `roles_permisos`; el administrador los cambia en **Usuarios → Permisos por rol**. El administrador siempre puede todo. Los permisos se revisan en la base al hacer cada cosa, no solo en la pantalla, y el menú muestra solo lo que cada rol puede usar.

@@ -1745,4 +1745,17 @@ Public Class PruebasBaseDeDatos
         Assert.AreEqual(3, v.Lineas(0).Value)
     End Sub
 
+    <TestMethod>
+    Public Sub CambiarElRolONombre_NoTocaLaContrasena()
+        Usuario("UR-ROL", "rol-prueba", Roles.Cajero)
+        Dim antes As String = Convert.ToString(BD.Escalar("SELECT clave_hash FROM usuarios WHERE codigo = 'UR-ROL'"))
+        Seguridad.ActualizarUsuario("UR-ROL", "rol-prueba-2", "", Roles.Supervisor, True)
+        Dim f As DataRow = BD.Consultar("SELECT nombre, tipo, clave_hash FROM usuarios WHERE codigo = 'UR-ROL'").Rows(0)
+        Assert.AreEqual("rol-prueba-2", Convert.ToString(f("nombre")))
+        Assert.AreEqual(Roles.Supervisor, Convert.ToString(f("tipo")))
+        Assert.AreEqual(antes, Convert.ToString(f("clave_hash")))
+        ' Una contraseña nueva demasiado corta se rechaza.
+        Assert.ThrowsException(Of ArgumentException)(Sub() Seguridad.ActualizarUsuario("UR-ROL", "rol-prueba-2", "corta", Roles.Supervisor, True))
+    End Sub
+
 End Class
