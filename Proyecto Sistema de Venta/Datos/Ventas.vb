@@ -5,6 +5,15 @@ Public Module Ventas
 
     Public ReadOnly MetodosPago As String() = {"Efectivo", "Tarjeta", "Transferencia"}
 
+    ''' <summary>Venta al crédito: el total queda en la cuenta del cliente (ver Credito). No se combina con otras formas.</summary>
+    Public Const MetodoCredito As String = "Crédito"
+
+    ''' <summary>Nombre de la forma de pago como se guarda, o Nothing si no se conoce.</summary>
+    Friend Function NombreMetodo(metodo As String) As String
+        If String.Equals(metodo, MetodoCredito, StringComparison.OrdinalIgnoreCase) OrElse String.Equals(metodo, "Credito", StringComparison.OrdinalIgnoreCase) Then Return MetodoCredito
+        Return MetodosPago.FirstOrDefault(Function(m) String.Equals(m, metodo, StringComparison.OrdinalIgnoreCase))
+    End Function
+
     ''' <summary>Número que tendrá la próxima factura.</summary>
     Public Function SiguienteNumero() As Integer
         Return Convert.ToInt32(BD.Escalar("SELECT IFNULL(MAX(id), 0) + 1 FROM ventas"))
@@ -163,12 +172,12 @@ Public Module Ventas
         Next
         If t.Pagos Is Nothing Then t.Pagos = New List(Of PagoVenta)()
         If t.Pagos.Count = 0 Then
-            If Not MetodosPago.Any(Function(m) String.Equals(m, t.MetodoPago, StringComparison.OrdinalIgnoreCase)) Then
+            If NombreMetodo(t.MetodoPago) Is Nothing Then
                 Throw New ArgumentException("Forma de pago desconocida: " & t.MetodoPago)
             End If
         Else
             For Each p As PagoVenta In t.Pagos
-                If p Is Nothing OrElse Not MetodosPago.Any(Function(m) String.Equals(m, p.Metodo, StringComparison.OrdinalIgnoreCase)) Then
+                If p Is Nothing OrElse NombreMetodo(p.Metodo) Is Nothing Then
                     Throw New ArgumentException("Forma de pago desconocida: " & If(p Is Nothing, "", p.Metodo))
                 End If
                 If p.Monto <= 0D Then Throw New ArgumentException("Cada forma de pago debe tener un monto mayor que cero.")
@@ -285,6 +294,8 @@ Public Module Ventas
                     For Each p As PagoVenta In t.Pagos
                         BD.EjecutarEn(cn, tx, "INSERT INTO pagos (venta_id, metodo, monto, referencia) VALUES (@v, @m, @n, @r)",
                                       "@v", numero, "@m", p.Metodo, "@n", p.Monto, "@r", p.Referencia)
+                        ' Al crédito: va a la cuenta del cliente, sin pasar de su límite.
+                        If p.Metodo = MetodoCredito Then Credito.CargarEn(cn, tx, clienteCodigo, numero, p.Monto, turno)
                     Next
 
                     For Each l As LineaVenta In t.Lineas
@@ -404,8 +415,11 @@ Public Module Ventas
         Dim otros As New List(Of PagoVenta)()
         Dim efectivoRecibido As Decimal = 0D
         Dim hayEfectivo As Boolean = False
+        If entrada.Count > 1 AndAlso entrada.Any(Function(p) NombreMetodo(p.Metodo) = MetodoCredito) Then
+            Throw New InvalidOperationException("El crédito no se combina con otras formas de pago: venda todo al crédito y registre el abono aparte.")
+        End If
         For Each p As PagoVenta In entrada
-            Dim metodo As String = MetodosPago.First(Function(m) String.Equals(m, p.Metodo, StringComparison.OrdinalIgnoreCase))
+            Dim metodo As String = NombreMetodo(p.Metodo)
             If metodo = "Efectivo" Then
                 efectivoRecibido += p.Monto
                 hayEfectivo = True
@@ -524,6 +538,11 @@ Public Module Ventas
                         "@u", Seguridad.UsuarioActual, "@m", If(motivo, ""), "@t", turnoAbierto, "@id", numero)
 
                     Fiscal.AnularEn(cn, tx, numero, motivo)
+
+                    ' Lo que se vendió al crédito sale de la cuenta del cliente.
+                    Credito.DescontarEn(cn, tx, numero, Convert.ToDecimal(BD.ConsultarEn(cn, tx,
+                        "SELECT COALESCE(SUM(monto), 0) AS n FROM pagos WHERE venta_id = @id AND metodo = @m", "@id", numero, "@m", MetodoCredito).Rows(0)("n")),
+                        "Anulación", "Venta " & numero.ToString("000000") & " anulada", turnoAbierto)
 
                     If devolverDeOtroTurno Then
                         BD.EjecutarEn(cn, tx,

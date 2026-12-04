@@ -4,6 +4,17 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 
 ## [Sin publicar]
 
+### Crédito a clientes (lote 6 del plan completo, segunda parte)
+
+- **Límite de crédito** por cliente (**Clientes → Crédito y abonos…**, permiso "Crédito a clientes"). 0 = no compra al crédito.
+- **Vender al crédito** (botón **Crédito** o **F11** en Ventas, con el cliente elegido): el total queda en la cuenta del cliente. El servidor bloquea al cliente y no deja pasar del límite, aunque dos cajas le vendan a la vez. El crédito no se combina con otras formas de pago.
+- **Abonos** en efectivo (entran a la caja abierta y cuentan en el corte), con tarjeta o transferencia; no se abona más de lo que debe.
+- **Estado de cuenta** con el saldo después de cada movimiento. Anular una venta al crédito o devolver productos baja el saldo (no sale efectivo del cajón).
+- **Cuentas por cobrar con antigüedad de saldos** (0–30, 31–60, 61–90 y más de 90 días; lo abonado cubre primero lo más viejo) como sexta hoja del libro de reportes.
+- El corte muestra las ventas al crédito aparte: no se suman al efectivo esperado.
+- En Ventas, los botones de pago van en dos filas (Efectivo, Tarjeta, Transf. / Crédito, Mixto).
+- Versión de la base 7: `clientes.limite_credito` y tabla `cuenta_cliente` (va en las copias). 4 pruebas nuevas (193 en total).
+
 ### Compras, costos y reportes (lote 6 del plan completo, primera parte)
 
 - **Compras** (menú nuevo, para quien tenga el permiso "Compras y proveedores": Inventario, Contador y Administrador). Se elige el proveedor (o se crea con su RTN), se escanean los productos con su cantidad y su costo de la factura, y al guardar entra el stock (en el kardex como "Compra") y se actualiza el **costo promedio ponderado** de cada producto. Una compra mal registrada se **anula** con su motivo, siempre que todavía estén las unidades que entraron.

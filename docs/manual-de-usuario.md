@@ -133,6 +133,7 @@ Si sale de Ventas, cierra sesión o cierra el programa con productos sin cobrar,
 | F4 | Activar o quitar el descuento |
 | F5 / F6 / F7 | Efectivo / Tarjeta / Transferencia |
 | F8 | Pago mixto (varias formas de pago) |
+| F11 | Al crédito (con el cliente elegido) |
 | F9 | Dejar la venta en espera o retomar una |
 | F12 | Cobrar |
 | Supr | Quitar el producto seleccionado |
@@ -206,6 +207,15 @@ Funciona igual que Productos: busque en la lista, haga clic para editar, **Nuevo
 
 Marque **Exento de ISV** solo para clientes con orden de compra exenta, constancia o registro (por ejemplo, instituciones exoneradas). A ellos se les vende sin ISV.
 
+### Crédito
+
+Con un cliente elegido, **Crédito y abonos…** muestra cuánto debe, su límite y lo que le queda disponible, y su **estado de cuenta** (cada venta al crédito, abono, anulación y devolución, con el saldo después de cada uno).
+
+- **Límite de crédito** (quien tenga el permiso "Crédito a clientes"): cuánto puede deber como máximo. 0 = no compra al crédito.
+- **Registrar abono:** escriba el monto, la forma de pago y, si quiere, una referencia. En efectivo, el dinero entra a la caja abierta de esta computadora y cuenta en su corte. No se puede abonar más de lo que debe.
+
+Para vender al crédito, en **Ventas** elija el cliente y la forma de pago **Crédito** (F11). Si la venta pasa del límite, la caja lo dice y no se cobra. Anular una venta al crédito o devolver productos baja lo que debe el cliente.
+
 ## Categorías
 
 Para crear una, presione **Nuevo**, escriba el nombre y presione **Guardar**. Para renombrar, elija la categoría en la lista, cambie el nombre y presione **Guardar**: todos sus productos pasan al nuevo nombre. Solo un administrador puede crear, renombrar o **Eliminar** categorías. **Productos** muestra cuántos productos tiene cada categoría.
@@ -236,7 +246,7 @@ Administradores, supervisores y contadores.
 | --- | --- |
 | Reimprimir ticket | Imprime de nuevo el ticket de la venta elegida. |
 | Ver ticket en pantalla | Muestra el ticket sin imprimir. |
-| Exportar | **Ventas de la lista (CSV)** guarda las ventas del período en un archivo que abre Excel. **Utilidad, inventario a costo, cajeros y compras (Excel)** guarda un libro con la utilidad y el margen de cada producto en esas fechas (sin impuesto, después del descuento y sin lo devuelto, con el costo que tenía al venderse), el inventario valorado a costo y a precio, los productos que no se venden hace 90 días, las ventas por cajero y el libro de compras. |
+| Exportar | **Ventas de la lista (CSV)** guarda las ventas del período en un archivo que abre Excel. **Utilidad, inventario a costo, cajeros y compras (Excel)** guarda un libro con la utilidad y el margen de cada producto en esas fechas (sin impuesto, después del descuento y sin lo devuelto, con el costo que tenía al venderse), el inventario valorado a costo y a precio, los productos que no se venden hace 90 días, las ventas por cajero, el libro de compras y las cuentas por cobrar con la antigüedad de cada saldo. |
 | Devolver productos | Devuelve **parte** de una venta (o toda): en la lista escriba cuántas unidades devuelve de cada producto y desmarque **Al inventario** si vuelven dañadas. Pide el motivo. Se devuelve con la misma forma de pago: en efectivo, sale de la caja abierta y se descuenta en su corte. Imprime un comprobante (con facturación, una **nota de crédito**). Sin permiso de devolver, lo autoriza un supervisor. No se puede devolver más de lo vendido. |
 | Anular venta seleccionada | Pide confirmación y un motivo (obligatorio: sin motivo no se anula). Los productos vuelven al inventario, la venta deja de contar en los totales y en la caja, y queda registrado quién la anuló y cuándo. Si se pagó en efectivo, entregue el dinero al cliente. Con facturación, una factura solo se anula el mismo día; después, haga una devolución. Una venta que ya tiene devoluciones no se anula. |
 
@@ -319,6 +329,7 @@ Así nacen los roles; el administrador lo cambia en **Usuarios → Permisos por 
 | Autorizar con su PIN en la caja de otro | | ✓ | | | ✓ |
 | Productos, categorías y ajustes de stock | | | ✓ | | ✓ |
 | Compras y proveedores | | | ✓ | ✓ | ✓ |
+| Dar crédito a clientes (límite) | | ✓ | | ✓ | ✓ |
 | Ver el historial de ventas | | ✓ | | ✓ | ✓ |
 | Facturación, CAI y libro de ventas | | | | ✓ | ✓ |
 | Eliminar clientes | | | | | ✓ |

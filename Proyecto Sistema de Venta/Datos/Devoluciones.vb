@@ -147,6 +147,10 @@ Public Module Devoluciones
                         cmd.ExecuteNonQuery()
                         id = CInt(cmd.LastInsertedId)
                     End Using
+                    ' Una venta al crédito se devuelve bajando lo que debe el cliente (o queda a su favor).
+                    If String.Equals(metodo, Ventas.MetodoCredito, StringComparison.OrdinalIgnoreCase) Then
+                        Credito.DescontarEn(cn, tx, ventaId, tot.Total, "Devolución", "Devolución N° " & id & " de la venta " & ventaId.ToString("000000"), turno)
+                    End If
 
                     Dim referencia As String = "Devolución " & id.ToString("000000") & " (ticket " & ventaId.ToString("000000") & ")"
                     ' El stock se toca en el mismo orden que al vender (por código).

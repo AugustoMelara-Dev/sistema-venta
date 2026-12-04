@@ -2052,18 +2052,117 @@ Public Class PruebasBaseDeDatos
     End Sub
 
     <TestMethod>
-    Public Sub ElLibroDeReportes_TraeSusCincoHojas()
+    Public Sub ElLibroDeReportes_TraeSusSeisHojas()
         Dim archivo As String = IO.Path.Combine(_carpetaCopias, "reportes-" & Guid.NewGuid().ToString("N") & ".xlsx")
         IO.Directory.CreateDirectory(_carpetaCopias)
         Reportes.GuardarExcel(archivo, DateTime.Today.AddDays(-7), DateTime.Today)
         Using zip As New IO.Compression.ZipArchive(IO.File.OpenRead(archivo), IO.Compression.ZipArchiveMode.Read)
-            For i As Integer = 1 To 5
+            For i As Integer = 1 To 6
                 Assert.IsNotNull(zip.GetEntry("xl/worksheets/sheet" & i & ".xml"), "Falta la hoja " & i)
             Next
         End Using
         Seguridad.UsuarioActual = "cajero"
         Seguridad.TipoActual = Roles.Cajero
         Assert.ThrowsException(Of UnauthorizedAccessException)(Function() Reportes.Utilidad(DateTime.Today, DateTime.Today))
+    End Sub
+
+    ' ------------------------------------------------------------------ crédito a clientes (lote 6)
+
+    Private Shared Function ClienteCredito(limite As Decimal) As String
+        Dim codigo As String = "CR" & Guid.NewGuid().ToString("N").Substring(0, 8).ToUpperInvariant()
+        BD.Ejecutar("INSERT INTO clientes (codigo, nombre, fecha_registro, fecha) VALUES (@c, @n, CURDATE(), CURDATE())", "@c", codigo, "@n", "Cliente " & codigo)
+        If limite > 0D Then Credito.PonerLimite(codigo, limite)
+        Return codigo
+    End Function
+
+    Private Shared Function VentaAlCredito(codigo As String) As DatosTicket
+        Dim t As DatosTicket = Venta(codigo, 2, 100D)    ' total 230
+        t.MetodoPago = Ventas.MetodoCredito
+        Return t
+    End Function
+
+    <TestMethod>
+    Public Sub VentaAlCredito_RespetaElLimite_YNoEntraAlCajon()
+        CajaNueva(100D)
+        Dim a As String = NuevoProducto(20)
+        Dim cliente As String = ClienteCredito(500D)
+        Ventas.Guardar(VentaAlCredito(a), cliente)
+        Ventas.Guardar(VentaAlCredito(a), cliente)
+        Assert.AreEqual(460D, Credito.Saldo(cliente))
+        ' La tercera pasa del límite: no se guarda nada.
+        Dim antes As Long = Contar("SELECT COUNT(*) FROM ventas")
+        Assert.ThrowsException(Of InvalidOperationException)(Function() Ventas.Guardar(VentaAlCredito(a), cliente))
+        Assert.AreEqual(antes, Contar("SELECT COUNT(*) FROM ventas"))
+        Assert.AreEqual(16, Stock(a))
+        ' Sin cliente, o a un cliente sin crédito, no se vende al crédito.
+        Assert.ThrowsException(Of InvalidOperationException)(Function() Ventas.Guardar(VentaAlCredito(a), ""))
+        Assert.ThrowsException(Of InvalidOperationException)(Function() Ventas.Guardar(VentaAlCredito(a), ClienteCredito(0D)))
+        ' El crédito no se combina con otras formas.
+        Dim mixta As DatosTicket = VentaAlCredito(a)
+        mixta.MetodoPago = Ventas.MetodoMixto
+        mixta.Pagos = New List(Of PagoVenta) From {New PagoVenta(Ventas.MetodoCredito, 130D), New PagoVenta("Efectivo", 100D)}
+        Assert.ThrowsException(Of InvalidOperationException)(Function() Ventas.Guardar(mixta, cliente))
+        ' En el corte cuenta como venta al crédito, no como efectivo.
+        Dim r As ResumenTurno = Caja.Resumen(Caja.TurnoAbiertoId())
+        Assert.AreEqual(460D, r.VentasCredito)
+        Assert.AreEqual(0D, r.VentasEfectivo)
+        Assert.AreEqual(100D, r.Esperado)
+    End Sub
+
+    <TestMethod>
+    Public Sub UnAbonoEnEfectivo_EntraALaCaja_YNoPasaDeLoQueDebe()
+        CajaNueva(0D)
+        Dim a As String = NuevoProducto(10)
+        Dim cliente As String = ClienteCredito(1000D)
+        Ventas.Guardar(VentaAlCredito(a), cliente)
+        Assert.AreEqual(130D, Credito.Abonar(cliente, 100D, "Efectivo"))
+        Assert.AreEqual(100D, Caja.Resumen(Caja.TurnoAbiertoId()).Esperado)
+        Assert.AreEqual(80D, Credito.Abonar(cliente, 50D, "Tarjeta", "VOU-9"))
+        Assert.AreEqual(100D, Caja.Resumen(Caja.TurnoAbiertoId()).Esperado, "Con tarjeta no entra al cajón")
+        Assert.ThrowsException(Of InvalidOperationException)(Function() Credito.Abonar(cliente, 80.01D, "Efectivo"))
+        Assert.ThrowsException(Of ArgumentException)(Function() Credito.Abonar(cliente, 0D, "Efectivo"))
+        Dim estado As DataTable = Credito.EstadoDeCuenta(cliente)
+        Assert.AreEqual(3, estado.Rows.Count)
+        Assert.AreEqual(80D, Convert.ToDecimal(estado.Rows(2)("Saldo")))
+        ' Sin caja abierta no se recibe efectivo.
+        Caja.Cerrar(0D, "Fin de la prueba")
+        Assert.ThrowsException(Of InvalidOperationException)(Function() Credito.Abonar(cliente, 10D, "Efectivo"))
+    End Sub
+
+    <TestMethod>
+    Public Sub AnularODevolverUnaVentaAlCredito_BajaElSaldo()
+        CajaNueva(0D)
+        Dim a As String = NuevoProducto(10)
+        Dim cliente As String = ClienteCredito(1000D)
+        Dim primera As Integer = Ventas.Guardar(VentaAlCredito(a), cliente)
+        Dim segunda As Integer = Ventas.Guardar(VentaAlCredito(a), cliente)
+        Ventas.Anular(primera, "Se equivocó de cliente")
+        Assert.AreEqual(230D, Credito.Saldo(cliente))
+        Dim r As ResultadoDevolucion = Devoluciones.Registrar(segunda, {New LineaDevolucion() With {.DetalleId = Linea(segunda, a), .Cantidad = 1}}, "No le sirvió")
+        Assert.AreEqual(Ventas.MetodoCredito, r.MetodoPago)
+        Assert.AreEqual(115D, Credito.Saldo(cliente))
+        Assert.AreEqual(0D, Caja.Resumen(Caja.TurnoAbiertoId()).Devoluciones, "No sale efectivo del cajón")
+    End Sub
+
+    <TestMethod>
+    Public Sub LaAntiguedadDeSaldos_CubrePrimeroLoMasViejo()
+        CajaNueva(0D)
+        Dim a As String = NuevoProducto(10)
+        Dim cliente As String = ClienteCredito(1000D)
+        Dim vieja As Integer = Ventas.Guardar(VentaAlCredito(a), cliente)
+        Ventas.Guardar(VentaAlCredito(a), cliente)
+        ' El primer cargo es de hace 45 días.
+        BD.Ejecutar("UPDATE cuenta_cliente SET fecha = DATE_SUB(NOW(), INTERVAL 45 DAY) WHERE venta_id = @v", "@v", vieja)
+        Credito.Abonar(cliente, 30D, "Tarjeta")
+        Dim fila As DataRow = Credito.Antiguedad().Rows.Cast(Of DataRow)().Single(Function(f) Convert.ToString(f("Código")) = cliente)
+        Assert.AreEqual(430D, Convert.ToDecimal(fila("Saldo")))
+        Assert.AreEqual(230D, Convert.ToDecimal(fila("0 a 30 días")))
+        Assert.AreEqual(200D, Convert.ToDecimal(fila("31 a 60 días")))
+        Assert.AreEqual(0D, Convert.ToDecimal(fila("Más de 90 días")))
+        ' Un cajero no da crédito.
+        Seguridad.UsuarioActual = "cajero"
+        Seguridad.TipoActual = Roles.Cajero
+        Assert.ThrowsException(Of UnauthorizedAccessException)(Sub() Credito.PonerLimite(cliente, 5000D))
     End Sub
 
 End Class
