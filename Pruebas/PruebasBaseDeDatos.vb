@@ -1129,6 +1129,34 @@ Public Class PruebasBaseDeDatos
     End Sub
 
     <TestMethod>
+    Public Sub LaPruebaSemanal_LeeLaUltimaCopiaYAvisaSiFalla()
+        Dim carpeta As String = IO.Path.Combine(_carpetaCopias, "semanal-" & Guid.NewGuid().ToString("N"))
+        IO.Directory.CreateDirectory(carpeta)
+        Assert.IsTrue(Respaldo.AvisosEn(carpeta, DateTime.Now).Any(Function(a) a.StartsWith("No hay ninguna copia")))
+        Assert.IsFalse(Respaldo.ProbarUltimaEn(carpeta).Ok)
+
+        Dim archivo As String = IO.Path.Combine(carpeta, Respaldo.NombreArchivo("prueba"))
+        Respaldo.Crear(archivo)
+        Dim r As ResultadoPrueba = Respaldo.ProbarUltimaEn(carpeta)
+        Assert.IsTrue(r.Ok, r.Mensaje)
+        Assert.AreEqual(IO.Path.GetFileName(archivo), r.Archivo)
+        Dim guardada As ResultadoPrueba = Respaldo.UltimaPruebaEn(carpeta)
+        Assert.IsTrue(guardada.Ok)
+        Assert.AreEqual(0, Respaldo.AvisosEn(carpeta, DateTime.Now).Count)
+        ' Dos días sin copia nueva: aviso.
+        Assert.IsTrue(Respaldo.AvisosEn(carpeta, DateTime.Now.AddHours(Respaldo.HorasSinCopiaAviso + 1)).Any(Function(a) a.StartsWith("La última copia")))
+
+        ' Una copia dañada no pasa la prueba y el aviso lo dice.
+        Dim bytes As Byte() = IO.File.ReadAllBytes(archivo)
+        IO.File.WriteAllBytes(archivo, bytes.Take(bytes.Length \ 2).ToArray())
+        Assert.IsFalse(Respaldo.ProbarUltimaEn(carpeta).Ok)
+        Assert.IsFalse(Respaldo.UltimaPruebaEn(carpeta).Ok)
+        Assert.IsTrue(Respaldo.AvisosEn(carpeta, DateTime.Now).Any(Function(a) a.StartsWith("La prueba de la copia")))
+        ' El archivo del resultado no cuenta como copia.
+        Assert.AreEqual(1, Respaldo.CopiasEn(carpeta).Count)
+    End Sub
+
+    <TestMethod>
     Public Sub UnArchivoQueNoEsCopia_NoSeRestaura()
         Dim falso As String = IO.Path.Combine(_carpetaCopias, "falso" & Respaldo.Extension)
         IO.Directory.CreateDirectory(_carpetaCopias)
