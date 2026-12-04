@@ -340,6 +340,15 @@ Public Module BD
         MigrarVersion7(cn, nombreBd)
         MigrarVersion8(cn, nombreBd)
         MigrarVersion9(cn, nombreBd)
+        MigrarVersion10(cn, nombreBd)
+    End Sub
+
+    ''' <summary>
+    ''' Versión 10: precio rebajado por renglón. detalle_venta.precio_lista guarda el precio de
+    ''' lista cuando el renglón se vendió más barato con autorización (NULL si no).
+    ''' </summary>
+    Private Sub MigrarVersion10(cn As MySqlConnection, nombreBd As String)
+        AsegurarColumna(cn, nombreBd, "detalle_venta", "precio_lista", "DECIMAL(12,2) NULL")
     End Sub
 
     ''' <summary>
@@ -687,7 +696,7 @@ Public Module BD
     ''' Versión de las reglas de la base. Sube cuando un cambio hace que un programa más viejo
     ''' guarde datos mal (por ejemplo, ventas sin revisar en el servidor).
     ''' </summary>
-    Public Const VersionEsquema As Integer = 9
+    Public Const VersionEsquema As Integer = 10
 
     Private Const MensajeVersionVieja As String =
         "Este programa es más viejo que la base de datos (otra computadora ya se actualizó). Instale la versión nueva en esta computadora."

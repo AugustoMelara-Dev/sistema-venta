@@ -228,6 +228,7 @@ Public Module Ventas
                     If t.ApartadoId > 0 Then apartado = Apartados.EntregarEn(cn, tx, t, clienteCodigo, reservados)
                     ' Costo de cada producto al momento de vender (para la utilidad).
                     Dim costos As New Dictionary(Of String, Decimal)(StringComparer.OrdinalIgnoreCase)
+                    Dim rebajas As New List(Of String)()
                     For Each l As LineaVenta In t.Lineas.OrderBy(Function(x) x.Codigo, StringComparer.Ordinal)
                         Dim p As DataTable = BD.ConsultarEn(cn, tx,
                             "SELECT precio, impuesto, activo, controla_stock, precio_mayoreo, mayoreo_desde, costo FROM productos WHERE codigo = @c FOR UPDATE", "@c", l.Codigo)
@@ -237,7 +238,16 @@ Public Module Ventas
                         costos(l.Codigo) = Convert.ToDecimal(p.Rows(0)("costo"))
                         ' El precio por mayor corresponde desde cierta cantidad: lo decide el servidor.
                         Dim precio As Decimal = If(apartado IsNot Nothing, apartado(l.Codigo).Precio, Catalogo.PrecioPara(p.Rows(0), l.Cantidad))
-                        If precio <> l.Precio Then
+                        ' Un renglón con precio rebajado trae su precio de lista: ese es el que se compara.
+                        If l.PrecioLista > 0D Then
+                            If apartado IsNot Nothing Then Throw New InvalidOperationException("Un apartado se entrega con los precios con que se apartó.")
+                            If l.Precio < 0D OrElse l.Precio >= l.PrecioLista OrElse l.Precio <> TotalesVenta.Redondear(l.Precio) Then
+                                Throw New ArgumentException("El precio rebajado de """ & l.Descripcion & """ debe ser menor que el de lista.")
+                            End If
+                            rebajas.Add(l.Descripcion & ": " & ImpresorTicket.Dinero(l.PrecioLista) & " → " & ImpresorTicket.Dinero(l.Precio) &
+                                        If(l.Cantidad <> 1, " x" & l.Cantidad.ToString(), ""))
+                        End If
+                        If precio <> If(l.PrecioLista > 0D, l.PrecioLista, l.Precio) Then
                             Throw New PrecioCambiadoException(l.Codigo, "El precio de """ & l.Descripcion & """ cambió: ahora es " &
                                 ImpresorTicket.Dinero(precio) & ". Quítelo y vuelva a agregarlo.")
                         End If
@@ -326,9 +336,10 @@ Public Module Ventas
 
                     For Each l As LineaVenta In t.Lineas
                         BD.EjecutarEn(cn, tx,
-                            "INSERT INTO detalle_venta (venta_id, producto_codigo, descripcion, cantidad, precio, importe, impuesto, costo) VALUES (@v, @c, @d, @n, @p, @i, @imp, @costo)",
+                            "INSERT INTO detalle_venta (venta_id, producto_codigo, descripcion, cantidad, precio, importe, impuesto, costo, precio_lista) " &
+                            "VALUES (@v, @c, @d, @n, @p, @i, @imp, @costo, @lista)",
                             "@v", numero, "@c", l.Codigo, "@d", l.Descripcion, "@n", l.Cantidad, "@p", l.Precio, "@i", l.Importe, "@imp", Impuestos.Normalizar(l.Impuesto),
-                            "@costo", costos(l.Codigo))
+                            "@costo", costos(l.Codigo), "@lista", If(l.PrecioLista > 0D, CObj(l.PrecioLista), DBNull.Value))
                         If Not servicios.Contains(l.Codigo) Then RegistrarMovimiento(cn, tx, l.Codigo, "Venta", -l.Cantidad, "Ticket " & numero.ToString("000000"))
                     Next
 
@@ -336,6 +347,10 @@ Public Module Ventas
                     ' transacción: si la venta no se guarda, el número tampoco se gasta.
                     Dim documento As DocumentoFiscal = Fiscal.EmitirEn(cn, tx, numero, t)
 
+                    ' Los precios rebajados siempre quedan en la bitácora, con quién los autorizó.
+                    If rebajas.Count > 0 Then
+                        Seguridad.AnotarEn(cn, tx, "Precio rebajado", "Ticket " & numero.ToString("000000") & ": " & String.Join("; ", rebajas), t.PrecioAutorizadoPor)
+                    End If
                     If t.DescuentoAutorizadoPor <> "" AndAlso Not String.Equals(t.DescuentoAutorizadoPor, Seguridad.UsuarioActual, StringComparison.OrdinalIgnoreCase) Then
                         Seguridad.AnotarEn(cn, tx, "Descuento", "Ticket " & numero.ToString("000000") & ": " & t.DescuentoPorc.ToString("0.##") &
                                            " % (" & ImpresorTicket.Dinero(t.Descuento) & ")", t.DescuentoAutorizadoPor)
@@ -344,6 +359,8 @@ Public Module Ventas
                     tx.Commit()
                     Seguridad.Gastar(t.AutorizacionDescuento)
                     t.AutorizacionDescuento = Nothing
+                    Seguridad.Gastar(t.AutorizacionPrecio)
+                    t.AutorizacionPrecio = Nothing
                     t.Numero = numero
                     t.Estado = "Completada"
                     t.Fiscal = documento
@@ -381,6 +398,13 @@ Public Module Ventas
             Throw New InvalidOperationException(If(pais = "",
                 "Otra computadora apagó la facturación fiscal. Vuelva a abrir Ventas antes de cobrar.",
                 "Otra computadora activó la facturación fiscal. Vuelva a abrir Ventas para cobrar con factura."))
+        End If
+
+        ' Precios rebajados por renglón: los autoriza quien puede dar descuentos.
+        If t.Lineas.Any(Function(l) l.PrecioLista > 0D) Then
+            t.PrecioAutorizadoPor = Seguridad.QuienAutoriza(Seguridad.AccionDescuento, t.AutorizacionPrecio)
+        Else
+            t.PrecioAutorizadoPor = ""
         End If
 
         If t.DescuentoPorc > 0D Then
@@ -683,6 +707,7 @@ Public Module Ventas
             l.Cantidad = Convert.ToInt32(d("cantidad"))
             l.Precio = Convert.ToDecimal(d("precio"))
             l.Impuesto = Impuestos.Normalizar(Convert.ToString(d("impuesto")))
+            If d.Table.Columns.Contains("precio_lista") AndAlso Not d.IsNull("precio_lista") Then l.PrecioLista = Convert.ToDecimal(d("precio_lista"))
             t.Lineas.Add(l)
         Next
         Return t

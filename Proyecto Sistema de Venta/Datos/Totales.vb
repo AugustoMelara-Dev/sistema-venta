@@ -144,6 +144,23 @@ Public NotInheritable Class TotalesVenta
         Return Math.Max(0D, recibido - total)
     End Function
 
+    ''' <summary>
+    ''' Montos con que es probable que el cliente pague en efectivo, para cobrar con un clic:
+    ''' el exacto y los siguientes redondos con billetes (50, 100, 500 y 1000), sin repetir.
+    ''' Por ejemplo, para 137.50: 137.50, 140, 150 y 200.
+    ''' </summary>
+    Public Shared Function BilletesSugeridos(total As Decimal, Optional cuantos As Integer = 4) As List(Of Decimal)
+        Dim l As New List(Of Decimal)()
+        If total <= 0D Then Return l
+        l.Add(total)
+        For Each paso As Decimal In {20D, 50D, 100D, 200D, 500D, 1000D, 5000D}
+            If l.Count >= cuantos Then Exit For
+            Dim redondo As Decimal = Math.Ceiling(total / paso) * paso
+            If redondo > l(l.Count - 1) Then l.Add(redondo)
+        Next
+        Return l
+    End Function
+
 End Class
 
 ''' <summary>Montos en letras, como los pide una factura ("CIENTO DIEZ LEMPIRAS CON 50/100").</summary>

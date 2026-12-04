@@ -101,7 +101,7 @@ Con [facturación con CAI](#facturación), el campo se llama **RTN**: si el clie
 
 1. Marque **Descuento** (F4) si corresponde. El porcentaje se define en Configuración y es el mismo en todas las cajas. Si usted es cajero, un supervisor escribe su usuario y su PIN para autorizarlo.
 2. Elija la forma de pago: **Efectivo** (F5), **Tarjeta** (F6) o **Transferencia** (F7).
-3. En efectivo, escriba lo **Recibido**; el sistema calcula el **Cambio**.
+3. En efectivo, escriba lo **Recibido** o use los botones de abajo: **Exacto** y los billetes redondos siguientes (para 137.50: 140, 150 y 200). El sistema calcula el **Cambio**.
 4. Presione **Cobrar** (F12). Si está marcado **Imprimir ticket al cobrar**, sale el ticket. Si la impresora falla (apagada, sin papel), la venta ya está guardada y el cajón se abre igual: el ticket queda en la lista de **comprobantes sin imprimir** de la barra inferior.
 
 Después de cobrar, el **cambio** queda a la vista hasta que empieza la venta siguiente.
@@ -116,6 +116,7 @@ Si un administrador cambió un precio mientras el carrito estaba abierto, el sis
 
 **Cotizar / apartar (F10):** abre un menú:
 
+- **Rebajar el precio del producto elegido:** para vender un producto más barato (por ejemplo, con un defecto). También con doble clic en su precio. Escriba el nuevo precio por unidad; si usted no puede dar descuentos, lo autoriza un supervisor o administrador con su clave. El precio rebajado se ve en rojo, el ticket dice cuál era el de lista y la rebaja queda en la bitácora. Una cotización, un apartado o una venta en espera se guardan con el precio de lista.
 - **Guardar el carrito como cotización:** imprime una cotización con los precios de hoy, válida por 15 días, y vacía el carrito. No toca el stock ni la caja.
 - **Cargar una cotización:** con el carrito vacío, elija la cotización y sus productos pasan al carrito con los precios de hoy. Si el total cambió o la cotización venció, el sistema lo dice.
 - **Apartar el carrito con un anticipo:** con el cliente elegido, escriba cuánto deja (con la forma de pago elegida en la caja). La mercadería queda guardada 30 días con el precio de hoy y sale del stock disponible. Se imprime el comprobante del apartado.

@@ -926,6 +926,43 @@ Public Class PruebasBaseDeDatos
     End Sub
 
     <TestMethod>
+    Public Sub UnPrecioRebajado_NecesitaAutorizacionYQuedaAnotado()
+        Dim codigo As String = NuevoProducto(10)
+        Dim rebajada = Function() As DatosTicket
+                           Dim t As DatosTicket = Venta(codigo, 2, 80D)
+                           t.Lineas(0).PrecioLista = 100D
+                           Return Totalizar(t)
+                       End Function
+        Seguridad.UsuarioActual = "cajero"
+        Seguridad.TipoActual = "Empleado"
+        Assert.ThrowsException(Of UnauthorizedAccessException)(Function() Ventas.Guardar(rebajada(), ""))
+        Assert.AreEqual(10, Stock(codigo))
+
+        Dim conPermiso As DatosTicket = rebajada()
+        conPermiso.AutorizacionPrecio = Seguridad.Autorizar("admin", ClaveAdmin, Seguridad.AccionDescuento)
+        Dim numero As Integer = Ventas.Guardar(conPermiso, "")
+        Assert.AreEqual(184D, Ventas.Cargar(numero).Total)                        ' 2 x 80 + 15 %
+        Assert.AreEqual(100D, Ventas.Cargar(numero).Lineas(0).PrecioLista)
+        Assert.AreEqual(1L, Contar("SELECT COUNT(*) FROM bitacora WHERE accion = 'Precio rebajado' AND usuario = 'cajero' AND autorizado_por = 'admin' AND detalle LIKE @d",
+                                   "@d", "Ticket " & numero.ToString("000000") & "%"))
+        ' El ticket dice cuál era el precio de lista.
+        Assert.IsTrue(ImpresorTicket.Componer(Ventas.Cargar(numero)).Any(Function(r) r.Texto.Contains("antes " & 100D.ToString("N2"))))
+    End Sub
+
+    <TestMethod>
+    Public Sub UnPrecioRebajado_DebeSerMenorYConElPrecioDeListaVerdadero()
+        Dim codigo As String = NuevoProducto(10)
+        Dim igual As DatosTicket = Venta(codigo, 1, 100D)
+        igual.Lineas(0).PrecioLista = 100D
+        Assert.ThrowsException(Of ArgumentException)(Function() Ventas.Guardar(Totalizar(igual), ""))
+        ' Con un precio de lista inventado (el producto vale 100), no pasa.
+        Dim falso As DatosTicket = Venta(codigo, 1, 90D)
+        falso.Lineas(0).PrecioLista = 95D
+        Assert.ThrowsException(Of PrecioCambiadoException)(Function() Ventas.Guardar(Totalizar(falso), ""))
+        Assert.AreEqual(10, Stock(codigo))
+    End Sub
+
+    <TestMethod>
     Public Sub UnaCopiaConMuchasFilas_SeEscribeYSeRestauraPorTandas()
         ' 4,500 productos: la copia y la restauración van de a 2,000 filas, así que se cruzan dos cortes.
         ' Números del 1 al 4500 (sirve en MySQL y en MariaDB).

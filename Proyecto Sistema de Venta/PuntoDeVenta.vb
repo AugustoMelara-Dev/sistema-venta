@@ -76,6 +76,7 @@ Public Class PuntoDeVenta
         End If
         chkImprimir.Checked = ImpresorTicket.HayImpresora
         CrearSelectorPago()
+        CrearBilletes()
         AcomodarTotales()
         CrearAvisoCarritoVacio()
         CrearBotonEspera()
@@ -123,6 +124,8 @@ Public Class PuntoDeVenta
         DataGridView1.EndEdit()
         Dim m As New ContextMenuStrip()
         Dim hay As Boolean = _carrito.Rows.Count > 0
+        m.Items.Add("Rebajar el precio del producto elegido…", Nothing, Sub() RebajarPrecio()).Enabled = hay
+        m.Items.Add(New ToolStripSeparator())
         m.Items.Add("Guardar el carrito como cotización…", Nothing, Sub() GuardarCotizacion()).Enabled = hay
         m.Items.Add("Cargar una cotización…", Nothing, Sub() CargarCotizacion()).Enabled = Not hay
         m.Items.Add(New ToolStripSeparator())
@@ -135,7 +138,56 @@ Public Class PuntoDeVenta
         m.Show(_btnMas, New Point(0, _btnMas.Height))
     End Sub
 
+    Private _autorizacionPrecio As Autorizacion
+
+    ''' <summary>
+    ''' Vende el producto elegido más barato (por ejemplo, con un defecto). Lo autoriza quien puede
+    ''' dar descuentos; queda en la bitácora y en el ticket con su precio de antes.
+    ''' </summary>
+    Private Sub RebajarPrecio()
+        DataGridView1.EndEdit()
+        If DataGridView1.CurrentRow Is Nothing OrElse DataGridView1.CurrentRow.Index >= _carrito.Rows.Count Then
+            Avisar("Elija en el carrito el producto al que quiere bajarle el precio.", False)
+            Return
+        End If
+        If CarritoBloqueado() Then Return
+        Dim fila As DataRow = _carrito.Rows(DataGridView1.CurrentRow.Index)
+        Dim nombre As String = Convert.ToString(fila("Producto"))
+        Dim lista As Decimal = If(fila.IsNull("PrecioLista"), Convert.ToDecimal(fila("Precio")), Convert.ToDecimal(fila("PrecioLista")))
+        Dim nada As String = ""
+        Dim monto As Decimal? = Ui.PedirMonto(Me, "Rebajar precio",
+            nombre & vbCrLf & "Precio de lista: " & ImpresorTicket.Dinero(lista) & ". Nuevo precio por unidad:", nada, False,
+            Convert.ToDecimal(fila("Precio")).ToString("0.00"))
+        If Not monto.HasValue Then Return
+        Dim nuevo As Decimal = TotalesVenta.Redondear(monto.Value)
+        If nuevo > lista Then
+            Avisar("El precio rebajado no puede ser mayor que el de lista (" & ImpresorTicket.Dinero(lista) & ").", False)
+            Return
+        End If
+        If nuevo = lista Then
+            fila("PrecioLista") = DBNull.Value
+            fila("Precio") = lista
+            Recalcular()
+            Return
+        End If
+        If _autorizacionPrecio Is Nothing AndAlso Not Seguridad.PuedeSinAutorizacion(Seguridad.AccionDescuento) Then
+            Dim cancelado As Boolean
+            Dim a As Autorizacion = Ui.PedirAutorizacion(Me, Seguridad.AccionDescuento,
+                "Vender " & nombre & " a " & ImpresorTicket.Dinero(nuevo) & " (precio de lista " & ImpresorTicket.Dinero(lista) & ").", cancelado)
+            If cancelado Then Return
+            _autorizacionPrecio = a
+        End If
+        fila("PrecioLista") = lista
+        fila("Precio") = nuevo
+        Recalcular()
+        Avisar("Precio rebajado: " & nombre & " a " & ImpresorTicket.Dinero(nuevo) & ".", True)
+        TxtCodigoP.Focus()
+    End Sub
+
     Private Function CodigosDelCarrito() As List(Of KeyValuePair(Of String, Integer))
+        If _carrito.AsEnumerable().Any(Function(f) Not f.IsNull("PrecioLista")) Then
+            Util.Informar("Los precios rebajados no se guardan: la cotización, el apartado o la venta en espera van con los precios de lista.", "Ventas")
+        End If
         Dim lineas As New List(Of KeyValuePair(Of String, Integer))()
         For Each f As DataRow In _carrito.Rows
             lineas.Add(New KeyValuePair(Of String, Integer)(Convert.ToString(f("Codigo")), Convert.ToInt32(f("Cantidad"))))
@@ -331,11 +383,13 @@ Public Class PuntoDeVenta
         _carrito.Columns.Add("PrecioMayoreo", GetType(Decimal))
         _carrito.Columns.Add("MayoreoDesde", GetType(Integer))
         _carrito.Columns.Add("ControlaStock", GetType(Boolean))
+        ' Precio de lista de un renglón al que se le rebajó el precio (vacío si no).
+        _carrito.Columns.Add("PrecioLista", GetType(Decimal))
 
         DataGridView1.AutoGenerateColumns = True
         DataGridView1.DataSource = _carrito
         DataGridView1.Columns("Stock").Visible = False
-        For Each oculta As String In {"PrecioNormal", "PrecioMayoreo", "MayoreoDesde", "ControlaStock"}
+        For Each oculta As String In {"PrecioNormal", "PrecioMayoreo", "MayoreoDesde", "ControlaStock", "PrecioLista"}
             DataGridView1.Columns(oculta).Visible = False
         Next
         DataGridView1.Columns("Impuesto").Visible = False
@@ -356,6 +410,23 @@ Public Class PuntoDeVenta
         DataGridView1.Columns("Precio").DefaultCellStyle.Format = "N2"
         DataGridView1.Columns("Importe").DefaultCellStyle.Format = "N2"
         DataGridView1.Columns("Cantidad").DefaultCellStyle.BackColor = Color.FromArgb(254, 252, 232)
+        ' Un precio rebajado se ve distinto y dice cuál era el de lista.
+        Dim negrita As New Font(DataGridView1.Font, FontStyle.Bold)
+        AddHandler DataGridView1.Disposed, Sub(s As Object, ev As EventArgs) negrita.Dispose()
+        AddHandler DataGridView1.CellFormatting,
+            Sub(s As Object, ev As DataGridViewCellFormattingEventArgs)
+                If ev.RowIndex < 0 OrElse ev.RowIndex >= _carrito.Rows.Count Then Return
+                If DataGridView1.Columns(ev.ColumnIndex).Name <> "Precio" Then Return
+                Dim f As DataRow = _carrito.Rows(ev.RowIndex)
+                If f.IsNull("PrecioLista") Then Return
+                ev.CellStyle.ForeColor = Tema.Peligro
+                ev.CellStyle.Font = negrita
+                DataGridView1.Rows(ev.RowIndex).Cells(ev.ColumnIndex).ToolTipText = "Rebajado. Precio de lista: " & ImpresorTicket.Dinero(Convert.ToDecimal(f("PrecioLista")))
+            End Sub
+        AddHandler DataGridView1.CellDoubleClick,
+            Sub(s As Object, ev As DataGridViewCellEventArgs)
+                If ev.RowIndex >= 0 AndAlso DataGridView1.Columns(ev.ColumnIndex).Name = "Precio" Then RebajarPrecio()
+            End Sub
     End Sub
 
     ''' <summary>
@@ -432,6 +503,61 @@ Public Class PuntoDeVenta
         Next
         Tema.Aplicar(PanelTotales)
         ElegirPago("Efectivo")
+    End Sub
+
+    Private _billetes As Button()
+
+    ''' <summary>
+    ''' Debajo de "Recibido", botones con el monto exacto y los billetes redondos siguientes:
+    ''' un clic pone ese monto en efectivo (Enter cobra).
+    ''' </summary>
+    Private Sub CrearBilletes()
+        Dim esc As Double = PanelTotales.Width / 300.0
+        Dim px = Function(v As Integer) CInt(Math.Round(v * esc))
+        Dim alto As Integer = px(30)
+        Dim arriba As Integer = txtr.Bottom + px(4)
+        For Each c As Control In PanelTotales.Controls
+            If c.Top > txtr.Top + px(4) Then c.Top += alto
+        Next
+        ' "Cobrar" un poco más bajo para que todo siga cabiendo con la ventana al mínimo.
+        Dim menos As Integer = px(8)
+        btnCobrar.Height -= menos
+        For Each c As Control In PanelTotales.Controls
+            If c.Top > btnCobrar.Top Then c.Top -= menos
+        Next
+        AcomodarEstado()
+        Const Cuantos As Integer = 4
+        Dim ancho As Integer = (btnCobrar.Width - px(4) * (Cuantos - 1)) \ Cuantos
+        _billetes = New Button(Cuantos - 1) {}
+        For i As Integer = 0 To Cuantos - 1
+            Dim b As New Button() With {.FlatStyle = FlatStyle.Flat, .UseVisualStyleBackColor = False, .TabStop = False,
+                                        .Font = New Font("Segoe UI", 8.5F), .BackColor = Color.White, .Visible = False}
+            b.FlatAppearance.BorderColor = Color.FromArgb(209, 213, 219)
+            b.SetBounds(btnCobrar.Left + i * (ancho + px(4)), arriba, ancho, px(26))
+            AddHandler b.Click, Sub(snd As Object, ev As EventArgs)
+                                    Dim monto As Decimal = CDec(DirectCast(snd, Button).Tag)
+                                    If Not EsEfectivo() Then ElegirPago("Efectivo")
+                                    txtr.Text = monto.ToString("0.00", Globalization.CultureInfo.CurrentCulture)
+                                    txtr.Focus()
+                                    txtr.SelectionStart = txtr.Text.Length
+                                End Sub
+            PanelTotales.Controls.Add(b)
+            _billetes(i) = b
+        Next
+        Tema.Aplicar(PanelTotales)
+    End Sub
+
+    Private Sub ActualizarBilletes()
+        If _billetes Is Nothing Then Return
+        Dim montos As List(Of Decimal) = TotalesVenta.BilletesSugeridos(If(_carrito.Rows.Count = 0, 0D, _total), _billetes.Length)
+        For i As Integer = 0 To _billetes.Length - 1
+            Dim b As Button = _billetes(i)
+            b.Visible = i < montos.Count
+            If Not b.Visible Then Continue For
+            b.Tag = montos(i)
+            b.Text = If(i = 0, "Exacto", montos(i).ToString("N0"))
+            b.AccessibleName = "Recibido " & ImpresorTicket.Dinero(montos(i))
+        Next
     End Sub
 
     Private Sub AcomodarEstado()
@@ -584,12 +710,22 @@ Public Class PuntoDeVenta
         AplicarPrecio(fila)
     End Sub
 
-    ''' <summary>Pone el precio que corresponde a la cantidad (el de mayoreo desde cierta cantidad).</summary>
+    ''' <summary>
+    ''' Pone el precio que corresponde a la cantidad (el de mayoreo desde cierta cantidad). Un
+    ''' precio rebajado se respeta mientras siga siendo menor que el de lista.
+    ''' </summary>
     Private Shared Sub AplicarPrecio(fila As DataRow)
         If fila.IsNull("PrecioNormal") Then Return
         Dim mayoreo As Decimal? = If(fila.IsNull("PrecioMayoreo"), CType(Nothing, Decimal?), Convert.ToDecimal(fila("PrecioMayoreo")))
         Dim cantidad As Integer = If(fila.IsNull("Cantidad"), 1, Convert.ToInt32(fila("Cantidad")))
         Dim precio As Decimal = Catalogo.PrecioPara(Convert.ToDecimal(fila("PrecioNormal")), mayoreo, Convert.ToInt32(fila("MayoreoDesde")), cantidad)
+        If Not fila.IsNull("PrecioLista") Then
+            If Not fila.IsNull("Precio") AndAlso Convert.ToDecimal(fila("Precio")) < precio Then
+                If Convert.ToDecimal(fila("PrecioLista")) <> precio Then fila("PrecioLista") = precio
+                Return
+            End If
+            fila("PrecioLista") = DBNull.Value
+        End If
         If fila.IsNull("Precio") OrElse Convert.ToDecimal(fila("Precio")) <> precio Then fila("Precio") = precio
     End Sub
 
@@ -778,6 +914,7 @@ Public Class PuntoDeVenta
         _ventaUid = Guid.NewGuid().ToString()
         _verificarCobro = False
         _autorizacionDescuento = Nothing
+        _autorizacionPrecio = Nothing
         _rafaga.Reiniciar()
         _carrito.Rows.Clear()
         _exentoDocumento = ""
@@ -812,6 +949,7 @@ Public Class PuntoDeVenta
             l.Descripcion = Convert.ToString(f("Producto"))
             l.Cantidad = Convert.ToInt32(f("Cantidad"))
             l.Precio = Convert.ToDecimal(f("Precio"))
+            If Not f.IsNull("PrecioLista") Then l.PrecioLista = Convert.ToDecimal(f("PrecioLista"))
             l.Impuesto = If(_exentoDocumento <> "", Impuestos.Exento, Impuestos.Normalizar(Convert.ToString(f("Impuesto"))))
             lineas.Add(l)
         Next
@@ -836,6 +974,7 @@ Public Class PuntoDeVenta
         TxtImpuesto.Text = _impuesto.ToString("N2")
         TxtTotal.Text = ImpresorTicket.Dinero(_total)
         If _carritoVacio IsNot Nothing Then _carritoVacio.Visible = (_carrito.Rows.Count = 0)
+        ActualizarBilletes()
         CalcularCambio()
     End Sub
 
@@ -978,6 +1117,7 @@ Public Class PuntoDeVenta
         t.Lineas.AddRange(LineasDelCarrito())
         t.DescuentoPorc = If(CheckBox1.Checked, _descuentoPorc, 0D)
         t.AutorizacionDescuento = _autorizacionDescuento
+        t.AutorizacionPrecio = _autorizacionPrecio
         t.ModoFiscal = _modoFiscal
         t.PonerTotales(_totales, _tasaGeneral, _tasaEspecial)
         Dim recibido As Decimal
@@ -1053,7 +1193,10 @@ Public Class PuntoDeVenta
             Return
         Catch ex As Exception When TypeOf ex Is InvalidOperationException OrElse TypeOf ex Is ArgumentException OrElse TypeOf ex Is UnauthorizedAccessException
             ' El servidor rechazó la venta: no se guardó nada y el carrito se puede corregir.
-            If TypeOf ex Is UnauthorizedAccessException Then _autorizacionDescuento = Nothing
+            If TypeOf ex Is UnauthorizedAccessException Then
+                _autorizacionDescuento = Nothing
+                _autorizacionPrecio = Nothing
+            End If
             ' Un pago mixto rechazado se vuelve a escribir (el total pudo cambiar).
             If _pagosMixtos IsNot Nothing Then ElegirPago("Efectivo")
             MessageBox.Show("No se cobró la venta." & vbCrLf & BD.MensajeError(ex), "Cobrar", MessageBoxButtons.OK, MessageBoxIcon.Warning)

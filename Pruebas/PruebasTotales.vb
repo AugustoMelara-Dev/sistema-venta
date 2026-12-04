@@ -207,6 +207,14 @@ Public Class PruebasTotales
     End Sub
 
     <TestMethod>
+    Public Sub LosBilletesSugeridos_SonElExactoYLosRedondosSiguientes()
+        CollectionAssert.AreEqual(New List(Of Decimal) From {137.5D, 140D, 150D, 200D}, TotalesVenta.BilletesSugeridos(137.5D))
+        CollectionAssert.AreEqual(New List(Of Decimal) From {100D, 200D, 500D, 1000D}, TotalesVenta.BilletesSugeridos(100D))
+        CollectionAssert.AreEqual(New List(Of Decimal) From {1250D, 1260D, 1300D, 1400D}, TotalesVenta.BilletesSugeridos(1250D))
+        Assert.AreEqual(0, TotalesVenta.BilletesSugeridos(0D).Count)
+    End Sub
+
+    <TestMethod>
     Public Sub Cambio_NuncaEsNegativo()
         Assert.AreEqual(0D, TotalesVenta.Cambio(100D, 115D))
     End Sub
