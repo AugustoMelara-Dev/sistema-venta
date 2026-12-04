@@ -283,6 +283,23 @@ Cada devolución (parcial o total) de una venta, con sus montos recalculados con
 
 `detalle_devolucion` guarda por línea: `devolucion_id`, `detalle_id` (línea de `detalle_venta`), `producto_codigo`, `descripcion`, `cantidad`, `precio`, `impuesto`, `importe` y `devuelto_al_stock` (0 = salió dañado y no vuelve al inventario).
 
+### `pagos`
+
+Cada forma de pago de una venta. La suma de `monto` es el total de la venta.
+
+| Columna | Tipo | Notas |
+| --- | --- | --- |
+| `venta_id` | INT | Índice `ix_pagos_venta` (`venta_id`, `metodo`) |
+| `metodo` | VARCHAR(20) | `Efectivo`, `Tarjeta` o `Transferencia` |
+| `monto` | DECIMAL(12,2) | Lo aplicado a la venta. En efectivo no incluye el cambio (`ventas.recibido` y `ventas.cambio` guardan lo entregado y el cambio) |
+| `referencia` | VARCHAR(60) | Voucher o número de transferencia (opcional) |
+
+`ventas.metodo_pago` es la forma de pago, o `Mixto` si hay varias. Las ventas sin filas en `pagos` (de antes de la versión 4 o de una copia vieja restaurada) reciben una fila con su total y su forma de pago cada vez que se completa la base (`BD.CompletarPagos`).
+
+### `ventas_espera`
+
+Carritos dejados en espera, hasta que una caja los retoma (y se borran). Columnas: `equipo`, `usuario`, `creado`, `nota`, `cliente_codigo`, `lineas` (código y cantidad por renglón) y `total` (solo para mostrar). Al retomarla, los precios son los de ese momento. No entra en las copias de seguridad.
+
 ### `cola_impresion`
 
 Comprobantes que no se pudieron imprimir, por computadora.
@@ -354,11 +371,11 @@ Al iniciar, `BD.AsegurarEsquema`:
 | `bitacora` | `anterior`, `huella` |
 | `fiscal_documentos` | `devolucion_id`, `documento_referencia` |
 
-La versión 3 además crea `roles_permisos`, `bitacora_cadena`, `cajas`, `devoluciones`, `detalle_devolucion` y `cola_impresion`, agrega `ventas.exento_documento` y `detalle_venta.devuelto`, cambia el índice único de `fiscal_documentos` (`uq_fiscal_venta` por `uq_fiscal_documento`, para que una venta tenga varias notas de crédito) y carga los permisos de fábrica de cada rol una sola vez.
+La versión 3 además crea `roles_permisos`, `bitacora_cadena`, `cajas`, `devoluciones`, `detalle_devolucion` y `cola_impresion`, agrega `ventas.exento_documento` y `detalle_venta.devuelto`, cambia el índice único de `fiscal_documentos` (`uq_fiscal_venta` por `uq_fiscal_documento`, para que una venta tenga varias notas de crédito) y carga los permisos de fábrica de cada rol una sola vez. La versión 4 crea `pagos` (y completa las ventas anteriores) y `ventas_espera`.
 
 Los índices nuevos se agregan consultando `information_schema.STATISTICS`. Las migraciones solo agregan; nunca borran ni renombran columnas.
 
-La migración corre bajo un candado de MySQL (`GET_LOCK`): si varias cajas abren a la vez el programa nuevo, migran de a una. Al terminar se anota `esquema.version` en `ajustes` (hoy, 3). Un programa con una versión menor que la de la base no migra ni vende, y pide instalar la versión nueva. También se crean `venta.impuesto` y `venta.descuento` con los valores del `config.ini` de la primera caja que migra.
+La migración corre bajo un candado de MySQL (`GET_LOCK`): si varias cajas abren a la vez el programa nuevo, migran de a una. Al terminar se anota `esquema.version` en `ajustes` (hoy, 4). Un programa con una versión menor que la de la base no migra ni vende, y pide instalar la versión nueva. También se crean `venta.impuesto` y `venta.descuento` con los valores del `config.ini` de la primera caja que migra.
 
 ## Copias de seguridad
 

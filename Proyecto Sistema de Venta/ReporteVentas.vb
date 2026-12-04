@@ -136,6 +136,7 @@ Public Class ReporteVentas
         Util.PrepararGrilla(dgvDetalle)
         Tema.MensajeVacia(dgvVentas, "No hay ventas en esas fechas.")
         Tema.MensajeVacia(dgvDetalle, "Elija una venta para ver sus productos.")
+        Ui.Buscador(dgvVentas, "Buscar por ticket, factura, cliente o cajero", "Ticket", "Factura", "Cliente", "Cajero", "Pago")
         label8.Text = "Historial de ventas"
 
         ' Botón para anular (solo administradores), debajo de Exportar.

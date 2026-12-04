@@ -468,8 +468,16 @@ Public Module Seguridad
             Using tx As MySqlTransaction = cn.BeginTransaction()
                 Try
                     If Not String.Equals(tipo, Roles.Administrador, StringComparison.OrdinalIgnoreCase) Then ExigirOtroAdministrador(cn, tx, codigo)
-                    BD.EjecutarEn(cn, tx, "UPDATE usuarios SET nombre = @n, clave_hash = @h, tipo = @t, cambiar_clave = @x WHERE codigo = @c",
-                                  "@n", nombre, "@h", CrearHash(clave), "@t", tipo, "@x", If(cambiarClave, 1, 0), "@c", codigo)
+                    If String.IsNullOrEmpty(clave) Then
+                        ' Sin contraseña nueva: solo cambian el nombre y el rol.
+                        BD.EjecutarEn(cn, tx, "UPDATE usuarios SET nombre = @n, tipo = @t WHERE codigo = @c",
+                                      "@n", nombre, "@t", tipo, "@c", codigo)
+                    Else
+                        If clave.Length < LargoMinimoClave Then Throw New ArgumentException("La contraseña debe tener al menos " & LargoMinimoClave & " caracteres.")
+                        BD.EjecutarEn(cn, tx, "UPDATE usuarios SET nombre = @n, clave_hash = @h, tipo = @t, cambiar_clave = @x WHERE codigo = @c",
+                                      "@n", nombre, "@h", CrearHash(clave), "@t", tipo, "@x", If(cambiarClave, 1, 0), "@c", codigo)
+                    End If
+                    AnotarEn(cn, tx, "Usuario", "Cambió " & nombre & " (" & Roles.Mostrar(tipo) & If(String.IsNullOrEmpty(clave), "", ", contraseña nueva") & ")", "")
                     tx.Commit()
                 Catch
                     tx.Rollback()

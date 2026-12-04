@@ -50,11 +50,16 @@ Public Class VentanaPrincipal
 
         ' Copia de seguridad automática una vez al día, sin hacer esperar a nadie.
         Task.Run(AddressOf Respaldo.CopiaDiariaSiToca)
+        ' La ventana entra en pantallas de 1024×768 (antes pedía 1120 de ancho).
+        MinimumSize = New Size(CInt(Math.Round(1000 * DeviceDpi / 96.0)), CInt(Math.Round(700 * DeviceDpi / 96.0)))
         AcomodarMenu()
 
         Tema.Aplicar(Me)
         Ui.EncajarTexto(lblMarca, 9.0F)
         Tema.PonerIcono(btnCerrarSesion, Tema.IcoSalir)
+        CrearBotonPlegar()
+        ' En una pantalla angosta el menú empieza plegado, para dejar lugar a Ventas.
+        If Screen.FromControl(Me).WorkingArea.Width < CInt(Math.Round(1280 * DeviceDpi / 96.0)) Then PlegarMenu(True)
 
         ' El administrador empieza en el panel de inicio; quien vende, directo en Ventas.
         If admin OrElse Not vende Then
@@ -165,6 +170,87 @@ Public Class VentanaPrincipal
         End Try
         ActualizarEstado()
     End Sub
+
+    ' ------------------------------------------------------------------ Menú plegable y atajos
+
+    Private _btnPlegar As Button
+    Private _plegado As Boolean
+    Private _anchoMenu As Integer
+    Private ReadOnly _textos As New Dictionary(Of Button, String)()
+    Private ReadOnly _tipMenu As New ToolTip()
+    Private _relleno As Padding
+
+    ''' <summary>Botón « / » arriba del menú para plegarlo a solo íconos (o desplegarlo).</summary>
+    Private Sub CrearBotonPlegar()
+        Dim esc As Double = btnVentas.Width / 200.0
+        _anchoMenu = PanelMenu.Width
+        _relleno = btnVentas.Padding
+        _btnPlegar = New Button() With {.FlatStyle = FlatStyle.Flat, .UseVisualStyleBackColor = False, .TabStop = True,
+                                        .BackColor = PanelMenu.BackColor, .ForeColor = Color.FromArgb(209, 213, 219),
+                                        .Font = New Font("Segoe UI Semibold", 11.0F), .Text = "«",
+                                        .AccessibleName = "Plegar el menú", .Size = New Size(CInt(28 * esc), CInt(28 * esc))}
+        _btnPlegar.FlatAppearance.BorderSize = 0
+        _btnPlegar.Location = New Point(_anchoMenu - _btnPlegar.Width - CInt(4 * esc), CInt(4 * esc))
+        PanelMenu.Controls.Add(_btnPlegar)
+        _btnPlegar.BringToFront()
+        _tipMenu.SetToolTip(_btnPlegar, "Plegar o desplegar el menú")
+        AddHandler _btnPlegar.Click, Sub(s As Object, e As EventArgs) PlegarMenu(Not _plegado)
+        For Each b As Button In _botones.Concat({btnCerrarSesion})
+            _textos(b) = b.Text
+            If String.IsNullOrEmpty(b.AccessibleName) Then b.AccessibleName = b.Text
+        Next
+    End Sub
+
+    ''' <summary>Pliega el menú a una columna de íconos (con el nombre en el tooltip) o lo despliega.</summary>
+    Private Sub PlegarMenu(plegar As Boolean)
+        If _btnPlegar Is Nothing Then Return
+        _plegado = plegar
+        Dim esc As Double = _anchoMenu / 220.0
+        Dim angosto As Integer = CInt(Math.Round(56 * esc))
+        SuspendLayout()
+        PanelMenu.Width = If(plegar, angosto, _anchoMenu)
+        For Each c As Control In New Control() {lblMarca, lblSub, lblAdmin, lblUsuario, lblRol}
+            c.Visible = Not plegar AndAlso (c IsNot lblAdmin OrElse _botones.Skip(Array.IndexOf(_botones, btnReportes)).Any(AddressOf EstaPermitido))
+        Next
+        For Each par In _textos
+            Dim b As Button = par.Key
+            If plegar Then
+                b.Text = ""
+                b.Width = angosto - CInt(Math.Round(12 * esc))
+                b.Left = CInt(Math.Round(6 * esc))
+                b.TextAlign = ContentAlignment.MiddleCenter
+                b.Padding = Padding.Empty
+                _tipMenu.SetToolTip(b, par.Value)
+            Else
+                b.Text = par.Value
+                b.Width = btnVentas.Parent.Width - 2 * CInt(Math.Round(10 * esc))
+                b.Left = CInt(Math.Round(10 * esc))
+                b.TextAlign = ContentAlignment.MiddleLeft
+                b.Padding = _relleno
+                _tipMenu.SetToolTip(b, "")
+            End If
+        Next
+        _btnPlegar.Text = If(plegar, "»", "«")
+        _btnPlegar.AccessibleName = If(plegar, "Desplegar el menú", "Plegar el menú")
+        _btnPlegar.Left = If(plegar, (angosto - _btnPlegar.Width) \ 2, _anchoMenu - _btnPlegar.Width - CInt(Math.Round(4 * esc)))
+        ResumeLayout(True)
+    End Sub
+
+    ''' <summary>
+    ''' Ctrl+1 a Ctrl+9 abren las pantallas del menú en orden (solo las que el rol puede usar).
+    ''' </summary>
+    Protected Overrides Function ProcessCmdKey(ByRef msg As Message, keyData As Keys) As Boolean
+        Dim tecla As Keys = keyData And Keys.KeyCode
+        If (keyData And Keys.Modifiers) = Keys.Control AndAlso tecla >= Keys.D1 AndAlso tecla <= Keys.D9 AndAlso _botones IsNot Nothing Then
+            Dim permitidos As Button() = _botones.Where(AddressOf EstaPermitido).ToArray()
+            Dim i As Integer = tecla - Keys.D1
+            If i < permitidos.Length Then
+                permitidos(i).PerformClick()
+                Return True
+            End If
+        End If
+        Return MyBase.ProcessCmdKey(msg, keyData)
+    End Function
 
     ''' <summary>True si el rol de la sesión puede usar el botón del menú.</summary>
     Private Function EstaPermitido(b As Button) As Boolean
