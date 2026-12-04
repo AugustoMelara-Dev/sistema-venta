@@ -4,6 +4,12 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 
 ## [Sin publicar]
 
+### Cobro más rápido (lote 3 del plan completo, resto)
+
+- **Botones de billetes** debajo de "Recibido": **Exacto** y los montos redondos siguientes (para 137.50: 140, 150 y 200). Un clic pone el monto en efectivo y Enter cobra.
+- **Rebajar el precio de un producto** del carrito (**F10 → Rebajar el precio…** o doble clic en el precio): el nuevo precio lo autoriza quien puede dar descuentos (o un supervisor con su clave). El servidor revisa que el precio de lista sea el verdadero y que el rebajado sea menor. La venta guarda los dos precios (`detalle_venta.precio_lista`, versión de la base 10), el ticket dice "Rebajado, antes …" y la bitácora anota cada rebaja con quién la autorizó.
+- 3 pruebas nuevas (202 en total).
+
 ### Negocios con muchos datos (lote 7 del plan completo)
 
 Probado con una base de prueba de 1 millón de ventas y 100,000 productos.

@@ -9,6 +9,11 @@ Public Class LineaVenta
     Public Precio As Decimal
     ''' <summary>Tipo de impuesto del producto: general, especial o exento (ver Impuestos).</summary>
     Public Impuesto As String = Impuestos.General
+    ''' <summary>
+    ''' Precio de lista cuando a este renglón se le rebajó el precio (con autorización); 0 si se
+    ''' vende al precio de lista. Precio es entonces el rebajado.
+    ''' </summary>
+    Public PrecioLista As Decimal
 
     Public ReadOnly Property Importe As Decimal
         Get
@@ -98,6 +103,10 @@ Public Class DatosTicket
     Public DescuentoAutorizadoPor As String = ""
     ''' <summary>Autorización que dio un administrador para el descuento, si el cajero no lo es.</summary>
     Public AutorizacionDescuento As Autorizacion
+    ''' <summary>Autorización para los renglones con precio rebajado (si el cajero no puede dar descuentos).</summary>
+    Public AutorizacionPrecio As Autorizacion
+    ''' <summary>Quién autorizó los precios rebajados (lo llena Ventas al guardar; "" si no hay).</summary>
+    Public PrecioAutorizadoPor As String = ""
     ''' <summary>
     ''' País de facturación con que la caja calculó la venta ("" = sin facturación fiscal).
     ''' Si al guardar ya es otro (otra caja la prendió o la apagó), la venta se rechaza.
@@ -311,6 +320,7 @@ Public NotInheritable Class ImpresorTicket
                 Case Impuestos.Especial : marca = " *"
             End Select
             r.Add(New RenglonTicket(DosColumnas("  " & l.Cantidad.ToString() & " x " & l.Precio.ToString("N2") & marca, l.Importe.ToString("N2"), c)))
+            If l.PrecioLista > l.Precio Then AgregarEnvuelto(r, "  Rebajado, antes " & l.PrecioLista.ToString("N2"), c)
             articulos += l.Cantidad
         Next
         r.Add(New RenglonTicket(raya))
