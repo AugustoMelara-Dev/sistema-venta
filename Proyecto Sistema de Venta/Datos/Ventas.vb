@@ -27,18 +27,18 @@ Public Module Ventas
     End Function
 
     ''' <summary>Stock actual del producto dentro de la transacción (para el kardex).</summary>
-    Private Function StockEn(cn As MySqlConnection, tx As MySqlTransaction, codigo As String) As Integer
+    Private Function StockEn(cn As MySqlConnection, tx As MySqlTransaction, codigo As String) As Decimal
         Using cmd As New MySqlCommand("SELECT stock FROM productos WHERE codigo = @c", cn, tx)
             cmd.Parameters.AddWithValue("@c", codigo)
             Dim r As Object = cmd.ExecuteScalar()
-            If r Is Nothing OrElse r Is DBNull.Value Then Return 0
-            Return Convert.ToInt32(r)
+            If r Is Nothing OrElse r Is DBNull.Value Then Return 0D
+            Return Convert.ToDecimal(r)
         End Using
     End Function
 
     ''' <summary>Anota un movimiento de inventario dentro de una transacción abierta.</summary>
     Friend Sub RegistrarMovimiento(cn As MySqlConnection, tx As MySqlTransaction, codigo As String, tipo As String,
-                                   cantidad As Integer, referencia As String)
+                                   cantidad As Decimal, referencia As String)
         BD.EjecutarEn(cn, tx,
             "INSERT INTO movimientos_inventario (fecha, producto_codigo, tipo, cantidad, stock_resultante, referencia, usuario) " &
             "VALUES (NOW(), @c, @t, @n, @s, @r, @u)",
@@ -117,7 +117,7 @@ Public Module Ventas
         Dim inv As Globalization.CultureInfo = Globalization.CultureInfo.InvariantCulture
         Dim sb As New Text.StringBuilder()
         For Each l As LineaVenta In t.Lineas.OrderBy(Function(x) x.Codigo, StringComparer.Ordinal)
-            sb.Append(l.Codigo).Append("|"c).Append(l.Cantidad.ToString(inv)).Append("|"c).Append(l.Precio.ToString("0.00##", inv)).Append(";"c)
+            sb.Append(l.Codigo).Append("|"c).Append(l.Cantidad.ToString("0.###", inv)).Append("|"c).Append(l.Precio.ToString("0.00##", inv)).Append(";"c)
         Next
         sb.Append("d=").Append(t.DescuentoPorc.ToString("0.00##", inv))
         sb.Append(";m=").Append(If(t.MetodoPago, "").ToLowerInvariant())
@@ -174,6 +174,7 @@ Public Module Ventas
         For Each l As LineaVenta In t.Lineas
             If String.IsNullOrWhiteSpace(l.Codigo) Then Throw New ArgumentException("Hay un producto sin código en la venta.")
             If l.Cantidad <= 0 Then Throw New ArgumentException("La cantidad de """ & l.Descripcion & """ debe ser mayor que cero.")
+            If Not Cantidades.Valida(l.Cantidad) Then Throw New ArgumentException("La cantidad de """ & l.Descripcion & """ tiene más de 3 decimales.")
             If l.Precio < 0D Then Throw New ArgumentException("El precio de """ & l.Descripcion & """ no puede ser negativo.")
             If Not codigos.Add(l.Codigo) Then Throw New ArgumentException("""" & l.Descripcion & """ está dos veces en la venta. Junte las cantidades en una sola línea.")
         Next
@@ -231,11 +232,15 @@ Public Module Ventas
                     Dim rebajas As New List(Of String)()
                     For Each l As LineaVenta In t.Lineas.OrderBy(Function(x) x.Codigo, StringComparer.Ordinal)
                         Dim p As DataTable = BD.ConsultarEn(cn, tx,
-                            "SELECT precio, impuesto, activo, controla_stock, precio_mayoreo, mayoreo_desde, costo FROM productos WHERE codigo = @c FOR UPDATE", "@c", l.Codigo)
+                            "SELECT precio, impuesto, activo, controla_stock, precio_mayoreo, mayoreo_desde, costo, fraccionable FROM productos WHERE codigo = @c FOR UPDATE", "@c", l.Codigo)
                         If p.Rows.Count = 0 OrElse (apartado Is Nothing AndAlso Not Convert.ToBoolean(p.Rows(0)("activo"))) Then
                             Throw New InvalidOperationException("No se puede vender """ & l.Descripcion & """: ya no existe o se dio de baja.")
                         End If
                         costos(l.Codigo) = Convert.ToDecimal(p.Rows(0)("costo"))
+                        ' Con decimales solo lo que se vende por peso o medida.
+                        If Not Cantidades.EsEntera(l.Cantidad) AndAlso Not Convert.ToBoolean(p.Rows(0)("fraccionable")) Then
+                            Throw New ArgumentException("""" & l.Descripcion & """ se vende por unidades enteras: la cantidad no puede llevar decimales.")
+                        End If
                         ' El precio por mayor corresponde desde cierta cantidad: lo decide el servidor.
                         Dim precio As Decimal = If(apartado IsNot Nothing, apartado(l.Codigo).Precio, Catalogo.PrecioPara(p.Rows(0), l.Cantidad))
                         ' Un renglón con precio rebajado trae su precio de lista: ese es el que se compara.
@@ -245,7 +250,7 @@ Public Module Ventas
                                 Throw New ArgumentException("El precio rebajado de """ & l.Descripcion & """ debe ser menor que el de lista.")
                             End If
                             rebajas.Add(l.Descripcion & ": " & ImpresorTicket.Dinero(l.PrecioLista) & " → " & ImpresorTicket.Dinero(l.Precio) &
-                                        If(l.Cantidad <> 1, " x" & l.Cantidad.ToString(), ""))
+                                        If(l.Cantidad <> 1, " x" & Cantidades.Texto(l.Cantidad), ""))
                         End If
                         If precio <> If(l.PrecioLista > 0D, l.PrecioLista, l.Precio) Then
                             Throw New PrecioCambiadoException(l.Codigo, "El precio de """ & l.Descripcion & """ cambió: ahora es " &
@@ -573,8 +578,8 @@ Public Module Ventas
                     Dim enEfectivo As Decimal = EfectivoDeVentaEn(cn, tx, numero)
 
                     ' Una venta con devoluciones ya no se anula: lo que queda se devuelve.
-                    If Convert.ToInt64(BD.ConsultarEn(cn, tx, "SELECT COALESCE(SUM(devuelto), 0) AS n FROM detalle_venta WHERE venta_id = @id",
-                                                      "@id", numero).Rows(0)("n")) > 0 Then
+                    If Convert.ToDecimal(BD.ConsultarEn(cn, tx, "SELECT COALESCE(SUM(devuelto), 0) AS n FROM detalle_venta WHERE venta_id = @id",
+                                                        "@id", numero).Rows(0)("n")) > 0D Then
                         Throw New InvalidOperationException("Esta venta ya tiene devoluciones. Para el resto, haga otra devolución.")
                     End If
                     ' Una factura fiscal solo se anula el mismo día; después se hace una devolución
@@ -613,12 +618,12 @@ Public Module Ventas
                             "@t", turnoAbierto, "@m", enEfectivo, "@c", "Devolución ticket " & numero.ToString("000000"), "@u", Seguridad.UsuarioActual)
                     End If
 
-                    Dim lineas As New List(Of KeyValuePair(Of String, Integer))()
+                    Dim lineas As New List(Of KeyValuePair(Of String, Decimal))()
                     Using cmd As New MySqlCommand("SELECT producto_codigo, cantidad FROM detalle_venta WHERE venta_id = @id", cn, tx)
                         cmd.Parameters.AddWithValue("@id", numero)
                         Using r As MySqlDataReader = cmd.ExecuteReader()
                             While r.Read()
-                                lineas.Add(New KeyValuePair(Of String, Integer)(r.GetString(0), r.GetInt32(1)))
+                                lineas.Add(New KeyValuePair(Of String, Decimal)(r.GetString(0), r.GetDecimal(1)))
                             End While
                         End Using
                     End Using
@@ -704,7 +709,7 @@ Public Module Ventas
             Dim l As New LineaVenta()
             l.Codigo = Convert.ToString(d("producto_codigo"))
             l.Descripcion = Convert.ToString(d("descripcion"))
-            l.Cantidad = Convert.ToInt32(d("cantidad"))
+            l.Cantidad = Convert.ToDecimal(d("cantidad"))
             l.Precio = Convert.ToDecimal(d("precio"))
             l.Impuesto = Impuestos.Normalizar(Convert.ToString(d("impuesto")))
             If d.Table.Columns.Contains("precio_lista") AndAlso Not d.IsNull("precio_lista") Then l.PrecioLista = Convert.ToDecimal(d("precio_lista"))

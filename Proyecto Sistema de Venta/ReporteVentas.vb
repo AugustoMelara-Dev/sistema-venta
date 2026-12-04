@@ -21,7 +21,7 @@ Public Class ReporteVentas
             Util.Advertir(BD.MensajeError(ex), "Devolución")
             Return
         End Try
-        If lineas.Rows.Cast(Of DataRow)().All(Function(f) Convert.ToInt32(f("disponible")) = 0) Then
+        If lineas.Rows.Cast(Of DataRow)().All(Function(f) Convert.ToDecimal(f("disponible")) = 0D) Then
             Util.Advertir("Todos los productos de esta venta ya se devolvieron.", "Devolución")
             Return
         End If
@@ -49,10 +49,12 @@ Public Class ReporteVentas
             g.Columns.Add(New DataGridViewTextBoxColumn() With {.Name = "devolver", .HeaderText = "Devolver", .FillWeight = 70})
             g.Columns.Add(New DataGridViewCheckBoxColumn() With {.Name = "stock", .HeaderText = "Al inventario", .FillWeight = 70})
             For Each fila As DataRow In lineas.Rows
-                Dim i As Integer = g.Rows.Add(Convert.ToString(fila("descripcion")), Convert.ToInt32(fila("disponible")),
-                                              ImpresorTicket.Dinero(Convert.ToDecimal(fila("precio"))), 0, True)
+                Dim disponible As Decimal = Convert.ToDecimal(fila("disponible"))
+                Dim i As Integer = g.Rows.Add(Convert.ToString(fila("descripcion")), Cantidades.Texto(disponible),
+                                              ImpresorTicket.Dinero(Convert.ToDecimal(fila("precio"))), "0", True)
                 g.Rows(i).Tag = Convert.ToInt32(fila("id"))
-                If Convert.ToInt32(fila("disponible")) = 0 Then g.Rows(i).ReadOnly = True
+                g.Rows(i).Cells("disponible").Tag = disponible
+                If disponible = 0D Then g.Rows(i).ReadOnly = True
             Next
             Dim lblMotivo As Label = Ui.Etiqueta("Motivo (obligatorio)", True, 9.0F)
             lblMotivo.Dock = DockStyle.Bottom : lblMotivo.Height = 24
@@ -68,14 +70,14 @@ Public Class ReporteVentas
                                      g.EndEdit()
                                      Dim lista As New List(Of LineaDevolucion)()
                                      For Each r As DataGridViewRow In g.Rows
-                                         Dim n As Integer
-                                         If Not Integer.TryParse(Convert.ToString(r.Cells("devolver").Value), n) OrElse n < 0 OrElse
-                                            n > Convert.ToInt32(r.Cells("disponible").Value) Then
+                                         Dim n As Decimal
+                                         If Not Cantidades.Leer(Convert.ToString(r.Cells("devolver").Value), n) OrElse n < 0D OrElse
+                                            n > Convert.ToDecimal(r.Cells("disponible").Tag) Then
                                              MessageBox.Show(f, "Revise la cantidad de """ & Convert.ToString(r.Cells("producto").Value) & """.", "Devolución",
                                                              MessageBoxButtons.OK, MessageBoxIcon.Warning)
                                              Return
                                          End If
-                                         If n > 0 Then lista.Add(New LineaDevolucion() With {.DetalleId = CInt(r.Tag), .Cantidad = n,
+                                         If n > 0D Then lista.Add(New LineaDevolucion() With {.DetalleId = CInt(r.Tag), .Cantidad = n,
                                                                                              .AlStock = Convert.ToBoolean(r.Cells("stock").Value)})
                                      Next
                                      If lista.Count = 0 Then

@@ -105,7 +105,7 @@ Public Class PruebasBaseDeDatos
         Return Convert.ToInt64(BD.Escalar(sql, parametros))
     End Function
 
-    Private Shared Function Venta(codigo As String, cantidad As Integer, precio As Decimal) As DatosTicket
+    Private Shared Function Venta(codigo As String, cantidad As Decimal, precio As Decimal) As DatosTicket
         Dim t As New DatosTicket() With {.Cajero = "admin", .ClienteNombre = "Consumidor final", .MetodoPago = "Efectivo"}
         t.Lineas.Add(New LineaVenta() With {.Codigo = codigo, .Descripcion = "Producto de prueba", .Cantidad = cantidad, .Precio = precio})
         Return Totalizar(t)
@@ -962,6 +962,54 @@ Public Class PruebasBaseDeDatos
         Assert.AreEqual(10, Stock(codigo))
     End Sub
 
+    Private Shared Function StockExacto(codigo As String) As Decimal
+        Return Convert.ToDecimal(BD.Escalar("SELECT stock FROM productos WHERE codigo = @c", "@c", codigo))
+    End Function
+
+    <TestMethod>
+    Public Sub UnProductoPorPeso_SeVendeConDecimalesYSeDevuelve()
+        CajaNueva(0D)
+        Dim codigo As String = NuevoProducto(5, 40D)
+        Catalogo.GuardarOpciones(codigo, New OpcionesProducto() With {.Fraccionable = True, .Unidad = "kg"})
+        Assert.AreEqual(5.25D, Inventario.Mover(codigo, "Entrada", 0.25D, "Saco abierto"))
+        Dim numero As Integer = Ventas.Guardar(Venta(codigo, 1.5D, 40D), "")   ' 60 + 15 % = 69
+        Assert.AreEqual(3.75D, StockExacto(codigo))
+        Dim t As DatosTicket = Ventas.Cargar(numero)
+        Assert.AreEqual(1.5D, t.Lineas(0).Cantidad)
+        Assert.AreEqual(69D, t.Total)
+        ' Se devuelve medio kilo: vuelve al stock con sus decimales.
+        Dim r As ResultadoDevolucion = Devoluciones.Registrar(numero,
+            {New LineaDevolucion() With {.DetalleId = Linea(numero, codigo), .Cantidad = 0.5D}}, "Sobró")
+        Assert.AreEqual(23D, r.Total)
+        Assert.AreEqual(4.25D, StockExacto(codigo))
+        Assert.AreEqual(-1.5D, Convert.ToDecimal(BD.Escalar(
+            "SELECT cantidad FROM movimientos_inventario WHERE producto_codigo = @c AND tipo = 'Venta'", "@c", codigo)))
+        ' Con medio kilo en stock no puede pasar a venderse por unidades enteras.
+        Assert.ThrowsException(Of InvalidOperationException)(Sub() Catalogo.GuardarOpciones(codigo, New OpcionesProducto()))
+    End Sub
+
+    <TestMethod>
+    Public Sub UnProductoPorUnidad_NoAceptaDecimales()
+        Dim codigo As String = NuevoProducto(10)
+        Assert.ThrowsException(Of ArgumentException)(Function() Ventas.Guardar(Venta(codigo, 1.5D, 100D), ""))
+        Assert.ThrowsException(Of ArgumentException)(Function() Inventario.Mover(codigo, "Entrada", 0.5D, "Prueba"))
+        ' Más de 3 decimales no se acepta ni en un producto por peso.
+        Catalogo.GuardarOpciones(codigo, New OpcionesProducto() With {.Fraccionable = True})
+        Assert.ThrowsException(Of ArgumentException)(Function() Inventario.Mover(codigo, "Entrada", 0.0005D, "Prueba"))
+        Assert.AreEqual(10, Stock(codigo))
+    End Sub
+
+    <TestMethod>
+    Public Sub UnaCompraPorPeso_SumaDecimalesAlStock()
+        Dim codigo As String = NuevoProducto(2, 40D)
+        Catalogo.GuardarOpciones(codigo, New OpcionesProducto() With {.Fraccionable = True, .Unidad = "kg"})
+        Dim proveedor As Integer = ProveedorPrueba()
+        Compras.Registrar(proveedor, "F-PESO", {New LineaCompra(codigo, 12.5D, 30D)}, "", False)
+        Assert.AreEqual(14.5D, StockExacto(codigo))
+        Dim otro As String = NuevoProducto(2)
+        Assert.ThrowsException(Of ArgumentException)(Function() Compras.Registrar(proveedor, "F-PESO2", {New LineaCompra(otro, 1.5D, 30D)}, "", False))
+    End Sub
+
     <TestMethod>
     Public Sub UnaCopiaConMuchasFilas_SeEscribeYSeRestauraPorTandas()
         ' 4,500 productos: la copia y la restauración van de a 2,000 filas, así que se cruzan dos cortes.
@@ -1806,7 +1854,7 @@ Public Class PruebasBaseDeDatos
     Public Sub UnaVentaEnEspera_SeRetomaUnaSolaVez()
         Dim a As String = NuevoProducto(10)
         Dim b As String = NuevoProducto(10)
-        Dim id As Integer = VentasEnEspera.Guardar({New KeyValuePair(Of String, Integer)(a, 2), New KeyValuePair(Of String, Integer)(b, 1)}, "", "Señora de azul", 345D)
+        Dim id As Integer = VentasEnEspera.Guardar({New KeyValuePair(Of String, Decimal)(a, 2), New KeyValuePair(Of String, Decimal)(b, 1)}, "", "Señora de azul", 345D)
         Assert.IsTrue(VentasEnEspera.Lista().Rows.Cast(Of DataRow)().Any(Function(f) Convert.ToInt32(f(0)) = id))
         ' Dos cajas la quieren retomar a la vez: solo una la recibe.
         Dim tomadas As Integer = EnParalelo(4, Sub(n) If VentasEnEspera.Retomar(id) Is Nothing Then Throw New InvalidOperationException("ya la tomó otra"))
@@ -1817,13 +1865,13 @@ Public Class PruebasBaseDeDatos
         Usuario("contador-prueba", "contador-prueba", Roles.Contador)
         Seguridad.UsuarioActual = "contador-prueba"
         Seguridad.TipoActual = Roles.Contador
-        Assert.ThrowsException(Of UnauthorizedAccessException)(Sub() VentasEnEspera.Guardar({New KeyValuePair(Of String, Integer)(a, 1)}, "", "", 0D))
+        Assert.ThrowsException(Of UnauthorizedAccessException)(Sub() VentasEnEspera.Guardar({New KeyValuePair(Of String, Decimal)(a, 1)}, "", "", 0D))
     End Sub
 
     <TestMethod>
     Public Sub LaVentaEnEsperaGuardaCodigoYCantidad()
         Dim a As String = NuevoProducto(10)
-        Dim id As Integer = VentasEnEspera.Guardar({New KeyValuePair(Of String, Integer)(a, 3)}, "CL001", "", 345D)
+        Dim id As Integer = VentasEnEspera.Guardar({New KeyValuePair(Of String, Decimal)(a, 3)}, "CL001", "", 345D)
         Dim v As VentaEnEspera = VentasEnEspera.Retomar(id)
         Assert.AreEqual("CL001", v.ClienteCodigo)
         Assert.AreEqual(1, v.Lineas.Count)
@@ -2253,8 +2301,8 @@ Public Class PruebasBaseDeDatos
 
     ' ------------------------------------------------------------------ cotizaciones, apartados y cuentas por pagar (lote 6)
 
-    Private Shared Function Lineas(codigo As String, cantidad As Integer) As List(Of KeyValuePair(Of String, Integer))
-        Return New List(Of KeyValuePair(Of String, Integer)) From {New KeyValuePair(Of String, Integer)(codigo, cantidad)}
+    Private Shared Function Lineas(codigo As String, cantidad As Decimal) As List(Of KeyValuePair(Of String, Decimal))
+        Return New List(Of KeyValuePair(Of String, Decimal)) From {New KeyValuePair(Of String, Decimal)(codigo, cantidad)}
     End Function
 
     <TestMethod>

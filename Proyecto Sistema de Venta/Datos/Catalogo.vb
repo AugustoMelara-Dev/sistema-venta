@@ -13,6 +13,10 @@ Public Class OpcionesProducto
     Public PrecioMayoreo As Decimal?
     ''' <summary>Desde cuántas unidades se cobra el precio por mayor.</summary>
     Public MayoreoDesde As Integer
+    ''' <summary>True si se vende por peso o medida: acepta cantidades con decimales (1.5 kg).</summary>
+    Public Fraccionable As Boolean
+    ''' <summary>Unidad para mostrar junto a la cantidad: kg, lb, m, l... ("" = unidades).</summary>
+    Public Unidad As String = ""
     ''' <summary>Otros códigos de barras del mismo producto (por ejemplo, el de otro proveedor).</summary>
     Public CodigosExtra As New List(Of String)()
 End Class
@@ -32,13 +36,13 @@ End Class
 Public Module Catalogo
 
     ''' <summary>Precio que corresponde a la cantidad: el de mayoreo desde la cantidad indicada.</summary>
-    Public Function PrecioPara(precio As Decimal, mayoreo As Decimal?, desde As Integer, cantidad As Integer) As Decimal
+    Public Function PrecioPara(precio As Decimal, mayoreo As Decimal?, desde As Integer, cantidad As Decimal) As Decimal
         If mayoreo.HasValue AndAlso desde > 0 AndAlso cantidad >= desde Then Return mayoreo.Value
         Return precio
     End Function
 
     ''' <summary>Igual, con los datos leídos de la base (precio_mayoreo puede ser NULL).</summary>
-    Friend Function PrecioPara(fila As DataRow, cantidad As Integer) As Decimal
+    Friend Function PrecioPara(fila As DataRow, cantidad As Decimal) As Decimal
         Return PrecioPara(Convert.ToDecimal(fila("precio")), MayoreoDe(fila), Convert.ToInt32(fila("mayoreo_desde")), cantidad)
     End Function
 
@@ -49,7 +53,7 @@ Public Module Catalogo
 
     ''' <summary>Columnas que la caja necesita de un producto.</summary>
     Friend Const ColumnasVenta As String =
-        "p.codigo, p.descripcion, p.precio, p.stock, p.impuesto, p.controla_stock, p.precio_mayoreo, p.mayoreo_desde"
+        "p.codigo, p.descripcion, p.precio, p.stock, p.impuesto, p.controla_stock, p.precio_mayoreo, p.mayoreo_desde, p.unidad, p.fraccionable"
 
     ''' <summary>
     ''' Producto activo con ese código, código de barras principal o uno de sus otros códigos.
@@ -70,14 +74,16 @@ Public Module Catalogo
 
     ''' <summary>Lee las opciones de un producto.</summary>
     Public Function Opciones(codigo As String) As OpcionesProducto
-        Dim t As DataTable = BD.Consultar("SELECT controla_stock, costo, precio_mayoreo, mayoreo_desde FROM productos WHERE codigo = @c", "@c", codigo)
+        Dim t As DataTable = BD.Consultar("SELECT controla_stock, costo, precio_mayoreo, mayoreo_desde, fraccionable, unidad FROM productos WHERE codigo = @c", "@c", codigo)
         If t.Rows.Count = 0 Then Throw New InvalidOperationException("El producto ya no existe.")
         Dim f As DataRow = t.Rows(0)
         Dim o As New OpcionesProducto() With {
             .ControlaStock = Convert.ToBoolean(f("controla_stock")),
             .Costo = Convert.ToDecimal(f("costo")),
             .PrecioMayoreo = MayoreoDe(f),
-            .MayoreoDesde = Convert.ToInt32(f("mayoreo_desde"))}
+            .MayoreoDesde = Convert.ToInt32(f("mayoreo_desde")),
+            .Fraccionable = Convert.ToBoolean(f("fraccionable")),
+            .Unidad = Convert.ToString(f("unidad"))}
         For Each r As DataRow In BD.Consultar("SELECT codigo FROM codigos_producto WHERE producto_codigo = @c ORDER BY codigo", "@c", codigo).Rows
             o.CodigosExtra.Add(Convert.ToString(r("codigo")))
         Next
@@ -93,6 +99,8 @@ Public Module Catalogo
             If o.PrecioMayoreo.Value <= 0D Then Throw New ArgumentException("El precio por mayor debe ser mayor que cero.")
             If o.MayoreoDesde < 2 Then Throw New ArgumentException("El precio por mayor se cobra desde 2 unidades o más.")
         End If
+        Dim unidad As String = If(o.Unidad, "").Trim()
+        If unidad.Length > 10 Then Throw New ArgumentException("La unidad es muy larga (máximo 10 letras: kg, lb, m, l...).")
         Dim codigos As List(Of String) = If(o.CodigosExtra, New List(Of String)()).
             Select(Function(c) If(c, "").Trim()).Where(Function(c) c <> "").Distinct(StringComparer.OrdinalIgnoreCase).ToList()
         For Each c As String In codigos
@@ -104,8 +112,13 @@ Public Module Catalogo
                     Dim p As DataTable = BD.ConsultarEn(cn, tx, "SELECT codigo_barras, stock FROM productos WHERE codigo = @c AND activo = 1 FOR UPDATE", "@c", codigo)
                     If p.Rows.Count = 0 Then Throw New InvalidOperationException("El producto ya no existe.")
                     ' Un producto con existencias no pasa a servicio: primero se ajusta el stock a cero.
-                    If Not o.ControlaStock AndAlso Convert.ToInt32(p.Rows(0)("stock")) <> 0 Then
+                    Dim stock As Decimal = Convert.ToDecimal(p.Rows(0)("stock"))
+                    If Not o.ControlaStock AndAlso stock <> 0D Then
                         Throw New InvalidOperationException("Para venderlo sin stock (servicio), primero ajuste su stock a cero en Inventario.")
+                    End If
+                    ' Un producto con medio kilo en stock no puede pasar a venderse solo por unidades.
+                    If Not o.Fraccionable AndAlso Not Cantidades.EsEntera(stock) Then
+                        Throw New InvalidOperationException("Su stock tiene decimales (" & Cantidades.Texto(stock) & "): para venderlo por unidades enteras, primero ajuste el stock a un número entero en Inventario.")
                     End If
                     For Each c As String In codigos
                         Dim duenio As String = DuenioDelCodigo(cn, tx, c)
@@ -117,8 +130,9 @@ Public Module Catalogo
                         End If
                     Next
                     BD.EjecutarEn(cn, tx,
-                        "UPDATE productos SET controla_stock = @s, costo = @costo, precio_mayoreo = @pm, mayoreo_desde = @md WHERE codigo = @c",
-                        "@s", If(o.ControlaStock, 1, 0), "@costo", o.Costo,
+                        "UPDATE productos SET controla_stock = @s, costo = @costo, precio_mayoreo = @pm, mayoreo_desde = @md, " &
+                        "fraccionable = @fr, unidad = @u WHERE codigo = @c",
+                        "@s", If(o.ControlaStock, 1, 0), "@costo", o.Costo, "@fr", If(o.Fraccionable, 1, 0), "@u", unidad,
                         "@pm", If(o.PrecioMayoreo.HasValue, CObj(o.PrecioMayoreo.Value), CObj(DBNull.Value)),
                         "@md", If(o.PrecioMayoreo.HasValue, o.MayoreoDesde, 0), "@c", codigo)
                     BD.EjecutarEn(cn, tx, "DELETE FROM codigos_producto WHERE producto_codigo = @c", "@c", codigo)

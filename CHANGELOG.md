@@ -4,6 +4,14 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 
 ## [Sin publicar]
 
+### Ventas por peso o medida (lote 3 del plan completo, cantidades con decimales)
+
+- **Productos por peso o medida**: en **Productos → Más opciones…**, la casilla **Se vende por peso o medida** deja vender con hasta 3 decimales (1.5 kg, 2.75 m), y **Unidad** (kg, lb, m, l…) sale junto a la cantidad en la caja y en Inventario. Los demás productos se siguen vendiendo solo por unidades enteras; el servidor rechaza decimales en ventas, compras, entradas, ajustes y devoluciones de esos productos.
+- En la caja, la cantidad acepta punto o coma (`1.5`, `1,5`, y `1.250` es kilo y cuarto), también con `1.5*código`. El importe de cada línea se redondea al centavo. El ticket muestra la cantidad con sus decimales (`1.5 x 40.00`).
+- Inventario (entradas y ajustes por conteo), Compras y Devoluciones aceptan decimales en esos productos. Las listas muestran `5` y `1.5`, no `5.000`.
+- Versión de la base 11: las cantidades y el stock pasan a DECIMAL(12,3) y se agregan `productos.fraccionable` y `productos.unidad`. Con una base grande, el primer arranque del programa nuevo puede tardar unos minutos mientras se cambian las columnas.
+- 4 pruebas nuevas (206 en total).
+
 ### Cobro más rápido (lote 3 del plan completo, resto)
 
 - **Botones de billetes** debajo de "Recibido": **Exacto** y los montos redondos siguientes (para 137.50: 140, 150 y 200). Un clic pone el monto en efectivo y Enter cobra.

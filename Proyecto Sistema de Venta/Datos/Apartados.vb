@@ -20,10 +20,10 @@ End Class
 Public Module Cotizaciones
 
     ''' <summary>Guarda una cotización con los precios actuales y devuelve su número.</summary>
-    Public Function Guardar(lineas As IEnumerable(Of KeyValuePair(Of String, Integer)), clienteCodigo As String, nota As String,
+    Public Function Guardar(lineas As IEnumerable(Of KeyValuePair(Of String, Decimal)), clienteCodigo As String, nota As String,
                             Optional dias As Integer = 15) As Integer
         Seguridad.Exigir(Permiso.Vender, "hacer cotizaciones")
-        Dim lista As List(Of KeyValuePair(Of String, Integer)) = Apartados.Juntar(lineas)
+        Dim lista As List(Of KeyValuePair(Of String, Decimal)) = Apartados.Juntar(lineas)
         If lista.Count = 0 Then Throw New ArgumentException("No hay productos para cotizar.")
         If dias < 1 OrElse dias > 365 Then Throw New ArgumentException("La cotización debe valer de 1 a 365 días.")
         clienteCodigo = If(clienteCodigo, "").Trim()
@@ -95,7 +95,7 @@ Public Module Cotizaciones
             "SELECT producto_codigo, descripcion, cantidad, precio, impuesto FROM detalle_cotizacion WHERE cotizacion_id = @id ORDER BY id", "@id", id).Rows
             c.Ticket.Lineas.Add(New LineaVenta() With {
                 .Codigo = Convert.ToString(d("producto_codigo")), .Descripcion = Convert.ToString(d("descripcion")),
-                .Cantidad = Convert.ToInt32(d("cantidad")), .Precio = Convert.ToDecimal(d("precio")), .Impuesto = Convert.ToString(d("impuesto"))})
+                .Cantidad = Convert.ToDecimal(d("cantidad")), .Precio = Convert.ToDecimal(d("precio")), .Impuesto = Convert.ToString(d("impuesto"))})
         Next
         Dim g As Decimal = Convert.ToDecimal(f("tasa_general")), e As Decimal = Convert.ToDecimal(f("tasa_especial"))
         c.Ticket.PonerTotales(TotalesVenta.Calcular(c.Ticket.Lineas, 0D, g, e), g, e)
@@ -162,39 +162,42 @@ Public Module Apartados
     Public Const Cancelado As String = "Cancelado"
 
     ''' <summary>Junta las cantidades de un mismo código y quita las vacías.</summary>
-    Friend Function Juntar(lineas As IEnumerable(Of KeyValuePair(Of String, Integer))) As List(Of KeyValuePair(Of String, Integer))
-        Dim d As New Dictionary(Of String, Integer)(StringComparer.OrdinalIgnoreCase)
-        For Each l In If(lineas, Enumerable.Empty(Of KeyValuePair(Of String, Integer))())
+    Friend Function Juntar(lineas As IEnumerable(Of KeyValuePair(Of String, Decimal))) As List(Of KeyValuePair(Of String, Decimal))
+        Dim d As New Dictionary(Of String, Decimal)(StringComparer.OrdinalIgnoreCase)
+        For Each l In If(lineas, Enumerable.Empty(Of KeyValuePair(Of String, Decimal))())
             Dim codigo As String = If(l.Key, "").Trim()
             If codigo = "" OrElse l.Value <= 0 Then Continue For
-            Dim n As Integer = 0
+            Dim n As Decimal = 0D
             d.TryGetValue(codigo, n)
             d(codigo) = n + l.Value
         Next
-        Return d.Select(Function(x) New KeyValuePair(Of String, Integer)(x.Key, x.Value)).ToList()
+        Return d.Select(Function(x) New KeyValuePair(Of String, Decimal)(x.Key, x.Value)).ToList()
     End Function
 
     ''' <summary>
     ''' Lee cada producto (en orden de código) con su precio vigente. Con apartar, lo bloquea y le
     ''' descuenta el stock (si lo controla); el último elemento de cada línea dice si lo controla.
     ''' </summary>
-    Friend Function LineasActuales(cn As MySqlConnection, tx As MySqlTransaction, lista As List(Of KeyValuePair(Of String, Integer)),
+    Friend Function LineasActuales(cn As MySqlConnection, tx As MySqlTransaction, lista As List(Of KeyValuePair(Of String, Decimal)),
                                    apartar As Boolean, Optional controlan As HashSet(Of String) = Nothing) As List(Of LineaVenta)
         Dim r As New List(Of LineaVenta)()
         For Each l In lista.OrderBy(Function(x) x.Key, StringComparer.Ordinal)
             Dim p As DataTable = BD.ConsultarEn(cn, tx,
-                "SELECT codigo, descripcion, precio, impuesto, activo, controla_stock, precio_mayoreo, mayoreo_desde FROM productos WHERE codigo = @c" &
+                "SELECT codigo, descripcion, precio, impuesto, activo, controla_stock, precio_mayoreo, mayoreo_desde, fraccionable FROM productos WHERE codigo = @c" &
                 If(apartar, " FOR UPDATE", ""), "@c", l.Key)
             If p.Rows.Count = 0 OrElse Not Convert.ToBoolean(p.Rows(0)("activo")) Then
                 Throw New InvalidOperationException("El producto " & l.Key & " ya no existe o se dio de baja.")
             End If
             Dim f As DataRow = p.Rows(0)
+            If Not Cantidades.Valida(l.Value) OrElse (Not Cantidades.EsEntera(l.Value) AndAlso Not Convert.ToBoolean(f("fraccionable"))) Then
+                Throw New ArgumentException("""" & Convert.ToString(f("descripcion")) & """: la cantidad " & Cantidades.Texto(l.Value) & " no es válida para este producto.")
+            End If
             Dim lv As New LineaVenta() With {
                 .Codigo = Convert.ToString(f("codigo")), .Descripcion = Convert.ToString(f("descripcion")), .Cantidad = l.Value,
                 .Precio = Catalogo.PrecioPara(f, l.Value), .Impuesto = Impuestos.Normalizar(Convert.ToString(f("impuesto")))}
             If apartar AndAlso Convert.ToBoolean(f("controla_stock")) Then
                 If BD.EjecutarEn(cn, tx, "UPDATE productos SET stock = stock - @n WHERE codigo = @c AND stock >= @n", "@n", l.Value, "@c", lv.Codigo) = 0 Then
-                    Throw New InvalidOperationException("No hay suficiente stock de """ & lv.Descripcion & """ para apartar " & l.Value & ".")
+                    Throw New InvalidOperationException("No hay suficiente stock de """ & lv.Descripcion & """ para apartar " & Cantidades.Texto(l.Value) & ".")
                 End If
                 If controlan IsNot Nothing Then controlan.Add(lv.Codigo)
             End If
@@ -213,12 +216,12 @@ Public Module Apartados
     ''' Aparta los productos para el cliente con un anticipo. El stock se descuenta ya (nadie más
     ''' los vende) y el precio queda fijo. Devuelve el número del apartado.
     ''' </summary>
-    Public Function Crear(clienteCodigo As String, lineas As IEnumerable(Of KeyValuePair(Of String, Integer)), anticipo As Decimal,
+    Public Function Crear(clienteCodigo As String, lineas As IEnumerable(Of KeyValuePair(Of String, Decimal)), anticipo As Decimal,
                           metodo As String, Optional referencia As String = "", Optional dias As Integer = 30) As Integer
         Seguridad.Exigir(Permiso.Vender, "hacer apartados")
         clienteCodigo = If(clienteCodigo, "").Trim()
         If clienteCodigo = "" Then Throw New InvalidOperationException("Para apartar, elija el cliente.")
-        Dim lista As List(Of KeyValuePair(Of String, Integer)) = Juntar(lineas)
+        Dim lista As List(Of KeyValuePair(Of String, Decimal)) = Juntar(lineas)
         If lista.Count = 0 Then Throw New ArgumentException("No hay productos para apartar.")
         If dias < 1 OrElse dias > 365 Then Throw New ArgumentException("El plazo debe ser de 1 a 365 días.")
         Dim forma As String = FormaDePago(metodo)
@@ -347,7 +350,7 @@ Public Module Apartados
         For Each f As DataRow In BD.ConsultarEn(cn, tx,
             "SELECT producto_codigo, cantidad, precio, impuesto, controla_stock FROM detalle_apartado WHERE apartado_id = @id", "@id", t.ApartadoId).Rows
             Dim codigo As String = Convert.ToString(f("producto_codigo"))
-            d(codigo) = New LineaVenta() With {.Codigo = codigo, .Cantidad = Convert.ToInt32(f("cantidad")),
+            d(codigo) = New LineaVenta() With {.Codigo = codigo, .Cantidad = Convert.ToDecimal(f("cantidad")),
                                                .Precio = Convert.ToDecimal(f("precio")), .Impuesto = Convert.ToString(f("impuesto"))}
             If Convert.ToBoolean(f("controla_stock")) Then reservados.Add(codigo)
         Next
@@ -423,7 +426,7 @@ Public Module Apartados
                     For Each f As DataRow In BD.ConsultarEn(cn, tx,
                         "SELECT producto_codigo, cantidad FROM detalle_apartado WHERE apartado_id = @id AND controla_stock = 1 ORDER BY producto_codigo", "@id", id).Rows
                         Dim codigo As String = Convert.ToString(f("producto_codigo"))
-                        Dim n As Integer = Convert.ToInt32(f("cantidad"))
+                        Dim n As Decimal = Convert.ToDecimal(f("cantidad"))
                         If BD.EjecutarEn(cn, tx, "UPDATE productos SET stock = stock + @n WHERE codigo = @c", "@n", n, "@c", codigo) > 0 Then
                             Ventas.RegistrarMovimiento(cn, tx, codigo, "Apartado cancelado", n, "Apartado N° " & id)
                         End If
@@ -473,7 +476,7 @@ Public Module Apartados
             "SELECT producto_codigo, descripcion, cantidad, precio, impuesto FROM detalle_apartado WHERE apartado_id = @id ORDER BY id", "@id", id).Rows
             a.Ticket.Lineas.Add(New LineaVenta() With {
                 .Codigo = Convert.ToString(d("producto_codigo")), .Descripcion = Convert.ToString(d("descripcion")),
-                .Cantidad = Convert.ToInt32(d("cantidad")), .Precio = Convert.ToDecimal(d("precio")), .Impuesto = Convert.ToString(d("impuesto"))})
+                .Cantidad = Convert.ToDecimal(d("cantidad")), .Precio = Convert.ToDecimal(d("precio")), .Impuesto = Convert.ToString(d("impuesto"))})
         Next
         Dim g As Decimal = Convert.ToDecimal(f("tasa_general")), e As Decimal = Convert.ToDecimal(f("tasa_especial"))
         a.Ticket.PonerTotales(TotalesVenta.Calcular(a.Ticket.Lineas, 0D, g, e), g, e)
@@ -511,7 +514,7 @@ Public Module Apartados
         l.Add(New RenglonTicket(raya))
         For Each lv As LineaVenta In t.Lineas
             l.Add(New RenglonTicket(lv.Descripcion))
-            l.Add(New RenglonTicket(ImpresorTicket.DosColumnas("  " & lv.Cantidad & " x " & d(lv.Precio), d(lv.Importe), col)))
+            l.Add(New RenglonTicket(ImpresorTicket.DosColumnas("  " & Cantidades.Texto(lv.Cantidad) & " x " & d(lv.Precio), d(lv.Importe), col)))
         Next
         l.Add(New RenglonTicket(raya))
         l.Add(New RenglonTicket(ImpresorTicket.DosColumnas("Subtotal:", d(t.Subtotal), col)))

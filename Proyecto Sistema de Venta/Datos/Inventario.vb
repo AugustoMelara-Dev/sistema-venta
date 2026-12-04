@@ -7,8 +7,9 @@ Public Module Inventario
     ''' Suma (cantidad positiva) o resta (negativa) unidades al stock de un producto.
     ''' tipo: "Entrada" o "Ajuste". Devuelve el stock resultante.
     ''' </summary>
-    Public Function Mover(codigo As String, tipo As String, cantidad As Integer, referencia As String) As Integer
+    Public Function Mover(codigo As String, tipo As String, cantidad As Decimal, referencia As String) As Decimal
         If cantidad = 0 Then Throw New ArgumentException("La cantidad no puede ser cero.")
+        If Not Cantidades.Valida(cantidad) Then Throw New ArgumentException("La cantidad tiene más de 3 decimales.")
         Dim esEntrada As Boolean = String.Equals(tipo, "Entrada", StringComparison.OrdinalIgnoreCase)
         ' Una entrada solo suma: restar es un ajuste, y eso lo hace un administrador.
         If esEntrada AndAlso cantidad < 0 Then Throw New ArgumentException("Una entrada de mercadería debe ser mayor que cero.")
@@ -18,6 +19,7 @@ Public Module Inventario
         Using cn As MySqlConnection = BD.Abrir()
             Using tx As MySqlTransaction = cn.BeginTransaction()
                 Try
+                    ExigirCantidadEn(cn, tx, codigo, cantidad)
                     Dim filas As Integer = BD.EjecutarEn(cn, tx,
                         "UPDATE productos SET stock = stock + @n WHERE codigo = @c AND stock + @n >= 0 AND controla_stock = 1",
                         "@n", cantidad, "@c", codigo)
@@ -32,30 +34,44 @@ Public Module Inventario
                 End Try
             End Using
         End Using
-        Return Convert.ToInt32(BD.Escalar("SELECT stock FROM productos WHERE codigo = @c", "@c", codigo))
+        Return Convert.ToDecimal(BD.Escalar("SELECT stock FROM productos WHERE codigo = @c", "@c", codigo))
     End Function
+
+    ''' <summary>
+    ''' Rechaza una cantidad con decimales para un producto que se vende por unidades enteras
+    ''' (dentro de la transacción, con lo que dice la base).
+    ''' </summary>
+    Friend Sub ExigirCantidadEn(cn As MySqlConnection, tx As MySqlTransaction, codigo As String, cantidad As Decimal)
+        If Cantidades.EsEntera(cantidad) Then Return
+        Dim t As DataTable = BD.ConsultarEn(cn, tx, "SELECT descripcion, fraccionable FROM productos WHERE codigo = @c", "@c", codigo)
+        If t.Rows.Count > 0 AndAlso Not Convert.ToBoolean(t.Rows(0)("fraccionable")) Then
+            Throw New ArgumentException("""" & Convert.ToString(t.Rows(0)("descripcion")) & """ se maneja por unidades enteras: la cantidad no puede llevar decimales.")
+        End If
+    End Sub
 
     ''' <summary>
     ''' Ajuste por conteo físico (solo administradores): deja el stock en lo que se contó.
     ''' "leido" es el stock que se mostró al empezar a contar; si cambió mientras tanto (se
     ''' vendió o entró mercadería), no se ajusta y hay que volver a contar. Devuelve la diferencia.
     ''' </summary>
-    Public Function AjustarA(codigo As String, contado As Integer, leido As Integer, referencia As String) As Integer
+    Public Function AjustarA(codigo As String, contado As Decimal, leido As Decimal, referencia As String) As Decimal
         Seguridad.Exigir(Permiso.Inventario, "ajustar el stock")
         If contado < 0 Then Throw New ArgumentException("La cantidad contada no puede ser negativa.")
+        If Not Cantidades.Valida(contado) Then Throw New ArgumentException("La cantidad contada tiene más de 3 decimales.")
         Using cn As MySqlConnection = BD.Abrir()
             Using tx As MySqlTransaction = cn.BeginTransaction()
                 Try
-                    Dim actual As Integer
+                    Dim actual As Decimal
                     Dim p As DataTable = BD.ConsultarEn(cn, tx, "SELECT stock, controla_stock FROM productos WHERE codigo = @c FOR UPDATE", "@c", codigo)
                     If p.Rows.Count = 0 Then Throw New InvalidOperationException("El producto ya no existe.")
                     If Not Convert.ToBoolean(p.Rows(0)("controla_stock")) Then Throw New InvalidOperationException("Es un servicio: no lleva stock.")
-                    actual = Convert.ToInt32(p.Rows(0)("stock"))
+                    ExigirCantidadEn(cn, tx, codigo, contado)
+                    actual = Convert.ToDecimal(p.Rows(0)("stock"))
                     If actual <> leido Then
-                        Throw New InvalidOperationException("El stock cambió mientras contaba (ahora el sistema dice " & actual.ToString() &
+                        Throw New InvalidOperationException("El stock cambió mientras contaba (ahora el sistema dice " & Cantidades.Texto(actual) &
                                                             "). Vuelva a contar para no descuadrar el inventario.")
                     End If
-                    Dim diferencia As Integer = contado - actual
+                    Dim diferencia As Decimal = contado - actual
                     If diferencia <> 0 Then
                         BD.EjecutarEn(cn, tx, "UPDATE productos SET stock = @s WHERE codigo = @c", "@s", contado, "@c", codigo)
                         Ventas.RegistrarMovimiento(cn, tx, codigo, "Ajuste", diferencia, referencia)
@@ -112,10 +128,17 @@ Public Module Inventario
     ''' </summary>
     ''' <param name="impuesto">Tipo de impuesto del producto (ver el módulo Impuestos).</param>
     Public Function GuardarProducto(esNuevo As Boolean, codigo As String, barras As Object, descripcion As String,
-                                    nombre As String, genero As String, precio As Decimal, stock As Integer, minimo As Integer,
+                                    nombre As String, genero As String, precio As Decimal, stock As Decimal, minimo As Decimal,
                                     Optional impuesto As String = Impuestos.General) As Boolean
         Seguridad.Exigir(Permiso.Inventario, If(esNuevo, "crear productos", "modificar productos"))
         impuesto = Impuestos.Normalizar(impuesto)
+        If stock < 0D OrElse minimo < 0D OrElse Not Cantidades.Valida(stock) OrElse Not Cantidades.Valida(minimo) Then
+            Throw New ArgumentException("El stock y el mínimo deben ser 0 o más, con hasta " & Cantidades.Decimales & " decimales.")
+        End If
+        ' Un producto nuevo todavía no está marcado "por peso o medida": su stock inicial es entero.
+        If esNuevo AndAlso Not Cantidades.EsEntera(stock) Then
+            Throw New ArgumentException("El stock inicial debe ser entero. Para vender por peso, guarde el producto, márquelo en Más opciones y registre la entrada en Inventario.")
+        End If
         Using cn As MySqlConnection = BD.Abrir()
             Using tx As MySqlTransaction = cn.BeginTransaction()
                 Try

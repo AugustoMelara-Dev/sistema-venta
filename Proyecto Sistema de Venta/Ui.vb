@@ -333,7 +333,8 @@ Public Module Ui
     ''' </summary>
     Public Function PedirMonto(propietario As IWin32Window, titulo As String, mensaje As String, ByRef conceptoEscrito As String,
                                Optional pedirConcepto As Boolean = False, Optional valorInicial As String = "",
-                               Optional etiquetaConcepto As String = "Concepto", Optional permitirNegativo As Boolean = False) As Decimal?
+                               Optional etiquetaConcepto As String = "Concepto", Optional permitirNegativo As Boolean = False,
+                               Optional esCantidad As Boolean = False) As Decimal?
         Using f As New Form()
             f.SuspendLayout()
             f.Text = titulo
@@ -391,11 +392,14 @@ Public Module Ui
             Do
                 If f.ShowDialog(propietario) <> System.Windows.Forms.DialogResult.OK Then Return Nothing
                 Dim valor As Decimal
-                If Util.LeerDecimal(txt.Text, valor) AndAlso (permitirNegativo OrElse valor >= 0) Then
+                ' Una cantidad (kilos, metros) no lleva separador de miles: "1.250" es kilo y cuarto.
+                Dim leido As Boolean = If(esCantidad, Cantidades.Leer(txt.Text, valor), Util.LeerDecimal(txt.Text, valor))
+                If leido AndAlso (permitirNegativo OrElse valor >= 0) Then
                     conceptoEscrito = txtC.Text.Trim()
                     Return valor
                 End If
-                MessageBox.Show(f, "Escriba un número válido, por ejemplo 150.50", titulo, MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                MessageBox.Show(f, If(esCantidad, "Escriba una cantidad válida, por ejemplo 3 o 1.5 (hasta 3 decimales).", "Escriba un número válido, por ejemplo 150.50"),
+                                titulo, MessageBoxButtons.OK, MessageBoxIcon.Warning)
             Loop
         End Using
     End Function

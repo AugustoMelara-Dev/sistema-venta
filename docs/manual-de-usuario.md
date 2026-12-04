@@ -87,6 +87,8 @@ Hay cuatro formas, y todas llevan el producto al carrito:
 
 **Cantidad** indica cuántas unidades se agregan con la próxima lectura. Si el producto ya está en el carrito, se suma a la línea existente. El sistema no deja vender más de lo que hay en stock.
 
+**Productos por peso o medida** (queso, carne, tela, cable): si el producto está marcado así en **Productos → Más opciones…**, la cantidad acepta decimales con punto o coma: `1.5` o `1,5` es kilo y medio, `1.250` es kilo y cuarto (una cantidad nunca lleva separador de miles). También sirve `1.5*código`. Se aceptan hasta 3 decimales; el importe se redondea al centavo. Un producto que no está marcado así solo se vende por unidades enteras.
+
 Para quitar un producto, selecciónelo y presione **Supr** (o **Quitar producto**). **Nueva venta** vacía el carrito.
 
 ### Cliente (opcional)
@@ -171,7 +173,7 @@ Formulario a la izquierda, lista a la derecha.
 - **Guardar:** crea el producto o guarda los cambios del que está abierto.
 - **Eliminar:** pide confirmación. Si el producto ya tiene ventas o movimientos, se **da de baja**: deja de venderse y de aparecer en las listas, pero su historial se conserva y una devolución le regresa el stock. Si nunca se usó, se borra.
 - **Imprimir etiqueta con código de barras:** imprime una etiqueta para pegar en el producto.
-- **Más opciones…** (con un producto elegido): si **lleva stock** (desmárquelo para servicios: mano de obra, envíos, recargas), el **costo**, el **precio por mayor** y desde cuántas unidades se cobra, y **otros códigos de barras** del mismo producto (uno por renglón). La caja aplica sola el precio por mayor cuando la cantidad llega a la indicada, y encuentra el producto con cualquiera de sus códigos.
+- **Más opciones…** (con un producto elegido): si **lleva stock** (desmárquelo para servicios: mano de obra, envíos, recargas), el **costo**, el **precio por mayor** y desde cuántas unidades se cobra, si **se vende por peso o medida** (acepta decimales: 1.5 kg) con su **unidad** (kg, lb, m, l…, opcional: sale junto a la cantidad), y **otros códigos de barras** del mismo producto (uno por renglón). La caja aplica sola el precio por mayor cuando la cantidad llega a la indicada, y encuentra el producto con cualquiera de sus códigos.
 - **Importar…** → **Guardar plantilla de Excel…** guarda un libro con las columnas (`codigo`, `codigo_barras`, `descripcion`, `nombre`, `categoria`, `precio`, `costo`, `stock`, `stock_minimo`, `impuesto`). Llénelo, una fila por producto, y use **Importar productos desde Excel o CSV…**. Solo `codigo`, `descripcion` y `precio` son obligatorias. Los productos nuevos se crean con su stock; los que ya existen (mismo código) se actualizan sin tocar su stock. Al terminar, el sistema dice cuántos creó y actualizó, y qué renglones no importó y por qué.
 
 | Campo | Para qué sirve |
@@ -193,7 +195,7 @@ El stock se escribe solo al crear el producto (queda como "Entrada"). Después n
 - **Buscar** y filtrar: **Todos**, **Con stock**, **Bajo mínimo**, **Agotados**. Con más de 2,000 productos se muestran los primeros: busque para ver los demás. Los totales de arriba cuentan todos.
 - Arriba se ven el total de productos, las unidades, el valor del inventario a precio de venta y cuántos están agotados o bajo mínimo.
 - Al elegir un producto, a la derecha aparecen sus **Movimientos**: cada venta, entrada, ajuste o anulación, con el saldo resultante y quién lo hizo.
-- **Entrada de mercadería:** suma unidades que llegaron.
+- **Entrada de mercadería:** suma unidades que llegaron (con decimales en los productos por peso o medida: 12.5 kg).
 - **Ajustar por conteo:** corrige el stock según un conteo físico (roles con permiso de inventario). Si mientras contaba se vendió o entró mercadería de ese producto, el sistema avisa y hay que volver a contar.
 
 Las filas en rojo están agotadas y las amarillas, bajo el mínimo. El estado también aparece escrito en la columna **Estado**.

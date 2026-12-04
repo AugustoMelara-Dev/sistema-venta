@@ -295,7 +295,7 @@ Public Class PantallaInicio
 
     Private Sub PintarBajoStock(sender As Object, e As DataGridViewBindingCompleteEventArgs)
         For Each fila As DataGridViewRow In _gBajo.Rows
-            fila.DefaultCellStyle.BackColor = If(Convert.ToInt32(fila.Cells("Stock").Value) <= 0, Tema.FilaAgotada, Tema.FilaBaja)
+            fila.DefaultCellStyle.BackColor = If(Convert.ToDecimal(fila.Cells("Stock").Value) <= 0D, Tema.FilaAgotada, Tema.FilaBaja)
         Next
     End Sub
 

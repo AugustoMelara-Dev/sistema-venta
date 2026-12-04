@@ -341,6 +341,50 @@ Public Module BD
         MigrarVersion8(cn, nombreBd)
         MigrarVersion9(cn, nombreBd)
         MigrarVersion10(cn, nombreBd)
+        MigrarVersion11(cn, nombreBd)
+    End Sub
+
+    ''' <summary>
+    ''' Versión 11: cantidades con decimales (se vende por peso o por medida). Las cantidades y el
+    ''' stock pasan a DECIMAL(12,3) y cada producto dice su unidad y si se vende fraccionado. Un
+    ''' producto que no es fraccionado se sigue vendiendo solo por unidades enteras.
+    ''' </summary>
+    Private Sub MigrarVersion11(cn As MySqlConnection, nombreBd As String)
+        Const Cantidad As String = "DECIMAL(12,3) NOT NULL"
+        AsegurarDecimales(cn, nombreBd, "productos", {"stock", Cantidad & " DEFAULT 0"}, {"stock_minimo", Cantidad & " DEFAULT 5"})
+        AsegurarDecimales(cn, nombreBd, "detalle_venta", {"cantidad", Cantidad}, {"devuelto", Cantidad & " DEFAULT 0"})
+        AsegurarDecimales(cn, nombreBd, "movimientos_inventario", {"cantidad", Cantidad}, {"stock_resultante", Cantidad})
+        For Each tabla As String In {"detalle_devolucion", "detalle_compra", "detalle_cotizacion", "detalle_apartado"}
+            AsegurarDecimales(cn, nombreBd, tabla, {"cantidad", Cantidad})
+        Next
+        AsegurarColumna(cn, nombreBd, "productos", "unidad", "VARCHAR(10) NOT NULL DEFAULT ''")
+        AsegurarColumna(cn, nombreBd, "productos", "fraccionable", "TINYINT(1) NOT NULL DEFAULT 0")
+    End Sub
+
+    ''' <summary>
+    ''' Cambia a decimal las columnas que todavía son enteras, todas las de una tabla en un solo
+    ''' ALTER (con un millón de ventas, cada ALTER copia la tabla entera una vez).
+    ''' </summary>
+    Private Sub AsegurarDecimales(cn As MySqlConnection, nombreBd As String, tabla As String, ParamArray columnas()() As String)
+        Dim cambios As New List(Of String)()
+        For Each c As String() In columnas
+            Using cmd As New MySqlCommand(
+                "SELECT DATA_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = @b AND TABLE_NAME = @t AND COLUMN_NAME = @c", cn)
+                cmd.Parameters.AddWithValue("@b", nombreBd)
+                cmd.Parameters.AddWithValue("@t", tabla)
+                cmd.Parameters.AddWithValue("@c", c(0))
+                Dim tipo As String = Convert.ToString(cmd.ExecuteScalar())
+                If tipo <> "" AndAlso Not String.Equals(tipo, "decimal", StringComparison.OrdinalIgnoreCase) Then
+                    cambios.Add("MODIFY COLUMN `" & c(0) & "` " & c(1))
+                End If
+            End Using
+        Next
+        If cambios.Count = 0 Then Return
+        ' Los nombres vienen de este archivo (no del usuario), por eso se pueden concatenar.
+        Using cmd As New MySqlCommand("ALTER TABLE `" & tabla & "` " & String.Join(", ", cambios), cn)
+            cmd.CommandTimeout = 0
+            cmd.ExecuteNonQuery()
+        End Using
     End Sub
 
     ''' <summary>
@@ -391,7 +435,7 @@ Public Module BD
             "  cotizacion_id INT NOT NULL," &
             "  producto_codigo VARCHAR(50) NOT NULL," &
             "  descripcion VARCHAR(255) NOT NULL DEFAULT ''," &
-            "  cantidad INT NOT NULL," &
+            "  cantidad DECIMAL(12,3) NOT NULL," &
             "  precio DECIMAL(12,2) NOT NULL," &
             "  impuesto VARCHAR(20) NOT NULL DEFAULT 'general'," &
             "  KEY ix_detalle_cotizacion (cotizacion_id)" &
@@ -419,7 +463,7 @@ Public Module BD
             "  apartado_id INT NOT NULL," &
             "  producto_codigo VARCHAR(50) NOT NULL," &
             "  descripcion VARCHAR(255) NOT NULL DEFAULT ''," &
-            "  cantidad INT NOT NULL," &
+            "  cantidad DECIMAL(12,3) NOT NULL," &
             "  precio DECIMAL(12,2) NOT NULL," &
             "  impuesto VARCHAR(20) NOT NULL DEFAULT 'general'," &
             "  controla_stock TINYINT(1) NOT NULL DEFAULT 1," &
@@ -507,7 +551,7 @@ Public Module BD
             "  compra_id INT NOT NULL," &
             "  producto_codigo VARCHAR(30) NOT NULL," &
             "  descripcion VARCHAR(255) NOT NULL DEFAULT ''," &
-            "  cantidad INT NOT NULL," &
+            "  cantidad DECIMAL(12,3) NOT NULL," &
             "  costo DECIMAL(12,2) NOT NULL," &
             "  importe DECIMAL(12,2) NOT NULL," &
             "  KEY ix_detalle_compra (compra_id)," &
@@ -631,7 +675,7 @@ Public Module BD
             "  detalle_id INT NOT NULL," &
             "  producto_codigo VARCHAR(50) NOT NULL," &
             "  descripcion VARCHAR(200) NOT NULL DEFAULT ''," &
-            "  cantidad INT NOT NULL," &
+            "  cantidad DECIMAL(12,3) NOT NULL," &
             "  precio DECIMAL(12,2) NOT NULL," &
             "  impuesto VARCHAR(10) NOT NULL DEFAULT 'general'," &
             "  importe DECIMAL(12,2) NOT NULL," &
@@ -665,7 +709,7 @@ Public Module BD
         ' Clientes exentos de ISV (con orden de compra exenta, constancia o registro).
         AsegurarColumna(cn, nombreBd, "clientes", "exento", "TINYINT(1) NOT NULL DEFAULT 0")
         AsegurarColumna(cn, nombreBd, "ventas", "exento_documento", "VARCHAR(60) NOT NULL DEFAULT ''")
-        AsegurarColumna(cn, nombreBd, "detalle_venta", "devuelto", "INT NOT NULL DEFAULT 0")
+        AsegurarColumna(cn, nombreBd, "detalle_venta", "devuelto", "DECIMAL(12,3) NOT NULL DEFAULT 0")
         ' Notas de crédito: una venta puede tener varias (una por devolución), así que la llave
         ' única de fiscal_documentos pasa a incluir la devolución (0 en la factura).
         AsegurarColumna(cn, nombreBd, "fiscal_documentos", "devolucion_id", "INT NOT NULL DEFAULT 0")
@@ -696,7 +740,7 @@ Public Module BD
     ''' Versión de las reglas de la base. Sube cuando un cambio hace que un programa más viejo
     ''' guarde datos mal (por ejemplo, ventas sin revisar en el servidor).
     ''' </summary>
-    Public Const VersionEsquema As Integer = 10
+    Public Const VersionEsquema As Integer = 11
 
     Private Const MensajeVersionVieja As String =
         "Este programa es más viejo que la base de datos (otra computadora ya se actualizó). Instale la versión nueva en esta computadora."

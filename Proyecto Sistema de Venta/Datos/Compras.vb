@@ -3,13 +3,13 @@ Imports MySql.Data.MySqlClient
 ''' <summary>Un producto comprado: cuántas unidades y a qué costo cada una (sin ISV).</summary>
 Public Class LineaCompra
     Public Codigo As String = ""
-    Public Cantidad As Integer
+    Public Cantidad As Decimal
     Public Costo As Decimal
 
     Public Sub New()
     End Sub
 
-    Public Sub New(codigo As String, cantidad As Integer, costo As Decimal)
+    Public Sub New(codigo As String, cantidad As Decimal, costo As Decimal)
         Me.Codigo = codigo
         Me.Cantidad = cantidad
         Me.Costo = costo
@@ -65,6 +65,7 @@ Public Module Compras
         For Each l As LineaCompra In lineas
             If l Is Nothing OrElse String.IsNullOrWhiteSpace(l.Codigo) Then Throw New ArgumentException("Hay un producto sin código en la compra.")
             If l.Cantidad <= 0 Then Throw New ArgumentException("La cantidad de " & l.Codigo & " debe ser mayor que cero.")
+            If Not Cantidades.Valida(l.Cantidad) Then Throw New ArgumentException("La cantidad de " & l.Codigo & " tiene más de 3 decimales.")
             If l.Costo < 0D Then Throw New ArgumentException("El costo de " & l.Codigo & " no puede ser negativo.")
             If Not codigos.Add(l.Codigo.Trim()) Then Throw New ArgumentException(l.Codigo & " está dos veces en la compra. Junte las cantidades en una sola línea.")
         Next
@@ -99,7 +100,8 @@ Public Module Compras
                         If Not Convert.ToBoolean(p.Rows(0)("controla_stock")) Then
                             Throw New InvalidOperationException(Convert.ToString(p.Rows(0)("descripcion")) & " es un servicio: no se compra para el inventario.")
                         End If
-                        Dim stock As Integer = Convert.ToInt32(p.Rows(0)("stock"))
+                        Inventario.ExigirCantidadEn(cn, tx, codigo, l.Cantidad)
+                        Dim stock As Decimal = Convert.ToDecimal(p.Rows(0)("stock"))
                         Dim costoNuevo As Decimal = CostoPromedio(stock, Convert.ToDecimal(p.Rows(0)("costo")), l.Cantidad, l.Costo)
                         BD.EjecutarEn(cn, tx, "UPDATE productos SET stock = stock + @n, costo = @costo WHERE codigo = @c",
                                       "@n", l.Cantidad, "@costo", costoNuevo, "@c", codigo)
@@ -123,7 +125,7 @@ Public Module Compras
     ''' Costo promedio ponderado: lo que valía lo que había más lo que entra, entre todas las unidades.
     ''' Si no había existencias (o el stock estaba en negativo por un ajuste), vale el costo nuevo.
     ''' </summary>
-    Public Function CostoPromedio(stock As Integer, costo As Decimal, cantidad As Integer, costoCompra As Decimal) As Decimal
+    Public Function CostoPromedio(stock As Decimal, costo As Decimal, cantidad As Decimal, costoCompra As Decimal) As Decimal
         If stock <= 0 OrElse costo <= 0D Then Return Math.Round(costoCompra, 2, MidpointRounding.AwayFromZero)
         Return Math.Round((stock * costo + cantidad * costoCompra) / (stock + cantidad), 2, MidpointRounding.AwayFromZero)
     End Function
@@ -145,10 +147,10 @@ Public Module Compras
                         "SELECT producto_codigo, descripcion, cantidad FROM detalle_compra WHERE compra_id = @id ORDER BY producto_codigo", "@id", numero)
                     For Each l As DataRow In lineas.Rows
                         Dim codigo As String = Convert.ToString(l("producto_codigo"))
-                        Dim n As Integer = Convert.ToInt32(l("cantidad"))
+                        Dim n As Decimal = Convert.ToDecimal(l("cantidad"))
                         If BD.EjecutarEn(cn, tx, "UPDATE productos SET stock = stock - @n WHERE codigo = @c AND stock >= @n", "@n", n, "@c", codigo) = 0 Then
                             Throw New InvalidOperationException("No se puede anular: de " & Convert.ToString(l("descripcion")) &
-                                                                " ya no quedan las " & n & " unidades que entraron (se vendieron o se ajustaron).")
+                                                                " ya no quedan las " & Cantidades.Texto(n) & " unidades que entraron (se vendieron o se ajustaron).")
                         End If
                         Ventas.RegistrarMovimiento(cn, tx, codigo, "Anulación compra", -n, "Compra N° " & numero)
                     Next
