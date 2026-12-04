@@ -46,7 +46,7 @@ Para instalarlo, vea la [guía de instalación](instalacion.md).
 - **Abajo a la izquierda:** el usuario que inició sesión, su rol y **Cerrar sesión**.
 - **Barra inferior:** qué caja es esta computadora y si está abierta, si hay impresora de tickets, si el lector con celular está encendido y si quedaron **comprobantes sin imprimir** (haga clic en el aviso para imprimirlos).
 
-Todo se puede usar con el teclado: Tab avanza entre campos y botones, Enter confirma y Esc cierra los diálogos. **Ctrl+1** a **Ctrl+9** abren las pantallas del menú en orden. El botón **«** arriba del menú lo pliega a solo íconos (para ganar espacio en pantallas chicas); **»** lo vuelve a abrir.
+Todo se puede usar con el teclado: Tab avanza entre campos y botones, Enter confirma y Esc cierra los diálogos. **Ctrl+1** a **Ctrl+9** abren las pantallas del menú en orden. **F1** (o un clic en el nombre del negocio, arriba del menú) abre **Acerca del sistema**, con la versión y el botón **Guardar diagnóstico…**: guarda un archivo `.zip` (sin contraseñas ni ventas) para mandarlo a quien le da soporte. El botón **«** arriba del menú lo pliega a solo íconos (para ganar espacio en pantallas chicas); **»** lo vuelve a abrir.
 
 ## El día de trabajo, paso a paso
 
@@ -256,9 +256,14 @@ El sistema guarda una copia de todos los datos **al empezar el día** y otra **a
 | Hacer copia ahora | Guarda una copia en este momento. |
 | Cambiar carpeta | Elige dónde se guardan. Mejor otro disco, una memoria USB o una carpeta que se sincronice con la nube (OneDrive, Google Drive). |
 | Abrir carpeta | Abre la carpeta de las copias en el Explorador. |
+| Segunda copia… | Elige una segunda carpeta (otro disco, memoria USB o nube) donde se repite cada copia. Para dejar de usarla, pulse **Segunda copia…** y responda **No**. |
 | Restaurar… | Reemplaza **todos** los datos por los de la copia elegida en la lista (o busca un archivo `.respaldo`, por ejemplo en una memoria USB). Antes guarda una copia del estado actual. Al terminar se cierra la sesión. |
 
-Antes de restaurar, compruebe que nadie esté vendiendo en otra caja: lo que se haya hecho después de la fecha de la copia se pierde. Las facturas con CAI emitidas después de la copia se conservan en el libro de ventas, y sus números no se repiten.
+Antes de restaurar, el sistema dice **qué se va a perder** (las ventas, facturas y movimientos hechos después de la copia) y pide confirmarlo. Mientras restaura, ninguna caja puede vender. Las facturas con CAI emitidas después de la copia se conservan en el libro de ventas, y sus números no se repiten.
+
+- Si la copia es **de otro negocio** (otra base de datos), el sistema lo avisa y pide confirmarlo aparte.
+- Una copia hecha con una **versión más nueva** del programa no se puede restaurar: primero actualice el programa.
+- Si la segunda carpeta no está disponible (por ejemplo, la memoria USB no está puesta), la copia principal se hace igual y la pantalla lo avisa.
 
 ## Facturación
 

@@ -36,6 +36,8 @@ Public Module Respaldo
         ds.ExtendedProperties("version") = Version
         ds.ExtendedProperties("fecha") = DateTime.Now.ToString("o")
         ds.ExtendedProperties("base") = AppConfig.BdNombre
+        ds.ExtendedProperties("esquema") = BD.VersionEsquema.ToString(Globalization.CultureInfo.InvariantCulture)
+        ds.ExtendedProperties("tienda") = TiendaId()
 
         Using cn As MySqlConnection = BD.Abrir()
             ' Una sola transacción de lectura: todas las tablas salen del mismo momento.
@@ -101,14 +103,74 @@ Public Module Respaldo
     ''' Todo va en una transacción: si algo falla, la base queda como estaba.
     ''' Devuelve la ruta de la copia de seguridad previa.
     ''' </summary>
-    Public Function Restaurar(archivo As String) As String
+    Public Function Restaurar(archivo As String, Optional otraTienda As Boolean = False) As String
         Seguridad.ExigirAdministrador("restaurar una copia de seguridad")
         Dim ds As DataSet = Leer(archivo)
         BD.AsegurarEsquema()
+        Revisar(ds, otraTienda)
 
         Dim previa As String = Path.Combine(AppConfig.RespaldoCarpeta, NombreArchivo("antes-de-restaurar"))
         Crear(previa)
 
+        ' Modo mantenimiento: mientras dura, ninguna caja vende (BD.ExigirVersionEn lo revisa).
+        BD.Ejecutar("INSERT INTO ajustes (clave, valor) VALUES ('mantenimiento', '1') ON DUPLICATE KEY UPDATE valor = '1'")
+        Try
+            RestaurarDatos(ds, archivo)
+        Finally
+            BD.Ejecutar("DELETE FROM ajustes WHERE clave = 'mantenimiento'")
+        End Try
+        Return previa
+    End Function
+
+    ''' <summary>Identificador del negocio de esta base (tabla ajustes).</summary>
+    Public Function TiendaId() As String
+        Return Convert.ToString(If(BD.Escalar("SELECT valor FROM ajustes WHERE clave = 'tienda.id'"), ""))
+    End Function
+
+    ''' <summary>Versión de la base con que se hizo la copia (0 si es de antes de guardarla).</summary>
+    Public Function VersionDe(ds As DataSet) As Integer
+        Dim n As Integer
+        Integer.TryParse(Convert.ToString(ds.ExtendedProperties("esquema")), n)
+        Return n
+    End Function
+
+    ''' <summary>True si la copia es de otro negocio y esta base ya tiene ventas propias.</summary>
+    Public Function EsDeOtraTienda(ds As DataSet) As Boolean
+        Dim suya As String = Convert.ToString(ds.ExtendedProperties("tienda"))
+        If suya = "" Then Return False
+        Dim actual As String = TiendaId()
+        If actual = "" OrElse String.Equals(suya, actual, StringComparison.OrdinalIgnoreCase) Then Return False
+        Return Convert.ToInt64(BD.Escalar("SELECT COUNT(*) FROM ventas")) > 0
+    End Function
+
+    ''' <summary>
+    ''' Lo que se pierde al restaurar: ventas y movimientos de caja hechos después de la copia.
+    ''' Texto para mostrar antes de confirmar ("" si no se pierde nada).
+    ''' </summary>
+    Public Function QueSePierde(ds As DataSet) As String
+        Dim fecha As DateTime = FechaDe(ds)
+        If fecha = DateTime.MinValue Then Return ""
+        Dim f As DataRow = BD.Consultar("SELECT COUNT(*) AS n, COALESCE(SUM(total), 0) AS total FROM ventas WHERE fecha > @f AND estado <> 'Anulada'",
+                                        "@f", fecha).Rows(0)
+        Dim n As Long = Convert.ToInt64(f("n"))
+        Dim movs As Long = Convert.ToInt64(BD.Escalar("SELECT COUNT(*) FROM movimientos_inventario WHERE fecha > @f", "@f", fecha))
+        If n = 0 AndAlso movs = 0 Then Return ""
+        Return "Se perderán " & n & If(n = 1, " venta", " ventas") & " (" & ImpresorTicket.Dinero(Convert.ToDecimal(f("total"))) & ") y " &
+               movs & If(movs = 1, " movimiento", " movimientos") & " de inventario hechos después de la copia." &
+               " Las facturas emitidas se conservan en el libro de ventas."
+    End Function
+
+    ''' <summary>Rechaza una copia de una versión más nueva, o de otro negocio sin confirmarlo.</summary>
+    Private Sub Revisar(ds As DataSet, otraTienda As Boolean)
+        If VersionDe(ds) > BD.VersionEsquema Then
+            Throw New InvalidOperationException("La copia es de una versión más nueva del programa. Instale esa versión antes de restaurarla.")
+        End If
+        If Not otraTienda AndAlso EsDeOtraTienda(ds) Then
+            Throw New InvalidOperationException("La copia es de otro negocio (no de esta base de datos). Si de verdad quiere reemplazar todo con ella, confírmelo.")
+        End If
+    End Sub
+
+    Private Sub RestaurarDatos(ds As DataSet, archivo As String)
         Using cn As MySqlConnection = BD.Abrir()
             Using cmd As New MySqlCommand("SET FOREIGN_KEY_CHECKS = 0", cn)
                 cmd.ExecuteNonQuery()
@@ -163,8 +225,7 @@ Public Module Respaldo
                 End Using
             End Try
         End Using
-        Return previa
-    End Function
+    End Sub
 
     ''' <summary>
     ''' Inserta las filas de una tabla de la copia. Solo usa las columnas que existen hoy en la
@@ -279,8 +340,12 @@ Public Module Respaldo
 
     ''' <summary>Copias de la carpeta configurada, de la más nueva a la más vieja.</summary>
     Public Function Copias() As List(Of FileInfo)
+        Return CopiasEn(AppConfig.RespaldoCarpeta)
+    End Function
+
+    ''' <summary>Copias de una carpeta, la más nueva primero.</summary>
+    Public Function CopiasEn(carpeta As String) As List(Of FileInfo)
         Dim lista As New List(Of FileInfo)()
-        Dim carpeta As String = AppConfig.RespaldoCarpeta
         If Directory.Exists(carpeta) Then
             lista.AddRange(New DirectoryInfo(carpeta).GetFiles("*" & Extension))
         End If
@@ -299,12 +364,39 @@ Public Module Respaldo
     Public Function CrearEnCarpeta(motivo As String) As String
         Dim archivo As String = Path.Combine(AppConfig.RespaldoCarpeta, NombreArchivo(motivo))
         Crear(archivo)
-        Limpiar()
+        ' Se vuelve a leer: una copia que no se puede leer no sirve, y es mejor saberlo hoy.
+        Leer(archivo)
+        Limpiar(AppConfig.RespaldoCarpeta)
+        CopiarASegunda(archivo)
         Return archivo
     End Function
 
-    Private Sub Limpiar()
-        Dim l As List(Of FileInfo) = Copias()
+    ''' <summary>Error de la última vez que se intentó repetir la copia en la segunda carpeta ("" si salió bien).</summary>
+    Public Property ErrorSegundaCarpeta As String = ""
+
+    ''' <summary>Repite la copia en la segunda carpeta, si hay. Si falla, la copia principal ya quedó.</summary>
+    Private Sub CopiarASegunda(archivo As String)
+        Dim otra As String = AppConfig.RespaldoCarpeta2
+        If otra = "" OrElse String.Equals(Path.GetFullPath(otra).TrimEnd("\"c), Path.GetFullPath(AppConfig.RespaldoCarpeta).TrimEnd("\"c), StringComparison.OrdinalIgnoreCase) Then
+            ErrorSegundaCarpeta = ""
+            Return
+        End If
+        Try
+            If Not Directory.Exists(otra) Then Directory.CreateDirectory(otra)
+            Dim destino As String = Path.Combine(otra, Path.GetFileName(archivo))
+            File.Copy(archivo, destino & ".tmp", True)
+            If File.Exists(destino) Then File.Delete(destino)
+            File.Move(destino & ".tmp", destino)
+            Limpiar(otra)
+            ErrorSegundaCarpeta = ""
+        Catch ex As Exception When TypeOf ex Is IOException OrElse TypeOf ex Is UnauthorizedAccessException OrElse TypeOf ex Is ArgumentException OrElse TypeOf ex Is NotSupportedException
+            ErrorSegundaCarpeta = "No se pudo guardar la segunda copia en " & otra & ": " & ex.Message
+            BD.Registrar(ex)
+        End Try
+    End Sub
+
+    Private Sub Limpiar(carpeta As String)
+        Dim l As List(Of FileInfo) = CopiasEn(carpeta)
         For i As Integer = AppConfig.RespaldoConservar To l.Count - 1
             Try
                 l(i).Delete()

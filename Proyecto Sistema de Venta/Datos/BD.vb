@@ -513,6 +513,12 @@ Public Module BD
     ''' <summary>Falla si la base es de una versión más nueva que este programa (dentro de una transacción).</summary>
     Public Sub ExigirVersionEn(cn As MySqlConnection, tx As MySqlTransaction)
         If VersionGuardada(cn, tx) > VersionEsquema Then Throw New InvalidOperationException(MensajeVersionVieja)
+        ' Mientras se restaura una copia, ninguna caja vende (la venta se perdería al terminar).
+        Using cmd As New MySqlCommand("SELECT valor FROM ajustes WHERE clave = 'mantenimiento'", cn, tx)
+            If Convert.ToString(cmd.ExecuteScalar()) = "1" Then
+                Throw New InvalidOperationException("Se está restaurando una copia de seguridad. Espere a que termine y vuelva a intentar.")
+            End If
+        End Using
     End Sub
 
     ''' <summary>
@@ -536,6 +542,10 @@ Public Module BD
             "ON DUPLICATE KEY UPDATE valor = IF(CAST(valor AS UNSIGNED) > @n, valor, VALUES(valor))", cn)
             cmd.Parameters.AddWithValue("@v", VersionEsquema.ToString(inv))
             cmd.Parameters.AddWithValue("@n", VersionEsquema)
+            cmd.ExecuteNonQuery()
+        End Using
+        ' Identificador de este negocio: una copia de otro negocio no se restaura por error.
+        Using cmd As New MySqlCommand("INSERT IGNORE INTO ajustes (clave, valor) VALUES ('tienda.id', UUID())", cn)
             cmd.ExecuteNonQuery()
         End Using
         CompletarPagos(cn)

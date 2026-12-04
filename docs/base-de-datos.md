@@ -233,6 +233,8 @@ Ajustes comunes a todas las cajas, como clave y valor:
 | `venta.impuesto` | Impuesto sin facturación fiscal | Configuración |
 | `venta.descuento` | Porcentaje del descuento de Ventas | Configuración |
 | `esquema.version` | Versión de la base (ver Migraciones) | La pone el programa |
+| `tienda.id` | Identificador único de esta base (un UUID); va en cada copia para avisar si se restaura la de otro negocio | La pone el programa |
+| `mantenimiento` | Existe solo mientras se restaura una copia: ninguna caja vende hasta que se borra | La pone el programa |
 
 ### `bitacora`
 
@@ -379,7 +381,7 @@ La migración corre bajo un candado de MySQL (`GET_LOCK`): si varias cajas abren
 
 ## Copias de seguridad
 
-`Respaldo.Crear` lee todas las tablas en una sola transacción (`START TRANSACTION WITH CONSISTENT SNAPSHOT`) y las guarda como un `DataSet` en XML con su esquema, comprimido con gzip, en un archivo `.respaldo`. `Respaldo.Restaurar` borra y vuelve a cargar todas las tablas en una transacción con `FOREIGN_KEY_CHECKS = 0`; solo carga las columnas que existen hoy en la base, así que una copia de una versión anterior se puede restaurar en una nueva. La numeración fiscal (`fiscal_autorizaciones.siguiente`) se conserva en el valor más alto entre la copia y la base actual, para no repetir números de factura ya entregados, y las facturas (`fiscal_documentos`) que la copia no tenía se vuelven a insertar; después, el `AUTO_INCREMENT` de `ventas` queda por encima de la última venta facturada. Vea [Instalación](instalacion.md#copias-de-seguridad).
+`Respaldo.Crear` lee todas las tablas en una sola transacción (`START TRANSACTION WITH CONSISTENT SNAPSHOT`) y las guarda como un `DataSet` en XML con su esquema, comprimido con gzip, en un archivo `.respaldo`. `Respaldo.Restaurar` borra y vuelve a cargar todas las tablas en una transacción con `FOREIGN_KEY_CHECKS = 0`; solo carga las columnas que existen hoy en la base, así que una copia de una versión anterior se puede restaurar en una nueva. La numeración fiscal (`fiscal_autorizaciones.siguiente`) se conserva en el valor más alto entre la copia y la base actual, para no repetir números de factura ya entregados, y las facturas (`fiscal_documentos`) que la copia no tenía se vuelven a insertar; después, el `AUTO_INCREMENT` de `ventas` queda por encima de la última venta facturada. Cada copia guarda en el `DataSet` la versión de la base (`esquema`) y el `tienda.id` (`tienda`): una copia de una versión más nueva se rechaza y una de otra tienda se restaura solo si se confirma (`Restaurar(archivo, otraTienda:=True)`). Antes de restaurar se guarda una copia `antes-de-restaurar` y se pone el ajuste `mantenimiento`, que `ExigirVersionEn` revisa en cada venta; se quita al terminar, salga bien o mal. Si `respaldo.carpeta2` tiene una carpeta, cada copia se repite ahí. Vea [Instalación](instalacion.md#copias-de-seguridad).
 
 ## Consultas útiles
 

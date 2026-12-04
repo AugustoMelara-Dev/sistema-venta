@@ -1,6 +1,6 @@
 # Pruebas
 
-El proyecto [`Pruebas/`](../Pruebas) usa MSTest y tiene **172 pruebas** en cinco archivos. Corren en cada `push` a `main` en GitHub Actions, contra un MySQL 8.0 real.
+El proyecto [`Pruebas/`](../Pruebas) usa MSTest y tiene **178 pruebas** en cinco archivos. Corren en cada `push` a `main` en GitHub Actions, contra un MySQL 8.0 real.
 
 ## Cómo correrlas
 
@@ -178,6 +178,12 @@ Las pruebas de base de datos usan un MySQL real:
 | `UnaVentaEnEspera_SeRetomaUnaSolaVez` | varias cajas retoman a la vez la misma venta en espera y solo una la recibe; un contador no deja ventas en espera |
 | `LaVentaEnEsperaGuardaCodigoYCantidad` | la venta en espera conserva productos, cantidades y cliente |
 | `CambiarElRolONombre_NoTocaLaContrasena` | cambiar el nombre o el rol sin contraseña no toca la clave; una contraseña corta se rechaza |
+| `UnaCopiaDeOtroNegocio_NoSeRestauraSinConfirmarlo` | la copia de otra base (otro `tienda.id`) se rechaza si no se confirma |
+| `UnaCopiaDeUnaVersionMasNueva_NoSeRestaura` | una copia de una versión de la base más nueva que la del programa no se restaura |
+| `MientrasSeRestaura_NoSeVende_YLaCopiaDiceQueSePierde` | se informa qué ventas se pierden y con el ajuste `mantenimiento` ninguna caja vende |
+| `ConSegundaCarpeta_LaCopiaQuedaEnLasDos` | con `respaldo.carpeta2`, cada copia queda también en la segunda carpeta |
+| `ElDiagnostico_NoLlevaContrasenas` | el diagnóstico oculta contraseñas, la contraseña cifrada y el token del lector |
+| `ElDiagnostico_SeGuardaEnUnZipConElResumen` | el diagnóstico se guarda en un .zip con la versión del programa y de la base |
 
 ### Excel — `PruebasXlsx.vb`
 
