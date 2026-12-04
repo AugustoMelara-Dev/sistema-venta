@@ -9,6 +9,7 @@ Public Class VentanaPrincipal
     Private ReadOnly btnCaja As New Button()
     Private ReadOnly btnCopias As New Button()
     Private ReadOnly btnFiscal As New Button()
+    Private ReadOnly btnCompras As New Button()
 
     Private Sub VentanaPrincipal_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         Me.Text = AppConfig.NegocioNombre & " - Sistema de Venta"
@@ -23,6 +24,10 @@ Public Class VentanaPrincipal
         PrepararBotonMenu(btnCaja, "Caja")
         PrepararBotonMenu(btnCopias, "Copias de seguridad")
         PrepararBotonMenu(btnFiscal, "Facturación")
+        PrepararBotonMenu(btnCompras, "Compras")
+        AddHandler btnCompras.Click, Sub(s As Object, ev As EventArgs)
+                                         If Seguridad.Puede(Permiso.Compras) Then Abrir(btnCompras, New PantallaCompras())
+                                     End Sub
         AddHandler btnInicio.Click, Sub(s As Object, ev As EventArgs) Abrir(btnInicio, New PantallaInicio())
         AddHandler btnCaja.Click, Sub(s As Object, ev As EventArgs) Abrir(btnCaja, New PantallaCaja())
         AddHandler btnCopias.Click, Sub(s As Object, ev As EventArgs)
@@ -34,9 +39,9 @@ Public Class VentanaPrincipal
         btnLista.Text = "Inventario"
         btnReportes.Text = "Historial de ventas"
 
-        _botones = New Button() {btnInicio, btnVentas, btnCaja, btnProductos, btnLista, btnClientes, btnCategorias, btnLector,
+        _botones = New Button() {btnInicio, btnVentas, btnCaja, btnProductos, btnLista, btnCompras, btnClientes, btnCategorias, btnLector,
                                  btnReportes, btnUsuarios, btnFiscal, btnCopias, btnConfig}
-        _iconos = New Integer() {Tema.IcoInicio, Tema.IcoVentas, Tema.IcoCaja, Tema.IcoProductos, Tema.IcoLista, Tema.IcoClientes,
+        _iconos = New Integer() {Tema.IcoInicio, Tema.IcoVentas, Tema.IcoCaja, Tema.IcoProductos, Tema.IcoLista, Tema.IcoCompras, Tema.IcoClientes,
                                  Tema.IcoCategorias, Tema.IcoCelular, Tema.IcoHistorial, Tema.IcoUsuarios, Tema.IcoReportes, Tema.IcoGuardar, Tema.IcoAjustes}
 
         ' Cada rol ve solo lo que puede usar.
@@ -46,6 +51,7 @@ Public Class VentanaPrincipal
         btnCaja.Visible = vende
         btnReportes.Visible = Seguridad.Puede(Permiso.Reportes)
         btnFiscal.Visible = Seguridad.Puede(Permiso.Fiscal)
+        btnCompras.Visible = Seguridad.Puede(Permiso.Compras)
         btnUsuarios.Visible = admin
         btnCopias.Visible = admin
         btnConfig.Visible = admin
@@ -264,6 +270,7 @@ Public Class VentanaPrincipal
         If b Is btnVentas OrElse b Is btnCaja Then Return Seguridad.Puede(Permiso.Vender)
         If b Is btnReportes Then Return Seguridad.Puede(Permiso.Reportes)
         If b Is btnFiscal Then Return Seguridad.Puede(Permiso.Fiscal)
+        If b Is btnCompras Then Return Seguridad.Puede(Permiso.Compras)
         If b Is btnUsuarios OrElse b Is btnCopias OrElse b Is btnConfig Then Return Seguridad.EsAdministrador
         Return True
     End Function

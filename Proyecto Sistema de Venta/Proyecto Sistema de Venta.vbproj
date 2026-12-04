@@ -105,6 +105,10 @@
     <Compile Include="Datos\Seguridad.vb" />
     <Compile Include="Datos\Permisos.vb" />
     <Compile Include="AcercaDe.vb" />
+    <Compile Include="PantallaCompras.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Datos\Compras.vb" />
     <Compile Include="DialogoOpcionesProducto.vb" />
     <Compile Include="Datos\Catalogo.vb" />
     <Compile Include="Datos\Devoluciones.vb" />

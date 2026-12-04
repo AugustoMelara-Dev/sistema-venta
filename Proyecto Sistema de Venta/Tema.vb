@@ -98,6 +98,7 @@ Public NotInheritable Class Tema
     Public Const IcoQuitar As Integer = &HE738
     Public Const IcoAnular As Integer = &HE711
     Public Const IcoCandado As Integer = &HE72E
+    Public Const IcoCompras As Integer = &HE719
 
     Private Shared ReadOnly _preparados As New HashSet(Of Control)()
 

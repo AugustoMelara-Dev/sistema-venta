@@ -1969,4 +1969,101 @@ Public Class PruebasBaseDeDatos
         Assert.AreEqual("Gaseosa 600 ml", filas(1)(2))
     End Sub
 
+    ' ------------------------------------------------------------------ compras y utilidad (lote 6)
+
+    Private Shared Function ProveedorPrueba() As Integer
+        Return Proveedores.Guardar(0, "Proveedor " & Guid.NewGuid().ToString("N").Substring(0, 8), "08011999000001", "", "")
+    End Function
+
+    <TestMethod>
+    Public Sub UnaCompra_SumaStockYPromediaElCosto()
+        Dim a As String = NuevoProducto(10)
+        Catalogo.GuardarOpciones(a, New OpcionesProducto() With {.Costo = 50D})
+        Dim prov As Integer = ProveedorPrueba()
+        Dim numero As Integer = Compras.Registrar(prov, "001-001-01-00000123", New List(Of LineaCompra) From {New LineaCompra(a, 10, 70D)})
+        Assert.AreEqual(20, Stock(a))
+        Assert.AreEqual(60D, Catalogo.Opciones(a).Costo, "(10 × 50 + 10 × 70) / 20")
+        Assert.AreEqual(700D, Convert.ToDecimal(BD.Escalar("SELECT total FROM compras WHERE id = @id", "@id", numero)))
+        Assert.AreEqual(1L, Contar("SELECT COUNT(*) FROM movimientos_inventario WHERE producto_codigo = @c AND tipo = 'Compra' AND cantidad = 10", "@c", a))
+        ' Sin existencias, el costo es el de la compra.
+        Dim b As String = NuevoProducto(0)
+        Compras.Registrar(prov, "", New List(Of LineaCompra) From {New LineaCompra(b, 3, 12.5D)})
+        Assert.AreEqual(12.5D, Catalogo.Opciones(b).Costo)
+        Assert.AreEqual(60D, Compras.CostoPromedio(10, 50D, 10, 70D))
+        Assert.AreEqual(70D, Compras.CostoPromedio(0, 50D, 10, 70D))
+    End Sub
+
+    <TestMethod>
+    Public Sub UnaCompraMalArmada_NoGuardaNada()
+        Dim a As String = NuevoProducto(5)
+        Dim s As String = NuevoProducto(0)
+        Catalogo.GuardarOpciones(s, New OpcionesProducto() With {.ControlaStock = False})
+        Dim prov As Integer = ProveedorPrueba()
+        Dim antes As Long = Contar("SELECT COUNT(*) FROM compras")
+        Assert.ThrowsException(Of InvalidOperationException)(Sub() Compras.Registrar(prov, "", New List(Of LineaCompra) From {New LineaCompra(a, 2, 10D), New LineaCompra(s, 1, 10D)}))
+        Assert.ThrowsException(Of InvalidOperationException)(Sub() Compras.Registrar(-1, "", New List(Of LineaCompra) From {New LineaCompra(a, 2, 10D)}))
+        Assert.ThrowsException(Of ArgumentException)(Sub() Compras.Registrar(prov, "", New List(Of LineaCompra) From {New LineaCompra(a, 0, 10D)}))
+        Assert.ThrowsException(Of ArgumentException)(Sub() Compras.Registrar(prov, "", New List(Of LineaCompra) From {New LineaCompra(a, 1, 10D), New LineaCompra(a, 1, 10D)}))
+        Assert.AreEqual(antes, Contar("SELECT COUNT(*) FROM compras"))
+        Assert.AreEqual(5, Stock(a))
+        ' Un cajero no registra compras.
+        Seguridad.UsuarioActual = "cajero"
+        Seguridad.TipoActual = Roles.Cajero
+        Assert.ThrowsException(Of UnauthorizedAccessException)(Sub() Compras.Registrar(prov, "", New List(Of LineaCompra) From {New LineaCompra(a, 1, 10D)}))
+    End Sub
+
+    <TestMethod>
+    Public Sub AnularUnaCompra_SacaElStock_SoloSiTodaviaEsta()
+        CajaNueva(0D)
+        Dim prov As Integer = ProveedorPrueba()
+        Dim a As String = NuevoProducto(0)
+        Dim primera As Integer = Compras.Registrar(prov, "", New List(Of LineaCompra) From {New LineaCompra(a, 5, 10D)})
+        Compras.Anular(primera, "Se registró dos veces")
+        Assert.AreEqual(0, Stock(a))
+        Assert.AreEqual("Anulada", Convert.ToString(BD.Escalar("SELECT estado FROM compras WHERE id = @id", "@id", primera)))
+        Assert.ThrowsException(Of InvalidOperationException)(Sub() Compras.Anular(primera, "Otra vez"))
+        ' Si ya se vendió lo que entró, no se puede anular.
+        Dim segunda As Integer = Compras.Registrar(prov, "", New List(Of LineaCompra) From {New LineaCompra(a, 3, 10D)})
+        Ventas.Guardar(Venta(a, 2, 100D), "")
+        Assert.ThrowsException(Of InvalidOperationException)(Sub() Compras.Anular(segunda, "Error"))
+        Assert.AreEqual(1, Stock(a))
+        Assert.ThrowsException(Of ArgumentException)(Sub() Compras.Anular(segunda, "  "))
+    End Sub
+
+    <TestMethod>
+    Public Sub LaVentaGuardaSuCosto_YLaUtilidadLoUsa()
+        CajaNueva(0D)
+        Dim a As String = NuevoProducto(10)
+        Catalogo.GuardarOpciones(a, New OpcionesProducto() With {.Costo = 60D})
+        Dim numero As Integer = Ventas.Guardar(Venta(a, 2, 100D), "")
+        Assert.AreEqual(60D, Convert.ToDecimal(BD.Escalar("SELECT costo FROM detalle_venta WHERE venta_id = @v", "@v", numero)))
+        ' Un costo nuevo no cambia el de la venta ya hecha.
+        Catalogo.GuardarOpciones(a, New OpcionesProducto() With {.Costo = 90D})
+        Dim fila As DataRow = Reportes.Utilidad(DateTime.Today, DateTime.Today).Rows.Cast(Of DataRow)().
+            Single(Function(f) Convert.ToString(f("Código")) = a)
+        Assert.AreEqual(2D, Convert.ToDecimal(fila("Unidades")))
+        Assert.AreEqual(200D, Convert.ToDecimal(fila("Ventas")))
+        Assert.AreEqual(120D, Convert.ToDecimal(fila("Costo")))
+        Assert.AreEqual(80D, Convert.ToDecimal(fila("Utilidad")))
+        Assert.AreEqual(40D, Convert.ToDecimal(fila("Margen %")))
+        ' Una venta anulada no cuenta.
+        Ventas.Anular(numero, "Prueba")
+        Assert.IsFalse(Reportes.Utilidad(DateTime.Today, DateTime.Today).Rows.Cast(Of DataRow)().Any(Function(f) Convert.ToString(f("Código")) = a))
+    End Sub
+
+    <TestMethod>
+    Public Sub ElLibroDeReportes_TraeSusCincoHojas()
+        Dim archivo As String = IO.Path.Combine(_carpetaCopias, "reportes-" & Guid.NewGuid().ToString("N") & ".xlsx")
+        IO.Directory.CreateDirectory(_carpetaCopias)
+        Reportes.GuardarExcel(archivo, DateTime.Today.AddDays(-7), DateTime.Today)
+        Using zip As New IO.Compression.ZipArchive(IO.File.OpenRead(archivo), IO.Compression.ZipArchiveMode.Read)
+            For i As Integer = 1 To 5
+                Assert.IsNotNull(zip.GetEntry("xl/worksheets/sheet" & i & ".xml"), "Falta la hoja " & i)
+            Next
+        End Using
+        Seguridad.UsuarioActual = "cajero"
+        Seguridad.TipoActual = Roles.Cajero
+        Assert.ThrowsException(Of UnauthorizedAccessException)(Function() Reportes.Utilidad(DateTime.Today, DateTime.Today))
+    End Sub
+
 End Class

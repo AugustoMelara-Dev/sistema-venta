@@ -4,6 +4,14 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 
 ## [Sin publicar]
 
+### Compras, costos y reportes (lote 6 del plan completo, primera parte)
+
+- **Compras** (menú nuevo, para quien tenga el permiso "Compras y proveedores": Inventario, Contador y Administrador). Se elige el proveedor (o se crea con su RTN), se escanean los productos con su cantidad y su costo de la factura, y al guardar entra el stock (en el kardex como "Compra") y se actualiza el **costo promedio ponderado** de cada producto. Una compra mal registrada se **anula** con su motivo, siempre que todavía estén las unidades que entraron.
+- **Cada venta guarda el costo** que tenía el producto en ese momento (`detalle_venta.costo`), así la utilidad no cambia cuando cambia el costo después.
+- **Libro de reportes en Excel** (**Historial de ventas → Exportar → Utilidad, inventario a costo, cajeros y compras**): utilidad y margen por producto (sin impuesto, después del descuento y sin lo devuelto), inventario valorado a costo y a precio, productos con stock que no se venden hace 90 días, ventas por cajero y libro de compras con el RTN del proveedor.
+- Versión de la base 6: tablas `proveedores`, `compras` y `detalle_compra` (van en las copias de seguridad).
+- 5 pruebas nuevas (189 en total).
+
 ### Catálogo para más tipos de negocio (lote 5 del plan completo, primera parte)
 
 - **Servicios:** en **Productos → Más opciones…** se desmarca **Lleva stock** para mano de obra, envíos, recargas y similares. Se venden sin existencias, no aparecen como agotados, no van al kardex ni a Inventario, y anularlos o devolverlos no les suma stock. Un producto con existencias no pasa a servicio hasta ajustar su stock a cero.

@@ -685,6 +685,16 @@ Public Module Ui
     ''' Pide un texto que no se debe ver al escribirlo (un PIN). Devuelve Nothing si se cancela.
     ''' </summary>
     Public Function PedirSecreto(propietario As IWin32Window, titulo As String, mensaje As String, largoMaximo As Integer) As String
+        Return PedirCampo(propietario, titulo, mensaje, largoMaximo, True)
+    End Function
+
+    ''' <summary>Pide un texto corto (un nombre, un motivo). Devuelve Nothing si se cancela.</summary>
+    Public Function PedirTexto(propietario As IWin32Window, titulo As String, mensaje As String, largoMaximo As Integer) As String
+        Dim t As String = PedirCampo(propietario, titulo, mensaje, largoMaximo, False)
+        Return If(t Is Nothing, Nothing, t.Trim())
+    End Function
+
+    Private Function PedirCampo(propietario As IWin32Window, titulo As String, mensaje As String, largoMaximo As Integer, oculto As Boolean) As String
         Using f As New Form()
             f.SuspendLayout()
             f.Text = titulo
@@ -697,7 +707,7 @@ Public Module Ui
             f.Padding = New Padding(20, 16, 20, 16)
             Dim lbl As Label = Etiqueta(mensaje, False, 10.0F)
             lbl.Dock = DockStyle.Top : lbl.Height = 70 : lbl.TabStop = False
-            Dim txt As New TextBox() With {.Dock = DockStyle.Top, .UseSystemPasswordChar = True, .MaxLength = largoMaximo, .AccessibleName = titulo}
+            Dim txt As New TextBox() With {.Dock = DockStyle.Top, .UseSystemPasswordChar = oculto, .MaxLength = largoMaximo, .AccessibleName = titulo}
             Dim ok As Button = Boton("Aceptar", EstiloBoton.Primario, 0, 110)
             ok.DialogResult = System.Windows.Forms.DialogResult.OK
             Dim cancelar As Button = Boton("Cancelar", EstiloBoton.Secundario, 0, 110)
