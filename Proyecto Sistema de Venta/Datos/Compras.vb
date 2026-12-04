@@ -60,57 +60,12 @@ Public Module Compras
     Public Function Registrar(proveedorId As Integer, factura As String, lineas As IList(Of LineaCompra), Optional nota As String = "",
                               Optional alCredito As Boolean = False) As Integer
         Seguridad.Exigir(Permiso.Compras, "registrar compras")
-        If lineas Is Nothing OrElse lineas.Count = 0 Then Throw New ArgumentException("La compra no tiene productos.")
-        Dim codigos As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
-        For Each l As LineaCompra In lineas
-            If l Is Nothing OrElse String.IsNullOrWhiteSpace(l.Codigo) Then Throw New ArgumentException("Hay un producto sin código en la compra.")
-            If l.Cantidad <= 0 Then Throw New ArgumentException("La cantidad de " & l.Codigo & " debe ser mayor que cero.")
-            If Not Cantidades.Valida(l.Cantidad) Then Throw New ArgumentException("La cantidad de " & l.Codigo & " tiene más de 3 decimales.")
-            If l.Costo < 0D Then Throw New ArgumentException("El costo de " & l.Codigo & " no puede ser negativo.")
-            If Not codigos.Add(l.Codigo.Trim()) Then Throw New ArgumentException(l.Codigo & " está dos veces en la compra. Junte las cantidades en una sola línea.")
-        Next
+        ValidarLineas(lineas, "la compra")
         Using cn As MySqlConnection = BD.Abrir()
             Using tx As MySqlTransaction = cn.BeginTransaction()
                 Try
                     BD.ExigirVersionEn(cn, tx)
-                    If BD.ConsultarEn(cn, tx, "SELECT 1 FROM proveedores WHERE id = @p AND activo = 1", "@p", proveedorId).Rows.Count = 0 Then
-                        Throw New InvalidOperationException("Elija un proveedor.")
-                    End If
-                    Dim total As Decimal = lineas.Sum(Function(l) Math.Round(l.Cantidad * l.Costo, 2, MidpointRounding.AwayFromZero))
-                    Dim numero As Integer
-                    Using cmd As New MySqlCommand(
-                        "INSERT INTO compras (fecha, proveedor_id, factura, usuario, total, nota, al_credito) VALUES (NOW(), @p, @f, @u, @t, @n, @cr)", cn, tx)
-                        cmd.Parameters.AddWithValue("@cr", alCredito)
-                        cmd.Parameters.AddWithValue("@p", proveedorId)
-                        cmd.Parameters.AddWithValue("@f", Proveedores.Corto(factura, 40))
-                        cmd.Parameters.AddWithValue("@u", Seguridad.UsuarioActual)
-                        cmd.Parameters.AddWithValue("@t", total)
-                        cmd.Parameters.AddWithValue("@n", Proveedores.Corto(nota, 255))
-                        cmd.ExecuteNonQuery()
-                        numero = CInt(cmd.LastInsertedId)
-                    End Using
-                    ' En orden de código, como las ventas: dos operaciones no se traban.
-                    For Each l As LineaCompra In lineas.OrderBy(Function(x) x.Codigo.Trim(), StringComparer.Ordinal)
-                        Dim codigo As String = l.Codigo.Trim()
-                        Dim p As DataTable = BD.ConsultarEn(cn, tx,
-                            "SELECT descripcion, stock, costo, controla_stock, activo FROM productos WHERE codigo = @c FOR UPDATE", "@c", codigo)
-                        If p.Rows.Count = 0 OrElse Not Convert.ToBoolean(p.Rows(0)("activo")) Then
-                            Throw New InvalidOperationException("El producto " & codigo & " no existe o se dio de baja.")
-                        End If
-                        If Not Convert.ToBoolean(p.Rows(0)("controla_stock")) Then
-                            Throw New InvalidOperationException(Convert.ToString(p.Rows(0)("descripcion")) & " es un servicio: no se compra para el inventario.")
-                        End If
-                        Inventario.ExigirCantidadEn(cn, tx, codigo, l.Cantidad)
-                        Dim stock As Decimal = Convert.ToDecimal(p.Rows(0)("stock"))
-                        Dim costoNuevo As Decimal = CostoPromedio(stock, Convert.ToDecimal(p.Rows(0)("costo")), l.Cantidad, l.Costo)
-                        BD.EjecutarEn(cn, tx, "UPDATE productos SET stock = stock + @n, costo = @costo WHERE codigo = @c",
-                                      "@n", l.Cantidad, "@costo", costoNuevo, "@c", codigo)
-                        BD.EjecutarEn(cn, tx,
-                            "INSERT INTO detalle_compra (compra_id, producto_codigo, descripcion, cantidad, costo, importe) VALUES (@v, @c, @d, @n, @costo, @i)",
-                            "@v", numero, "@c", codigo, "@d", Convert.ToString(p.Rows(0)("descripcion")), "@n", l.Cantidad, "@costo", l.Costo,
-                            "@i", Math.Round(l.Cantidad * l.Costo, 2, MidpointRounding.AwayFromZero))
-                        Ventas.RegistrarMovimiento(cn, tx, codigo, "Compra", l.Cantidad, "Compra N° " & numero & If(String.IsNullOrWhiteSpace(factura), "", " (factura " & factura.Trim() & ")"))
-                    Next
+                    Dim numero As Integer = RegistrarEn(cn, tx, proveedorId, factura, lineas, nota, alCredito, 0)
                     tx.Commit()
                     Return numero
                 Catch
@@ -119,6 +74,67 @@ Public Module Compras
                 End Try
             End Using
         End Using
+    End Function
+
+    ''' <summary>Revisa las líneas de una compra o un pedido antes de abrir la transacción.</summary>
+    Friend Sub ValidarLineas(lineas As IList(Of LineaCompra), que As String)
+        If lineas Is Nothing OrElse lineas.Count = 0 Then Throw New ArgumentException(Char.ToUpper(que(0)) & que.Substring(1) & " no tiene productos.")
+        Dim codigos As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+        For Each l As LineaCompra In lineas
+            If l Is Nothing OrElse String.IsNullOrWhiteSpace(l.Codigo) Then Throw New ArgumentException("Hay un producto sin código en " & que & ".")
+            If l.Cantidad <= 0 Then Throw New ArgumentException("La cantidad de " & l.Codigo & " debe ser mayor que cero.")
+            If Not Cantidades.Valida(l.Cantidad) Then Throw New ArgumentException("La cantidad de " & l.Codigo & " tiene más de 3 decimales.")
+            If l.Costo < 0D Then Throw New ArgumentException("El costo de " & l.Codigo & " no puede ser negativo.")
+            If Not codigos.Add(l.Codigo.Trim()) Then Throw New ArgumentException(l.Codigo & " está dos veces en " & que & ". Junte las cantidades en una sola línea.")
+        Next
+    End Sub
+
+    ''' <summary>
+    ''' Registra la compra dentro de una transacción abierta: suma el stock, recalcula el costo
+    ''' promedio y anota el kardex. pedidoId > 0 si es la entrega de un pedido.
+    ''' </summary>
+    Friend Function RegistrarEn(cn As MySqlConnection, tx As MySqlTransaction, proveedorId As Integer, factura As String,
+                                lineas As IList(Of LineaCompra), nota As String, alCredito As Boolean, pedidoId As Integer) As Integer
+        If BD.ConsultarEn(cn, tx, "SELECT 1 FROM proveedores WHERE id = @p AND activo = 1", "@p", proveedorId).Rows.Count = 0 Then
+            Throw New InvalidOperationException("Elija un proveedor.")
+        End If
+        Dim total As Decimal = lineas.Sum(Function(l) Math.Round(l.Cantidad * l.Costo, 2, MidpointRounding.AwayFromZero))
+        Dim numero As Integer
+        Using cmd As New MySqlCommand(
+            "INSERT INTO compras (fecha, proveedor_id, factura, usuario, total, nota, al_credito, pedido_id) VALUES (NOW(), @p, @f, @u, @t, @n, @cr, @pe)", cn, tx)
+            cmd.Parameters.AddWithValue("@cr", alCredito)
+            cmd.Parameters.AddWithValue("@pe", If(pedidoId > 0, CObj(pedidoId), CObj(DBNull.Value)))
+            cmd.Parameters.AddWithValue("@p", proveedorId)
+            cmd.Parameters.AddWithValue("@f", Proveedores.Corto(factura, 40))
+            cmd.Parameters.AddWithValue("@u", Seguridad.UsuarioActual)
+            cmd.Parameters.AddWithValue("@t", total)
+            cmd.Parameters.AddWithValue("@n", Proveedores.Corto(nota, 255))
+            cmd.ExecuteNonQuery()
+            numero = CInt(cmd.LastInsertedId)
+        End Using
+        ' En orden de código, como las ventas: dos operaciones no se traban.
+        For Each l As LineaCompra In lineas.OrderBy(Function(x) x.Codigo.Trim(), StringComparer.Ordinal)
+            Dim codigo As String = l.Codigo.Trim()
+            Dim p As DataTable = BD.ConsultarEn(cn, tx,
+                "SELECT descripcion, stock, costo, controla_stock, activo FROM productos WHERE codigo = @c FOR UPDATE", "@c", codigo)
+            If p.Rows.Count = 0 OrElse Not Convert.ToBoolean(p.Rows(0)("activo")) Then
+                Throw New InvalidOperationException("El producto " & codigo & " no existe o se dio de baja.")
+            End If
+            If Not Convert.ToBoolean(p.Rows(0)("controla_stock")) Then
+                Throw New InvalidOperationException(Convert.ToString(p.Rows(0)("descripcion")) & " es un servicio: no se compra para el inventario.")
+            End If
+            Inventario.ExigirCantidadEn(cn, tx, codigo, l.Cantidad)
+            Dim stock As Decimal = Convert.ToDecimal(p.Rows(0)("stock"))
+            Dim costoNuevo As Decimal = CostoPromedio(stock, Convert.ToDecimal(p.Rows(0)("costo")), l.Cantidad, l.Costo)
+            BD.EjecutarEn(cn, tx, "UPDATE productos SET stock = stock + @n, costo = @costo WHERE codigo = @c",
+                          "@n", l.Cantidad, "@costo", costoNuevo, "@c", codigo)
+            BD.EjecutarEn(cn, tx,
+                "INSERT INTO detalle_compra (compra_id, producto_codigo, descripcion, cantidad, costo, importe) VALUES (@v, @c, @d, @n, @costo, @i)",
+                "@v", numero, "@c", codigo, "@d", Convert.ToString(p.Rows(0)("descripcion")), "@n", l.Cantidad, "@costo", l.Costo,
+                "@i", Math.Round(l.Cantidad * l.Costo, 2, MidpointRounding.AwayFromZero))
+            Ventas.RegistrarMovimiento(cn, tx, codigo, "Compra", l.Cantidad, "Compra N° " & numero & If(String.IsNullOrWhiteSpace(factura), "", " (factura " & factura.Trim() & ")"))
+        Next
+        Return numero
     End Function
 
     ''' <summary>
@@ -140,7 +156,7 @@ Public Module Compras
         Using cn As MySqlConnection = BD.Abrir()
             Using tx As MySqlTransaction = cn.BeginTransaction()
                 Try
-                    Dim c As DataTable = BD.ConsultarEn(cn, tx, "SELECT estado FROM compras WHERE id = @id FOR UPDATE", "@id", numero)
+                    Dim c As DataTable = BD.ConsultarEn(cn, tx, "SELECT estado, pedido_id FROM compras WHERE id = @id FOR UPDATE", "@id", numero)
                     If c.Rows.Count = 0 Then Throw New InvalidOperationException("La compra no existe.")
                     If Convert.ToString(c.Rows(0)("estado")) = "Anulada" Then Throw New InvalidOperationException("La compra ya estaba anulada.")
                     Dim lineas As DataTable = BD.ConsultarEn(cn, tx,
@@ -156,6 +172,8 @@ Public Module Compras
                     Next
                     BD.EjecutarEn(cn, tx, "UPDATE compras SET estado = 'Anulada', anulada_por = @u, anulada_motivo = @m WHERE id = @id",
                                   "@u", Seguridad.UsuarioActual, "@m", Proveedores.Corto(motivo, 255), "@id", numero)
+                    ' Si era la entrega de un pedido, lo que trajo vuelve a quedar pendiente.
+                    If Not c.Rows(0).IsNull("pedido_id") Then PedidosCompra.DeshacerEntregaEn(cn, tx, Convert.ToInt32(c.Rows(0)("pedido_id")), lineas)
                     Seguridad.AnotarEn(cn, tx, "Compra anulada", "Compra N° " & numero & ": " & motivo.Trim(), "")
                     tx.Commit()
                 Catch
@@ -374,5 +392,217 @@ Public Module Reportes
             "FROM bitacora WHERE fecha >= @d AND fecha < @h ORDER BY fecha, id",
             "@d", desde.Date, "@h", hasta.Date.AddDays(1))
     End Function
+
+End Module
+
+''' <summary>Un producto de un pedido: cuánto se pidió y cuánto llegó.</summary>
+Public Class LineaPedido
+    Public Codigo As String = ""
+    Public Descripcion As String = ""
+    Public Pedido As Decimal
+    Public Recibido As Decimal
+    ''' <summary>Costo por unidad que se esperaba al pedir (sin ISV).</summary>
+    Public Costo As Decimal
+
+    ''' <summary>Lo que falta por llegar.</summary>
+    Public ReadOnly Property Falta As Decimal
+        Get
+            Return Math.Max(0D, Pedido - Recibido)
+        End Get
+    End Property
+End Class
+
+''' <summary>Un pedido a un proveedor.</summary>
+Public Class PedidoCompra
+    Public Id As Integer
+    Public ProveedorId As Integer
+    Public Proveedor As String = ""
+    Public Fecha As DateTime
+    Public Estado As String = ""
+    Public Nota As String = ""
+    Public Lineas As New List(Of LineaPedido)()
+End Class
+
+''' <summary>
+''' Pedidos a proveedores que llegan por partes. El pedido no toca el stock ni las cuentas por
+''' pagar: cada entrega se registra como una compra (con su factura, al contado o al crédito) y
+''' suma lo recibido. Cuando llega todo, el pedido queda "Recibido"; si el resto no va a llegar,
+''' se cierra.
+''' </summary>
+Public Module PedidosCompra
+
+    Public Const Pendiente As String = "Pendiente"
+    Public Const Parcial As String = "Parcial"
+    Public Const Recibido As String = "Recibido"
+    Public Const Cerrado As String = "Cerrado"
+
+    ''' <summary>Guarda un pedido y devuelve su número.</summary>
+    Public Function Crear(proveedorId As Integer, lineas As IList(Of LineaCompra), Optional nota As String = "") As Integer
+        Seguridad.Exigir(Permiso.Compras, "hacer pedidos")
+        Compras.ValidarLineas(lineas, "el pedido")
+        Using cn As MySqlConnection = BD.Abrir()
+            Using tx As MySqlTransaction = cn.BeginTransaction()
+                Try
+                    BD.ExigirVersionEn(cn, tx)
+                    If BD.ConsultarEn(cn, tx, "SELECT 1 FROM proveedores WHERE id = @p AND activo = 1", "@p", proveedorId).Rows.Count = 0 Then
+                        Throw New InvalidOperationException("Elija un proveedor.")
+                    End If
+                    Dim numero As Integer
+                    Using cmd As New MySqlCommand("INSERT INTO pedidos_compra (fecha, proveedor_id, usuario, nota) VALUES (NOW(), @p, @u, @n)", cn, tx)
+                        cmd.Parameters.AddWithValue("@p", proveedorId)
+                        cmd.Parameters.AddWithValue("@u", Seguridad.UsuarioActual)
+                        cmd.Parameters.AddWithValue("@n", Proveedores.Corto(nota, 255))
+                        cmd.ExecuteNonQuery()
+                        numero = CInt(cmd.LastInsertedId)
+                    End Using
+                    For Each l As LineaCompra In lineas.OrderBy(Function(x) x.Codigo.Trim(), StringComparer.Ordinal)
+                        Dim codigo As String = l.Codigo.Trim()
+                        Dim p As DataTable = BD.ConsultarEn(cn, tx, "SELECT descripcion, controla_stock, activo FROM productos WHERE codigo = @c", "@c", codigo)
+                        If p.Rows.Count = 0 OrElse Not Convert.ToBoolean(p.Rows(0)("activo")) Then
+                            Throw New InvalidOperationException("El producto " & codigo & " no existe o se dio de baja.")
+                        End If
+                        If Not Convert.ToBoolean(p.Rows(0)("controla_stock")) Then
+                            Throw New InvalidOperationException(Convert.ToString(p.Rows(0)("descripcion")) & " es un servicio: no se pide para el inventario.")
+                        End If
+                        Inventario.ExigirCantidadEn(cn, tx, codigo, l.Cantidad)
+                        BD.EjecutarEn(cn, tx,
+                            "INSERT INTO detalle_pedido (pedido_id, producto_codigo, descripcion, cantidad, costo) VALUES (@pe, @c, @d, @n, @costo)",
+                            "@pe", numero, "@c", codigo, "@d", Convert.ToString(p.Rows(0)("descripcion")), "@n", l.Cantidad, "@costo", l.Costo)
+                    Next
+                    tx.Commit()
+                    Return numero
+                Catch
+                    tx.Rollback()
+                    Throw
+                End Try
+            End Using
+        End Using
+    End Function
+
+    ''' <summary>Pedidos que esperan mercadería (pendientes o con entregas parciales).</summary>
+    Public Function Pendientes() As DataTable
+        Return BD.Consultar(
+            "SELECT pe.id AS 'N°', pe.fecha AS 'Fecha', p.nombre AS 'Proveedor', pe.estado AS 'Estado', " &
+            "(SELECT COUNT(*) FROM detalle_pedido d WHERE d.pedido_id = pe.id AND d.recibido < d.cantidad) AS 'Productos por llegar', " &
+            "pe.nota AS 'Nota' FROM pedidos_compra pe LEFT JOIN proveedores p ON p.id = pe.proveedor_id " &
+            "WHERE pe.estado IN ('" & Pendiente & "', '" & Parcial & "') ORDER BY pe.id")
+    End Function
+
+    ''' <summary>El pedido con lo pedido y lo recibido de cada producto (Nothing si no existe).</summary>
+    Public Function Cargar(id As Integer) As PedidoCompra
+        Dim t As DataTable = BD.Consultar(
+            "SELECT pe.id, pe.fecha, pe.proveedor_id, COALESCE(p.nombre, '') AS proveedor, pe.estado, pe.nota " &
+            "FROM pedidos_compra pe LEFT JOIN proveedores p ON p.id = pe.proveedor_id WHERE pe.id = @id", "@id", id)
+        If t.Rows.Count = 0 Then Return Nothing
+        Dim f As DataRow = t.Rows(0)
+        Dim pedido As New PedidoCompra() With {
+            .Id = id, .Fecha = Convert.ToDateTime(f("fecha")), .ProveedorId = Convert.ToInt32(f("proveedor_id")),
+            .Proveedor = Convert.ToString(f("proveedor")), .Estado = Convert.ToString(f("estado")), .Nota = Convert.ToString(f("nota"))}
+        For Each d As DataRow In BD.Consultar(
+                "SELECT producto_codigo, descripcion, cantidad, recibido, costo FROM detalle_pedido WHERE pedido_id = @id ORDER BY id", "@id", id).Rows
+            pedido.Lineas.Add(New LineaPedido() With {
+                .Codigo = Convert.ToString(d("producto_codigo")), .Descripcion = Convert.ToString(d("descripcion")),
+                .Pedido = Convert.ToDecimal(d("cantidad")), .Recibido = Convert.ToDecimal(d("recibido")), .Costo = Convert.ToDecimal(d("costo"))})
+        Next
+        Return pedido
+    End Function
+
+    ''' <summary>
+    ''' Registra una entrega del pedido como compra (suma stock, costo promedio, kardex y, si es al
+    ''' crédito, cuentas por pagar) y devuelve el número de la compra. Solo productos del pedido y
+    ''' sin pasar de lo que falta: lo que llegue de más se registra como una compra aparte.
+    ''' </summary>
+    Public Function Recibir(pedidoId As Integer, factura As String, lineas As IList(Of LineaCompra), Optional nota As String = "",
+                            Optional alCredito As Boolean = False) As Integer
+        Seguridad.Exigir(Permiso.Compras, "registrar compras")
+        Compras.ValidarLineas(lineas, "la entrega")
+        Using cn As MySqlConnection = BD.Abrir()
+            Using tx As MySqlTransaction = cn.BeginTransaction()
+                Try
+                    BD.ExigirVersionEn(cn, tx)
+                    Dim pe As DataTable = BD.ConsultarEn(cn, tx, "SELECT proveedor_id, estado FROM pedidos_compra WHERE id = @id FOR UPDATE", "@id", pedidoId)
+                    If pe.Rows.Count = 0 Then Throw New InvalidOperationException("El pedido no existe.")
+                    Dim estado As String = Convert.ToString(pe.Rows(0)("estado"))
+                    If estado <> Pendiente AndAlso estado <> Parcial Then
+                        Throw New InvalidOperationException("El pedido N° " & pedidoId & " ya está " & estado.ToLowerInvariant() & ".")
+                    End If
+                    Dim detalle As DataTable = BD.ConsultarEn(cn, tx,
+                        "SELECT id, producto_codigo, descripcion, cantidad, recibido FROM detalle_pedido WHERE pedido_id = @id FOR UPDATE", "@id", pedidoId)
+                    For Each l As LineaCompra In lineas
+                        Dim codigo As String = l.Codigo.Trim()
+                        Dim d As DataRow = detalle.AsEnumerable().FirstOrDefault(
+                            Function(x) String.Equals(Convert.ToString(x("producto_codigo")), codigo, StringComparison.OrdinalIgnoreCase))
+                        If d Is Nothing Then
+                            Throw New InvalidOperationException(codigo & " no está en el pedido N° " & pedidoId & ": regístrelo como una compra aparte.")
+                        End If
+                        Dim falta As Decimal = Convert.ToDecimal(d("cantidad")) - Convert.ToDecimal(d("recibido"))
+                        If l.Cantidad > falta Then
+                            Throw New InvalidOperationException("De " & Convert.ToString(d("descripcion")) & " faltaban " & Cantidades.Texto(Math.Max(0D, falta)) &
+                                                                ": llegó más de lo pedido. Registre lo de más como una compra aparte.")
+                        End If
+                        BD.EjecutarEn(cn, tx, "UPDATE detalle_pedido SET recibido = recibido + @n WHERE id = @d", "@n", l.Cantidad, "@d", d("id"))
+                    Next
+                    Dim numero As Integer = Compras.RegistrarEn(cn, tx, Convert.ToInt32(pe.Rows(0)("proveedor_id")), factura, lineas,
+                                                                If(String.IsNullOrWhiteSpace(nota), "Pedido N° " & pedidoId, nota), alCredito, pedidoId)
+                    ActualizarEstadoEn(cn, tx, pedidoId)
+                    tx.Commit()
+                    Return numero
+                Catch
+                    tx.Rollback()
+                    Throw
+                End Try
+            End Using
+        End Using
+    End Function
+
+    ''' <summary>Cierra un pedido al que no le va a llegar el resto. Lo ya recibido queda como está.</summary>
+    Public Sub Cerrar(pedidoId As Integer, motivo As String)
+        Seguridad.Exigir(Permiso.Compras, "cerrar pedidos")
+        If String.IsNullOrWhiteSpace(motivo) Then Throw New ArgumentException("Escriba por qué se cierra el pedido.")
+        Using cn As MySqlConnection = BD.Abrir()
+            Using tx As MySqlTransaction = cn.BeginTransaction()
+                Try
+                    If BD.EjecutarEn(cn, tx,
+                        "UPDATE pedidos_compra SET estado = '" & Cerrado & "', cerrado_por = @u, cerrado_fecha = NOW(), cerrado_motivo = @m " &
+                        "WHERE id = @id AND estado IN ('" & Pendiente & "', '" & Parcial & "')",
+                        "@u", Seguridad.UsuarioActual, "@m", Proveedores.Corto(motivo, 255), "@id", pedidoId) = 0 Then
+                        Throw New InvalidOperationException("El pedido N° " & pedidoId & " no está esperando mercadería.")
+                    End If
+                    Seguridad.AnotarEn(cn, tx, "Pedido cerrado", "Pedido N° " & pedidoId & ": " & motivo.Trim(), "")
+                    tx.Commit()
+                Catch
+                    tx.Rollback()
+                    Throw
+                End Try
+            End Using
+        End Using
+    End Sub
+
+    ''' <summary>Al anular la compra de una entrega, lo que trajo vuelve a faltar en el pedido.</summary>
+    Friend Sub DeshacerEntregaEn(cn As MySqlConnection, tx As MySqlTransaction, pedidoId As Integer, lineas As DataTable)
+        Dim pe As DataTable = BD.ConsultarEn(cn, tx, "SELECT estado FROM pedidos_compra WHERE id = @id FOR UPDATE", "@id", pedidoId)
+        If pe.Rows.Count = 0 Then Return
+        For Each l As DataRow In lineas.Rows
+            BD.EjecutarEn(cn, tx,
+                "UPDATE detalle_pedido SET recibido = GREATEST(0, recibido - @n) WHERE pedido_id = @p AND producto_codigo = @c",
+                "@n", Convert.ToDecimal(l("cantidad")), "@p", pedidoId, "@c", Convert.ToString(l("producto_codigo")))
+        Next
+        If Convert.ToString(pe.Rows(0)("estado")) <> Cerrado Then ActualizarEstadoEn(cn, tx, pedidoId)
+    End Sub
+
+    Private Sub ActualizarEstadoEn(cn As MySqlConnection, tx As MySqlTransaction, pedidoId As Integer)
+        Dim r As DataRow = BD.ConsultarEn(cn, tx,
+            "SELECT COUNT(*) AS n, COALESCE(SUM(recibido >= cantidad), 0) AS completos, COALESCE(SUM(recibido), 0) AS recibido " &
+            "FROM detalle_pedido WHERE pedido_id = @p", "@p", pedidoId).Rows(0)
+        Dim estado As String
+        If Convert.ToInt64(r("n")) > 0 AndAlso Convert.ToInt64(r("completos")) = Convert.ToInt64(r("n")) Then
+            estado = Recibido
+        ElseIf Convert.ToDecimal(r("recibido")) > 0D Then
+            estado = Parcial
+        Else
+            estado = Pendiente
+        End If
+        BD.EjecutarEn(cn, tx, "UPDATE pedidos_compra SET estado = @e WHERE id = @p AND estado <> '" & Cerrado & "'", "@e", estado, "@p", pedidoId)
+    End Sub
 
 End Module

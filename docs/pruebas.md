@@ -1,6 +1,6 @@
 # Pruebas
 
-El proyecto [`Pruebas/`](../Pruebas) usa MSTest y tiene **208 pruebas** en cinco archivos. Corren en cada `push` a `main` en GitHub Actions, contra un MySQL 8.0 real.
+El proyecto [`Pruebas/`](../Pruebas) usa MSTest y tiene **210 pruebas** en cinco archivos. Corren en cada `push` a `main` en GitHub Actions, contra un MySQL 8.0 real.
 
 ## Cómo correrlas
 
@@ -118,6 +118,8 @@ Las pruebas de base de datos usan un MySQL real:
 | `UnProductoPorPeso_SeVendeConDecimalesYSeDevuelve` | un producto por peso entra, se vende (1.5 kg) y se devuelve (0.5 kg) con decimales en el stock, el kardex y el total; con stock fraccionado no pasa a "por unidades" |
 | `UnProductoPorUnidad_NoAceptaDecimales` | un producto por unidades no se vende ni entra con decimales, y ninguno acepta más de 3 decimales |
 | `LaBascula_SeConfiguraParaTodasLasCajasYEncuentraElProductoSinCeros` | la configuración de la báscula se guarda en la base, la etiqueta encuentra el producto con o sin los ceros de adelante, y un cajero no la cambia |
+| `UnPedido_LlegaPorPartesYCadaEntregaEsUnaCompra` | un pedido no toca el stock ni la deuda; cada entrega es una compra (con su deuda si es al crédito), no pasa de lo pedido ni acepta productos de fuera, el pedido pasa a Parcial y a Recibido, y anular una entrega la devuelve a lo que falta |
+| `UnPedidoCerrado_YaNoRecibe` | cerrar pide el motivo y queda en la bitácora; un pedido cerrado no recibe más; un pedido no lleva servicios |
 | `UnaCompraPorPeso_SumaDecimalesAlStock` | una compra de 12.5 kg suma al stock; con un producto por unidades, la compra con decimales se rechaza |
 | `UnaCopiaConMuchasFilas_SeEscribeYSeRestauraPorTandas` | 4,500 productos con acentos, `<`, `&`, comillas, saltos de línea y emoji se copian y se restauran de a 2,000 filas sin perder ninguno |
 | `UnaCopiaCortada_NoSeRestaura` | una copia cortada a la mitad (encabezado bueno, filas incompletas) no pasa la comprobación y restaurarla falla sin cambiar la base |

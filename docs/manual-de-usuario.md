@@ -212,6 +212,8 @@ Abajo están las compras de los últimos 30 días. **Anular compra** pide el mot
 
 Los servicios (productos que no llevan stock) no se compran aquí.
 
+**Pedidos que llegan por partes:** agregue los productos con la cantidad pedida y el costo esperado y pulse **Guardar como pedido** (con una nota opcional). El pedido no cambia el stock ni lo que se le debe al proveedor. Cuando llega mercadería, **Pedidos pendientes…** → elija el pedido → **Sí** carga lo que falta de cada producto: corrija la cantidad que llegó (0 si no llegó), el costo y la factura, y pulse **Guardar compra**. Cada entrega queda como una compra normal (stock, costo promedio, al contado o al crédito) y el pedido pasa a **Parcial** hasta que llega todo (**Recibido**). No se recibe más de lo que falta ni un producto que no estaba en el pedido: lo de más se registra como una compra aparte. **Soltar el pedido** deja la pantalla como estaba. Si el resto ya no va a llegar, elija el pedido y **No** para **cerrarlo** con el motivo (queda en la bitácora). Anular la compra de una entrega devuelve esas unidades a lo que falta del pedido.
+
 **Al crédito:** si el proveedor le da plazo, marque **Al crédito** antes de guardar: la compra queda en lo que se le debe. **Cuentas por pagar…** muestra cuánto se le debe a cada proveedor, su estado de cuenta (compras al crédito y pagos, con el saldo después de cada uno) y registra los pagos. Un pago en efectivo sale del cajón de la caja abierta (cuenta como salida en el corte); por transferencia, solo baja la deuda. Una compra anulada deja de deberse.
 
 ## Clientes

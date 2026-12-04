@@ -342,6 +342,42 @@ Public Module BD
         MigrarVersion9(cn, nombreBd)
         MigrarVersion10(cn, nombreBd)
         MigrarVersion11(cn, nombreBd)
+        MigrarVersion12(cn, nombreBd)
+    End Sub
+
+    ''' <summary>
+    ''' Versión 12: pedidos a proveedores que llegan por partes. El pedido guarda lo pedido y lo
+    ''' recibido de cada producto; cada entrega se registra como una compra (compras.pedido_id).
+    ''' </summary>
+    Private Sub MigrarVersion12(cn As MySqlConnection, nombreBd As String)
+        For Each sql As String In {
+            "CREATE TABLE IF NOT EXISTS pedidos_compra (" &
+            "  id INT AUTO_INCREMENT PRIMARY KEY," &
+            "  fecha DATETIME NOT NULL," &
+            "  proveedor_id INT NOT NULL," &
+            "  usuario VARCHAR(80) NOT NULL DEFAULT ''," &
+            "  nota VARCHAR(255) NOT NULL DEFAULT ''," &
+            "  estado VARCHAR(12) NOT NULL DEFAULT 'Pendiente'," &
+            "  cerrado_por VARCHAR(80) NULL," &
+            "  cerrado_fecha DATETIME NULL," &
+            "  cerrado_motivo VARCHAR(255) NULL," &
+            "  KEY ix_pedidos_estado (estado, fecha)" &
+            ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            "CREATE TABLE IF NOT EXISTS detalle_pedido (" &
+            "  id INT AUTO_INCREMENT PRIMARY KEY," &
+            "  pedido_id INT NOT NULL," &
+            "  producto_codigo VARCHAR(30) NOT NULL," &
+            "  descripcion VARCHAR(255) NOT NULL DEFAULT ''," &
+            "  cantidad DECIMAL(12,3) NOT NULL," &
+            "  recibido DECIMAL(12,3) NOT NULL DEFAULT 0," &
+            "  costo DECIMAL(12,2) NOT NULL DEFAULT 0," &
+            "  KEY ix_detalle_pedido (pedido_id)" &
+            ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"}
+            Using cmd As New MySqlCommand(sql, cn)
+                cmd.ExecuteNonQuery()
+            End Using
+        Next
+        AsegurarColumna(cn, nombreBd, "compras", "pedido_id", "INT NULL")
     End Sub
 
     ''' <summary>
@@ -740,7 +776,7 @@ Public Module BD
     ''' Versión de las reglas de la base. Sube cuando un cambio hace que un programa más viejo
     ''' guarde datos mal (por ejemplo, ventas sin revisar en el servidor).
     ''' </summary>
-    Public Const VersionEsquema As Integer = 11
+    Public Const VersionEsquema As Integer = 12
 
     Private Const MensajeVersionVieja As String =
         "Este programa es más viejo que la base de datos (otra computadora ya se actualizó). Instale la versión nueva en esta computadora."
