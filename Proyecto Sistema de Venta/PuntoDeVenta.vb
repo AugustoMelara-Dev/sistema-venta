@@ -393,11 +393,13 @@ Public Class PuntoDeVenta
         ' Si se vende por peso o medida (acepta decimales) y su unidad ("kg", "m"...).
         _carrito.Columns.Add("Fraccionable", GetType(Boolean))
         _carrito.Columns.Add("Unidad", GetType(String))
+        ' Precio del producto sin la lista del cliente (para volver a calcular si cambia el cliente).
+        _carrito.Columns.Add("PrecioBase", GetType(Decimal))
 
         DataGridView1.AutoGenerateColumns = True
         DataGridView1.DataSource = _carrito
         DataGridView1.Columns("Stock").Visible = False
-        For Each oculta As String In {"PrecioNormal", "PrecioMayoreo", "MayoreoDesde", "ControlaStock", "PrecioLista", "Fraccionable", "Unidad"}
+        For Each oculta As String In {"PrecioNormal", "PrecioMayoreo", "MayoreoDesde", "ControlaStock", "PrecioLista", "Fraccionable", "Unidad", "PrecioBase"}
             DataGridView1.Columns(oculta).Visible = False
         Next
         DataGridView1.Columns("Impuesto").Visible = False
@@ -742,8 +744,9 @@ Public Class PuntoDeVenta
     End Function
 
     ''' <summary>Guarda en la fila del carrito el precio normal, el de mayoreo y si lleva stock.</summary>
-    Private Shared Sub PonerDatosDePrecio(fila As DataRow, p As DataRow)
-        fila("PrecioNormal") = Convert.ToDecimal(p("precio"))
+    Private Sub PonerDatosDePrecio(fila As DataRow, p As DataRow)
+        fila("PrecioBase") = Convert.ToDecimal(p("precio"))
+        fila("PrecioNormal") = PrecioDeLista(Convert.ToString(fila("Codigo")), Convert.ToDecimal(p("precio")))
         fila("PrecioMayoreo") = If(p.IsNull("precio_mayoreo"), CObj(DBNull.Value), p("precio_mayoreo"))
         fila("MayoreoDesde") = Convert.ToInt32(p("mayoreo_desde"))
         fila("ControlaStock") = Convert.ToBoolean(p("controla_stock"))
@@ -756,6 +759,22 @@ Public Class PuntoDeVenta
     ''' Pone el precio que corresponde a la cantidad (el de mayoreo desde cierta cantidad). Un
     ''' precio rebajado se respeta mientras siga siendo menor que el de lista.
     ''' </summary>
+    ''' <summary>Lista de precio del cliente elegido (Nothing = precio normal).</summary>
+    Private _lista As ListaDePrecio
+
+    Private Function PrecioDeLista(codigo As String, precioNormal As Decimal) As Decimal
+        Return If(_lista Is Nothing, precioNormal, _lista.Precio(codigo, precioNormal))
+    End Function
+
+    ''' <summary>Vuelve a poner el precio de cada renglón según la lista del cliente.</summary>
+    Private Sub AplicarLista()
+        For Each fila As DataRow In _carrito.Rows
+            If fila.IsNull("PrecioBase") Then Continue For
+            fila("PrecioNormal") = PrecioDeLista(Convert.ToString(fila("Codigo")), Convert.ToDecimal(fila("PrecioBase")))
+            AplicarPrecio(fila)
+        Next
+    End Sub
+
     Private Shared Sub AplicarPrecio(fila As DataRow)
         If fila.IsNull("PrecioNormal") Then Return
         Dim mayoreo As Decimal? = If(fila.IsNull("PrecioMayoreo"), CType(Nothing, Decimal?), Convert.ToDecimal(fila("PrecioMayoreo")))
@@ -975,6 +994,7 @@ Public Class PuntoDeVenta
         _rafaga.Reiniciar()
         _carrito.Rows.Clear()
         _exentoDocumento = ""
+        _lista = Nothing
         TxtCodigoDC.Clear()
         TxtNombreDC.Clear()
         TxtRucDC.Clear()
@@ -1151,8 +1171,12 @@ Public Class PuntoDeVenta
                                              "constancia o registro (déjelo vacío para cobrar con ISV):", "Cliente exento").Trim()
                 _exentoDocumento = doc
             End If
+            ' Cliente con lista de precio: el carrito pasa a los precios de su lista.
+            _lista = ListasPrecio.Cargar(ListasPrecio.DeCliente(TxtCodigoDC.Text))
+            AplicarLista()
             Recalcular()
-            Avisar("Cliente: " & TxtNombreDC.Text & If(_exentoDocumento <> "", " (exento, documento " & _exentoDocumento & ")", ""), True)
+            Avisar("Cliente: " & TxtNombreDC.Text & If(_exentoDocumento <> "", " (exento, documento " & _exentoDocumento & ")", "") &
+                   If(_lista IsNot Nothing, " — precios de la lista " & _lista.Nombre, ""), True)
         Catch ex As Exception
             Avisar(BD.MensajeError(ex), False)
         End Try

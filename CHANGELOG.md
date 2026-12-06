@@ -4,6 +4,12 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 
 ## [Sin publicar]
 
+### Listas de precio y recetas
+
+- **Clientes → Lista de precios…**: listas como "Mayorista" con un % de rebaja sobre todos los productos y precios fijos para algunos. El cliente con lista paga en Ventas (y en cotizaciones y apartados) el precio de su lista; el carrito cambia solo al buscar al cliente y el servidor lo vuelve a calcular. El precio por mayor gana si es menor. Versión de la base 14: `listas_precio`, `precios_lista` y `clientes.lista_id` (van en las copias).
+- **Recetas**: un combo puede llevar ingredientes por peso (`CARNE 0.150`): cada venta descuenta los gramos de cada uno.
+- 2 pruebas nuevas (220 en total).
+
 ### Precios con ISV incluido
 
 - **Configuración → Precios con o sin ISV…**: si las etiquetas de la tienda ya dicen el precio final, los precios pasan a "ISV incluido" (cada precio y precio por mayor de los productos gravados se multiplica una vez por 1.15 o 1.18; los exentos no cambian) y el cliente paga exactamente lo que dice la etiqueta, sin centavos de más. La base y el ISV se sacan de adentro hacia afuera para la factura y el libro; el subtotal y el descuento van sin ISV. Se puede volver atrás. Solo un administrador, y no con apartados pendientes.

@@ -38,7 +38,7 @@ Public Module Cotizaciones
                         If c.Rows.Count = 0 Then Throw New InvalidOperationException("El cliente " & clienteCodigo & " no existe.")
                         nombre = Convert.ToString(c.Rows(0)("nombre"))
                     End If
-                    Dim lv As List(Of LineaVenta) = Apartados.LineasActuales(cn, tx, lista, False)
+                    Dim lv As List(Of LineaVenta) = Apartados.LineasActuales(cn, tx, lista, False, Nothing, ListasPrecio.DeClienteEn(cn, tx, clienteCodigo))
                     Dim g, e As Decimal
                     Ventas.TasasEn(cn, tx, g, e)
                     Dim conIsv As Boolean = Fiscal.PreciosConIsvEn(cn, tx)
@@ -182,7 +182,7 @@ Public Module Apartados
     ''' descuenta el stock (si lo controla); el último elemento de cada línea dice si lo controla.
     ''' </summary>
     Friend Function LineasActuales(cn As MySqlConnection, tx As MySqlTransaction, lista As List(Of KeyValuePair(Of String, Decimal)),
-                                   apartar As Boolean, Optional controlan As HashSet(Of String) = Nothing) As List(Of LineaVenta)
+                                   apartar As Boolean, Optional controlan As HashSet(Of String) = Nothing, Optional listaId As Integer = 0) As List(Of LineaVenta)
         Dim r As New List(Of LineaVenta)()
         For Each l In lista.OrderBy(Function(x) x.Key, StringComparer.Ordinal)
             Dim p As DataTable = BD.ConsultarEn(cn, tx,
@@ -197,7 +197,7 @@ Public Module Apartados
             End If
             Dim lv As New LineaVenta() With {
                 .Codigo = Convert.ToString(f("codigo")), .Descripcion = Convert.ToString(f("descripcion")), .Cantidad = l.Value,
-                .Precio = Catalogo.PrecioPara(f, l.Value), .Impuesto = Impuestos.Normalizar(Convert.ToString(f("impuesto")))}
+                .Precio = Catalogo.PrecioParaEn(cn, tx, f, Convert.ToString(f("codigo")), listaId, l.Value), .Impuesto = Impuestos.Normalizar(Convert.ToString(f("impuesto")))}
             If apartar AndAlso Convert.ToBoolean(f("controla_stock")) Then
                 If BD.EjecutarEn(cn, tx, "UPDATE productos SET stock = stock - @n WHERE codigo = @c AND stock >= @n", "@n", l.Value, "@c", lv.Codigo) = 0 Then
                     Throw New InvalidOperationException("No hay suficiente stock de """ & lv.Descripcion & """ para apartar " & Cantidades.Texto(l.Value) & ".")
@@ -242,7 +242,7 @@ Public Module Apartados
                     If c.Rows.Count = 0 Then Throw New InvalidOperationException("El cliente " & clienteCodigo & " no existe.")
                     Dim nombre As String = Convert.ToString(c.Rows(0)("nombre"))
                     Dim controlan As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
-                    Dim lv As List(Of LineaVenta) = LineasActuales(cn, tx, lista, True, controlan)
+                    Dim lv As List(Of LineaVenta) = LineasActuales(cn, tx, lista, True, controlan, ListasPrecio.DeClienteEn(cn, tx, clienteCodigo))
                     Dim g, e As Decimal
                     Ventas.TasasEn(cn, tx, g, e)
                     Dim conIsv As Boolean = Fiscal.PreciosConIsvEn(cn, tx)

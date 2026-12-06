@@ -39,10 +39,19 @@ End Class
 ''' </summary>
 Public Module Catalogo
 
-    ''' <summary>Precio que corresponde a la cantidad: el de mayoreo desde la cantidad indicada.</summary>
+    ''' <summary>
+    ''' Precio que corresponde a la cantidad: el de mayoreo desde la cantidad indicada (si es menor
+    ''' que el precio, que puede ser el de la lista del cliente).
+    ''' </summary>
     Public Function PrecioPara(precio As Decimal, mayoreo As Decimal?, desde As Integer, cantidad As Decimal) As Decimal
-        If mayoreo.HasValue AndAlso desde > 0 AndAlso cantidad >= desde Then Return mayoreo.Value
+        If mayoreo.HasValue AndAlso desde > 0 AndAlso cantidad >= desde Then Return Math.Min(mayoreo.Value, precio)
         Return precio
+    End Function
+
+    ''' <summary>Igual, con el precio de la lista de precio del cliente (0 = sin lista).</summary>
+    Friend Function PrecioParaEn(cn As MySqlConnection, tx As MySqlTransaction, fila As DataRow, codigo As String, listaId As Integer, cantidad As Decimal) As Decimal
+        Dim normal As Decimal = ListasPrecio.PrecioEn(cn, tx, listaId, codigo, Convert.ToDecimal(fila("precio")))
+        Return PrecioPara(normal, MayoreoDe(fila), Convert.ToInt32(fila("mayoreo_desde")), cantidad)
     End Function
 
     ''' <summary>Igual, con los datos leídos de la base (precio_mayoreo puede ser NULL).</summary>

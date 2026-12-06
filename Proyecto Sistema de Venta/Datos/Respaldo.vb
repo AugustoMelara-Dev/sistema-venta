@@ -20,7 +20,7 @@ Public Module Respaldo
 
     ''' <summary>Tablas del sistema, en orden (las que dependen de otras van después).</summary>
     Private ReadOnly Tablas As String() = {
-        "usuarios", "roles_permisos", "cajas", "genero", "productos", "codigos_producto", "componentes_producto", "lotes", "clientes", "turnos_caja", "ventas",
+        "usuarios", "roles_permisos", "cajas", "genero", "productos", "codigos_producto", "componentes_producto", "lotes", "listas_precio", "precios_lista", "clientes", "turnos_caja", "ventas",
         "detalle_venta", "componentes_vendidos", "pagos", "devoluciones", "detalle_devolucion", "movimientos_caja", "movimientos_inventario",
         "proveedores", "pedidos_compra", "detalle_pedido", "compras", "detalle_compra", "cuenta_cliente", "pagos_proveedor",
         "cotizaciones", "detalle_cotizacion", "apartados", "detalle_apartado", "abonos_apartado",

@@ -2718,4 +2718,54 @@ Public Class PruebasBaseDeDatos
         Assert.ThrowsException(Of UnauthorizedAccessException)(Function() Fiscal.CambiarPreciosConIsv(True))
     End Sub
 
+    ' ------------------------------------------------------------------ listas de precio y recetas
+
+    <TestMethod>
+    Public Sub UnClienteConLista_PagaElPrecioDeSuLista()
+        CajaNueva(0D)
+        Dim a As String = NuevoProducto(20, 100D)
+        Dim b As String = NuevoProducto(20, 80D)
+        BD.Ejecutar("UPDATE productos SET precio_mayoreo = 85, mayoreo_desde = 10 WHERE codigo = @c", "@c", a)
+        Dim lista As Integer = ListasPrecio.Guardar(0, "Mayorista " & a, 10D)
+        Assert.ThrowsException(Of InvalidOperationException)(Function() ListasPrecio.Guardar(0, "Mayorista " & a, 5D))
+        Assert.ThrowsException(Of ArgumentException)(Function() ListasPrecio.Guardar(0, "Otra " & a, 100D))
+        ListasPrecio.PonerPrecio(lista, b, 70D)
+        Dim cliente As String = ClienteCredito(0D)
+        ListasPrecio.AsignarCliente(cliente, lista)
+        Assert.AreEqual(lista, ListasPrecio.DeCliente(cliente))
+        Dim l As ListaDePrecio = ListasPrecio.Cargar(lista)
+        Assert.AreEqual(90D, l.Precio(a, 100D))
+        Assert.AreEqual(70D, l.Precio(b, 80D))
+        ' Con el cliente: 90 (10 % menos) y 70 (precio fijo).
+        Dim t As DatosTicket = Venta(a, 1, 90D)
+        t.Lineas.Add(New LineaVenta() With {.Codigo = b, .Descripcion = "B", .Cantidad = 1, .Precio = 70D})
+        Totalizar(t)
+        Ventas.Guardar(t, cliente)
+        ' Sin el cliente, ese precio no vale.
+        Assert.ThrowsException(Of PrecioCambiadoException)(Function() Ventas.Guardar(Venta(a, 1, 90D), ""))
+        ' Desde 10 unidades el precio por mayor (85) gana porque es menor que el de la lista (90).
+        Ventas.Guardar(Venta(a, 10, 85D), cliente)
+        ' Una cotización para el cliente lleva los precios de su lista.
+        Dim cot As Integer = Cotizaciones.Guardar(Lineas(a, 2D), cliente, "")
+        Assert.AreEqual(180D, Cotizaciones.Cargar(cot).Ticket.Subtotal)
+        ' Al borrar la lista, el cliente vuelve al precio normal.
+        ListasPrecio.Eliminar(lista)
+        Assert.AreEqual(0, ListasPrecio.DeCliente(cliente))
+        Assert.ThrowsException(Of PrecioCambiadoException)(Function() Ventas.Guardar(Venta(a, 1, 90D), cliente))
+        Seguridad.UsuarioActual = "cajero" : Seguridad.TipoActual = Roles.Cajero
+        Assert.ThrowsException(Of UnauthorizedAccessException)(Function() ListasPrecio.Guardar(0, "Cajero " & a, 5D))
+    End Sub
+
+    <TestMethod>
+    Public Sub UnaReceta_DescuentaSusIngredientesConDecimales()
+        CajaNueva(0D)
+        Dim carne As String = NuevoProducto(2)
+        Catalogo.GuardarOpciones(carne, New OpcionesProducto() With {.Fraccionable = True, .Unidad = "kg"})
+        Dim pan As String = NuevoProducto(10)
+        Dim hamburguesa As String = Combo(120D, carne, 0.15D, pan, 1D)
+        Ventas.Guardar(Venta(hamburguesa, 3, 120D), "")
+        Assert.AreEqual(1.55D, StockExacto(carne))
+        Assert.AreEqual(7, Stock(pan))
+    End Sub
+
 End Class

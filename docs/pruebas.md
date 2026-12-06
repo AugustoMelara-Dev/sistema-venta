@@ -1,6 +1,6 @@
 # Pruebas
 
-El proyecto [`Pruebas/`](../Pruebas) usa MSTest y tiene **218 pruebas** en cinco archivos. Corren en cada `push` a `main` en GitHub Actions, contra un MySQL 8.0 real.
+El proyecto [`Pruebas/`](../Pruebas) usa MSTest y tiene **220 pruebas** en cinco archivos. Corren en cada `push` a `main` en GitHub Actions, contra un MySQL 8.0 real.
 
 ## Cómo correrlas
 
@@ -220,6 +220,8 @@ Las pruebas de base de datos usan un MySQL real:
 | `AnularLaEntrega_ReabreElApartado_YCancelarloDevuelveStockYDinero` | anular la entrega deja el apartado pendiente; cancelarlo devuelve el stock y, si se elige, el efectivo; un cajero no cancela |
 | `UnaCompraAlCredito_QuedaPorPagar_YElPagoEnEfectivoSaleDelCajon` | lo comprado al crédito (no lo de contado ni lo anulado) queda por pagar; el pago en efectivo sale del cajón; no se paga de más; un cajero no paga |
 | `ConPreciosConIsv_ElClientePagaLaEtiqueta_YLasDevolucionesYLaUtilidadCuadran` | pasar a ISV incluido multiplica los precios gravados (no los exentos) y volver los deja igual; no se cambia con apartados pendientes ni lo hace un cajero; una caja con el modo viejo no cobra; la venta, la devolución, el exonerado (paga sin ISV) y la utilidad (sin ISV) cuadran |
+| `UnClienteConLista_PagaElPrecioDeSuLista` | el cliente con lista paga el precio con la rebaja o el fijo; sin el cliente ese precio no vale; el precio por mayor gana si es menor; la cotización lleva la lista; borrar la lista devuelve el precio normal; nombres repetidos o rebaja de 100 % no valen; un cajero no maneja listas |
+| `UnaReceta_DescuentaSusIngredientesConDecimales` | una receta (combo con ingredientes por peso) descuenta 0.150 kg de carne y un pan por cada hamburguesa |
 | `UnCombo_DescuentaSusProductos_YLosRegresaAlDevolverYAnular` | vender un combo descuenta sus productos (con el kardex "combo"); devolver uno regresa su parte y anular regresa todo; si no alcanzan, no se vende nada |
 | `UnCombo_SeRevisaAlGuardarYNoSeAparta` | un combo no lleva stock propio, no se lleva a sí mismo ni a otro combo y respeta las unidades enteras; lo que va en un combo no pasa a servicio; un combo no se aparta |
 | `LosLotes_SaleElQueVenceAntes_YAvisanLosVencidos` | al activar lotes lo que hay queda "sin lote"; entradas y compras crean lotes; vender y ajustar salen del que vence antes; "por vencer" muestra los vencidos; la suma de los lotes es el stock |

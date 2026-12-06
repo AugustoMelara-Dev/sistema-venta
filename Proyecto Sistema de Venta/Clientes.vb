@@ -64,6 +64,31 @@ Public Class Clientes
             PanelForm.Height += btnCredito.Height + separacion
             AddHandler btnCredito.Click, AddressOf AbrirCredito
         End If
+
+        ' Listas de precio (Mayorista, Distribuidor...): quien maneja el inventario.
+        If Seguridad.Puede(Permiso.Inventario) Then
+            Dim ultimo As Control = ultimoBoton()
+            Dim separacion As Integer = buttonNuevo.Top - buttonGuardar.Bottom
+            Dim btnListas As Button = Ui.Boton("Lista de precios…", Ui.EstiloBoton.Secundario, 0, BTNACTUALIZAR.Right - buttonGuardar.Left)
+            btnListas.SetBounds(buttonGuardar.Left, ultimo.Bottom + separacion, BTNACTUALIZAR.Right - buttonGuardar.Left, buttonGuardar.Height)
+            ultimo.Parent.Controls.Add(btnListas)
+            PanelForm.Height += btnListas.Height + separacion
+            AddHandler btnListas.Click, AddressOf AbrirListas
+        End If
+    End Sub
+
+    ''' <summary>El botón más bajo del formulario (para poner otro debajo).</summary>
+    Private Function ultimoBoton() As Control
+        Dim abajo As Control = buttonNuevo
+        For Each c As Control In buttonGuardar.Parent.Controls
+            If TypeOf c Is Button AndAlso c.Visible AndAlso c.Bottom > abajo.Bottom Then abajo = c
+        Next
+        Return abajo
+    End Function
+
+    Private Sub AbrirListas(sender As Object, e As EventArgs)
+        DialogoListasPrecio.Mostrar(Me, If(_editando, txtcodigo.Text.Trim(), ""), txtnombre.Text.Trim())
+        ActualizarDataGridView()
     End Sub
 
     Private Sub AbrirCredito(sender As Object, e As EventArgs)
@@ -83,9 +108,9 @@ Public Class Clientes
         Try
             Dim filtro As String = If(_muchos AndAlso _buscador IsNot Nothing, _buscador.Text.Trim(), "")
             Dim t As DataTable = BD.Consultar(
-                "SELECT codigo AS 'Código', nombre AS 'Nombre', ruc AS 'RTN', celular AS 'Celular', mail AS 'Correo' " &
-                "FROM clientes WHERE 1 = 1" & Ui.CondicionBuscar(filtro, "codigo", "nombre", "ruc", "celular", "mail") &
-                " ORDER BY nombre LIMIT " & (Ui.FilasMaximas + 1), "@buscar", Ui.PatronBuscar(filtro))
+                "SELECT c.codigo AS 'Código', c.nombre AS 'Nombre', c.ruc AS 'RTN', c.celular AS 'Celular', c.mail AS 'Correo', IFNULL(l.nombre, '') AS 'Lista' " &
+                "FROM clientes c LEFT JOIN listas_precio l ON l.id = c.lista_id WHERE 1 = 1" & Ui.CondicionBuscar(filtro, "c.codigo", "c.nombre", "c.ruc", "c.celular", "c.mail") &
+                " ORDER BY c.nombre LIMIT " & (Ui.FilasMaximas + 1), "@buscar", Ui.PatronBuscar(filtro))
             Dim hayMas As Boolean = t.Rows.Count > Ui.FilasMaximas
             If hayMas Then t.Rows.RemoveAt(t.Rows.Count - 1)
             If filtro = "" Then _muchos = hayMas
