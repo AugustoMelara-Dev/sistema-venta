@@ -23,15 +23,12 @@ jobs:
         run: msbuild "Proyecto Sistema de Venta.sln" -restore /p:Configuration=Release /m /v:m
 
       # MySQL real para las pruebas de base de datos (ventas, caja, concurrencia, copias).
-      - name: Instalar MySQL
+      # MariaDB, como el XAMPP de las tiendas. MySQL 8 todavía no sirve con MySql.Data 6.10.
+      - name: Instalar MariaDB
         uses: shogo82148/actions-setup-mysql@v1
         with:
-          mysql-version: "8.0"
-          # MySql.Data 6.10 no conoce la intercalación de fábrica de MySQL 8 (utf8mb4_0900_ai_ci).
-          my-cnf: |
-            character-set-server=utf8mb4
-            collation-server=utf8mb4_general_ci
-            default-authentication-plugin=mysql_native_password
+          distribution: mariadb
+          mysql-version: "10.11"
 
       # SISTEMAVENTA_PRUEBAS_EXIGIR=1: aquí, si no hay MySQL, las pruebas fallan en lugar de omitirse.
       - name: Pruebas

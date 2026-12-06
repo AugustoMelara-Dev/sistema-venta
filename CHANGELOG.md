@@ -6,9 +6,10 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 
 ## [1.3.0] — 2026-12-05
 
-### MySQL 8
+### Servidor de datos
 
-- El usuario propio `pos_app` se crea con `mysql_native_password` en MySQL 8 (con el método de fábrica la conexión fallaba). La guía de instalación explica el ajuste de `my.ini` que necesita MySQL 8.0; MySQL 8.4 y 9 todavía no sirven. Las pruebas en GitHub corren en MySQL 8.0 con ese ajuste.
+- Las pruebas en GitHub corren en MariaDB 10.11, como el XAMPP de las tiendas. Con MySQL 8 fallaban todas al conectar: la conexión que usa el programa (MySql.Data 6.10) no lo entiende. Por ahora el programa sirve con MariaDB o MySQL 5.7; MySQL 8 queda para cuando se cambie la conexión.
+- En MySQL, el usuario propio `pos_app` se crea con `mysql_native_password`.
 
 ### Instalador y actualización automática
 
