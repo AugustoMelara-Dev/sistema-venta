@@ -12,6 +12,7 @@
 ; Desinstalar el programa no borra ventas ni ajustes.
 
 #define AppName "Sistema de Venta"
+#define AppCopyright "Copyright (c) 2026 Augusto Melara. Todos los derechos reservados."
 #define AppExe "Proyecto Sistema de Venta.exe"
 
 #ifndef SourceDir
@@ -37,7 +38,12 @@ AppPublisher=PcPlanet
 AppPublisherURL=https://github.com/AugustoMelara-Dev/sistema-venta-pos
 AppSupportURL=https://github.com/AugustoMelara-Dev/sistema-venta-pos/issues
 AppUpdatesURL=https://github.com/AugustoMelara-Dev/sistema-venta-pos/releases
+AppCopyright={#AppCopyright}
 VersionInfoVersion={#AppVersion}
+VersionInfoProductName={#AppName}
+VersionInfoProductVersion={#AppVersion}
+VersionInfoDescription=Instalador de {#AppName}
+VersionInfoCopyright={#AppCopyright}
 DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
@@ -60,8 +66,12 @@ WizardStyle=modern
 ; Si el programa está abierto, se cierra antes de reemplazar los archivos (y se vuelve a abrir al final).
 CloseApplications=yes
 RestartApplications=no
-; La firma la hace SignPath en .github/workflows/release.yml, después de compilar
-; (docs/firma-de-codigo.md); por eso aquí no hay SignTool.
+; Firma de código: release.yml compila con /DFirmar y define la herramienta "firma" (signtool)
+; cuando el repositorio tiene el certificado; así se firman el instalador y el desinstalador.
+; Sin /DFirmar el instalador sale sin firmar.
+#ifdef Firmar
+SignTool=firma
+#endif
 
 [Languages]
 Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
