@@ -4,6 +4,8 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 
 ## [Sin publicar]
 
+## [1.4.0] — 2026-12-05
+
 ### Conexión con MySqlConnector
 
 - La conexión con la base usa ahora [MySqlConnector](https://mysqlconnector.net/) 2.6.2 en lugar de MySql.Data 6.10.9. El programa ya funciona con **MySQL 8.0 y 8.4** y con **MariaDB 10.6 o más nueva** (antes solo con MariaDB hasta la 10.5 o MySQL 5.7). Las pruebas de GitHub corren en MariaDB 10.4 y 11.4 y en MySQL 8.0 y 8.4.
@@ -327,7 +329,8 @@ Primera versión publicada.
 - Datos y usuarios de demostración (`admin`, `cajero`).
 - Licencia MIT.
 
-[Sin publicar]: https://github.com/AugustoMelara-Dev/sistema-venta-pos/compare/v1.3.0...main
+[Sin publicar]: https://github.com/AugustoMelara-Dev/sistema-venta-pos/compare/v1.4.0...main
+[1.4.0]: https://github.com/AugustoMelara-Dev/sistema-venta-pos/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/AugustoMelara-Dev/sistema-venta-pos/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/AugustoMelara-Dev/sistema-venta-pos/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/AugustoMelara-Dev/sistema-venta-pos/compare/v1.0.0...v1.1.0
