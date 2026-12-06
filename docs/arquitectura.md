@@ -55,6 +55,7 @@ Proyecto Sistema de Venta.sln
 │  │  ├─ Totales.vb                 Cálculo de subtotal, descuento, impuesto por tipo y cambio; montos en letras
 │  │  ├─ Fiscal.vb                  Facturación fiscal: ajustes, CAI, emisión, anulación e IProveedorFiscal
 │  │  ├─ Comandas.vb                Restaurante: mesas, cuentas abiertas, lo que se manda a la cocina y al bar
+│  │  ├─ Pdf.vb                     Reportes en PDF sin bibliotecas (tablas paginadas, Helvetica, Windows-1252)
 │  │  ├─ esquema.sql                Tablas (recurso incrustado)
 │  │  └─ datos_iniciales.sql        Datos de demostración (recurso incrustado)
 │  ├─ Impresion/Ticket.vb           Armado del ticket, ESC/POS, vista previa, etiquetas y códigos

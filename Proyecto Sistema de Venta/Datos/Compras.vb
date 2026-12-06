@@ -373,7 +373,16 @@ Public Module Reportes
 
     ''' <summary>Libro de Excel con utilidad, inventario a costo, sin movimiento (90 días), cajeros, compras y cuentas por cobrar.</summary>
     Public Sub GuardarExcel(ruta As String, desde As Date, hasta As Date)
-        Xlsx.Guardar(ruta, New List(Of KeyValuePair(Of String, DataTable)) From {
+        Xlsx.Guardar(ruta, Hojas(desde, hasta))
+    End Sub
+
+    ''' <summary>Los mismos reportes en un PDF (una sección por reporte), para imprimir o mandar.</summary>
+    Public Sub GuardarPdf(ruta As String, desde As Date, hasta As Date)
+        Pdf.Guardar(ruta, "Reportes del negocio", "Del " & desde.ToString("dd/MM/yyyy") & " al " & hasta.ToString("dd/MM/yyyy"), Hojas(desde, hasta))
+    End Sub
+
+    Private Function Hojas(desde As Date, hasta As Date) As List(Of KeyValuePair(Of String, DataTable))
+        Return New List(Of KeyValuePair(Of String, DataTable)) From {
             New KeyValuePair(Of String, DataTable)("Utilidad", Utilidad(desde, hasta)),
             New KeyValuePair(Of String, DataTable)("Inventario a costo", InventarioACosto()),
             New KeyValuePair(Of String, DataTable)("Sin movimiento", SinMovimiento(90)),
@@ -382,8 +391,8 @@ Public Module Reportes
             New KeyValuePair(Of String, DataTable)("Cuentas por cobrar", Credito.Antiguedad()),
             New KeyValuePair(Of String, DataTable)("Cuentas por pagar", CuentasPorPagar.Resumen()),
             New KeyValuePair(Of String, DataTable)("Salidas de caja", SalidasDeCaja(desde, hasta)),
-            New KeyValuePair(Of String, DataTable)("Auditoría", Auditoria(desde, hasta))})
-    End Sub
+            New KeyValuePair(Of String, DataTable)("Auditoría", Auditoria(desde, hasta))}
+    End Function
 
     ''' <summary>Salidas de efectivo del cajón (gastos, retiros, pagos a proveedores, devoluciones de apartados).</summary>
     Public Function SalidasDeCaja(desde As Date, hasta As Date) As DataTable

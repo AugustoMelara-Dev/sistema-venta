@@ -1,4 +1,4 @@
-Imports System.IO
+﻿Imports System.IO
 Imports System.IO.Compression
 Imports Microsoft.VisualStudio.TestTools.UnitTesting
 Imports Proyecto_Sistema_de_Venta
@@ -69,6 +69,55 @@ Public Class PruebasXlsx
         Finally
             If File.Exists(ruta) Then File.Delete(ruta)
         End Try
+    End Sub
+
+    ' ---------------- PDF ----------------
+
+    <TestMethod>
+    Public Sub ElPdf_TieneSuIndice_SusPaginas_YLosAcentos()
+        Dim t As New DataTable()
+        t.Columns.Add("Producto", GetType(String))
+        t.Columns.Add("Año", GetType(Integer))
+        t.Columns.Add("Total", GetType(Decimal))
+        For i As Integer = 1 To 120
+            t.Rows.Add("Piña (" & i & ") \ jalapeño", 2026, i * 1.5D)
+        Next
+        Dim bytes As Byte() = Pdf.Generar("Reporte de café", "Del 01/12/2026", New List(Of KeyValuePair(Of String, DataTable)) From {
+            New KeyValuePair(Of String, DataTable)("Ventas", t), New KeyValuePair(Of String, DataTable)("Vacía", New DataTable())})
+        Dim texto As String = System.Text.Encoding.GetEncoding(1252).GetString(bytes)
+        Assert.IsTrue(texto.StartsWith("%PDF-1.4"))
+        Assert.IsTrue(texto.TrimEnd().EndsWith("%%EOF"))
+        ' 120 renglones no caben en una hoja: la tabla sigue; la sección vacía empieza en otra.
+        Dim paginas As Integer = System.Text.RegularExpressions.Regex.Matches(texto, "/Type /Page /").Count
+        Assert.IsTrue(paginas >= 3, "páginas: " & paginas)
+        StringAssert.Contains(texto, "/Count " & paginas & " >>")
+        StringAssert.Contains(texto, "Página " & paginas & " de " & paginas)
+        StringAssert.Contains(texto, "(Ventas \(sigue\))")
+        ' Acentos en Windows-1252 y los paréntesis y la barra escapados.
+        StringAssert.Contains(texto, "(Piña \(7\) \\ jalapeño)")
+        StringAssert.Contains(texto, "(Año)")
+        StringAssert.Contains(texto, "(10.50)")
+        StringAssert.Contains(texto, "Sin datos en estas fechas.")
+        ' Cada entrada del índice apunta al comienzo de su objeto.
+        Dim inicio As Integer = Integer.Parse(texto.Substring(texto.LastIndexOf("startxref") + 10).Trim().Split(ChrW(10))(0))
+        Assert.IsTrue(texto.Substring(inicio).StartsWith("xref"))
+        Dim lineas As String() = texto.Substring(inicio).Split(ChrW(10))
+        Dim cuantos As Integer = Integer.Parse(lineas(1).Split(" "c)(1))
+        For n As Integer = 1 To cuantos - 1
+            Dim pos As Integer = Integer.Parse(lineas(2 + n).Substring(0, 10))
+            Assert.IsTrue(texto.Substring(pos).StartsWith(n & " 0 obj"), "objeto " & n)
+        Next
+        ' Una tabla ancha va en hoja acostada y los textos largos se recortan.
+        Dim ancha As New DataTable()
+        For c As Integer = 1 To 14
+            ancha.Columns.Add("Columna " & c, GetType(String))
+        Next
+        ancha.Rows.Add(Enumerable.Range(1, 14).Select(Function(c) CObj(New String("x"c, 60))).ToArray())
+        Dim acostada As String = System.Text.Encoding.GetEncoding(1252).GetString(Pdf.Generar("Ancha", "", New List(Of KeyValuePair(Of String, DataTable)) From {
+            New KeyValuePair(Of String, DataTable)("Datos", ancha)}))
+        StringAssert.Contains(acostada, "/MediaBox [0 0 792 612]")
+        Assert.IsFalse(acostada.Contains(New String("x"c, 60)))
+        Assert.IsTrue(Pdf.AnchoTexto("Hola", 10.0F) > 0.0F)
     End Sub
 
 End Class
