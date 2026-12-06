@@ -254,6 +254,8 @@ Para sacar una versión:
 3. `release.yml` compila, corre las pruebas, revisa que la etiqueta y la versión coincidan, arma el instalador y su `.sha256` y los deja en un **borrador** de la versión con las notas de esa sección del CHANGELOG.
 4. Revise el borrador en GitHub y publíquelo. Desde ese momento las cajas lo ven en **Buscar actualizaciones…** (los borradores y las versiones marcadas como de prueba no se ofrecen).
 
+La búsqueda de versiones pregunta a GitHub sin cuenta, así que **solo funciona si el repositorio es público**: con el repositorio privado GitHub responde 404 y el programa dice que no pudo preguntar. Mientras sea privado, el instalador se baja a mano desde Releases con una cuenta que tenga acceso.
+
 La actualización (`Datos/Actualizaciones.vb`) solo descarga por https de GitHub, exige la suma SHA-256 publicada junto al instalador y lo corre con `/SILENT /CLOSEAPPLICATIONS /DIR=<carpeta actual>`. El instalador todavía no va firmado (hace falta un certificado de firma de código; el script tiene la línea `SignTool` lista para cuando lo haya), así que Windows SmartScreen puede advertir la primera vez que se abre a mano.
 
 Para firmarlo hace falta un certificado de firma de código a nombre del negocio o del autor: uno comercial (OV), Azure Trusted Signing (de pago mensual) o SignPath, que es gratis para proyectos de código abierto públicos. Con el certificado:
