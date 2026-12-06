@@ -4,6 +4,11 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 
 ## [Sin publicar]
 
+### Números de serie e IMEI
+
+- **Productos → Más opciones… → Lleva número de serie o IMEI** y sus meses de garantía. Compras y las entradas de Inventario piden el número de cada unidad; al cobrar se elige o escanea el de cada unidad vendida y el ticket lo imprime. Anular la venta los libera; en una devolución se elige cuáles vuelven (los dañados quedan de baja). **Inventario → Series / IMEI…** busca un número y dice de qué producto es, a quién se vendió y si sigue en garantía. Versión de la base 14: tabla `series`, `productos.usa_series` y `productos.garantia_meses` (van en las copias).
+- 2 pruebas nuevas (222 en total).
+
 ### Listas de precio y recetas
 
 - **Clientes → Lista de precios…**: listas como "Mayorista" con un % de rebaja sobre todos los productos y precios fijos para algunos. El cliente con lista paga en Ventas (y en cotizaciones y apartados) el precio de su lista; el carrito cambia solo al buscar al cliente y el servidor lo vuelve a calcular. El precio por mayor gana si es menor. Versión de la base 14: `listas_precio`, `precios_lista` y `clientes.lista_id` (van en las copias).

@@ -7,6 +7,8 @@ Public Class LineaCompra
     ''' <summary>Número de lote y vencimiento (solo para los productos que llevan lotes; opcionales).</summary>
     Public Lote As String = ""
     Public Vence As Date?
+    ''' <summary>Números de serie o IMEI de las unidades (solo productos que llevan número de serie).</summary>
+    Public Series As New List(Of String)()
     Public Costo As Decimal
 
     Public Sub New()
@@ -137,6 +139,7 @@ Public Module Compras
                 "@i", Math.Round(l.Cantidad * l.Costo, 2, MidpointRounding.AwayFromZero))
             Ventas.RegistrarMovimiento(cn, tx, codigo, "Compra", l.Cantidad, "Compra N° " & numero & If(String.IsNullOrWhiteSpace(factura), "", " (factura " & factura.Trim() & ")"))
             Lotes.CuadrarEn(cn, tx, codigo, l.Lote, l.Vence, "Compra N° " & numero)
+            Series.EntrarEn(cn, tx, codigo, l.Series, l.Cantidad, "Compra N° " & numero)
         Next
         Return numero
     End Function
@@ -174,6 +177,7 @@ Public Module Compras
                         End If
                         Ventas.RegistrarMovimiento(cn, tx, codigo, "Anulación compra", -n, "Compra N° " & numero)
                         Lotes.CuadrarEn(cn, tx, codigo)
+                        Series.AnularEntradaEn(cn, tx, codigo, "Compra N° " & numero)
                     Next
                     BD.EjecutarEn(cn, tx, "UPDATE compras SET estado = 'Anulada', anulada_por = @u, anulada_motivo = @m WHERE id = @id",
                                   "@u", Seguridad.UsuarioActual, "@m", Proveedores.Corto(motivo, 255), "@id", numero)

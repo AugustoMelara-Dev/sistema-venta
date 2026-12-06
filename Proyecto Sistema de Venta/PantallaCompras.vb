@@ -75,6 +75,8 @@ Public Class PantallaCompras
         _lineas.Columns.Add("Importe", GetType(Decimal), "Cantidad * Costo")
         _lineas.Columns.Add("Lote", GetType(String))
         _lineas.Columns.Add("Vence", GetType(Date))
+        ' Números de serie o IMEI de las unidades (productos que los llevan); se piden al guardar.
+        _lineas.Columns.Add("Series", GetType(String))
         _gLineas = Ui.Grilla()
         _gLineas.ReadOnly = False
         _gLineas.DataSource = _lineas
@@ -90,6 +92,7 @@ Public Class PantallaCompras
                                                      For Each n As String In {"Lote", "Vence"}
                                                          If _gLineas.Columns.Contains(n) Then _gLineas.Columns(n).Visible = conLote
                                                      Next
+                                                     If _gLineas.Columns.Contains("Series") Then _gLineas.Columns("Series").Visible = False
                                                  End Sub
         AddHandler _gLineas.CellEndEdit, Sub(s As Object, e As DataGridViewCellEventArgs) ActualizarTotal()
         AddHandler _gLineas.DataError, Sub(s As Object, e As DataGridViewDataErrorEventArgs)
@@ -305,6 +308,7 @@ Public Class PantallaCompras
             Util.Advertir("Elija el proveedor (o cree uno con Nuevo proveedor…).", "Compras")
             Return
         End If
+        If Not PedirSeriesDeCompra() Then Return
         Dim lineas As List(Of LineaCompra) = LineasEscritas(_pedidoId > 0)
         If lineas.Count = 0 Then
             Util.Advertir("Escriba cuánto llegó de cada producto (deje en 0 lo que no llegó).", "Compras")
@@ -334,6 +338,26 @@ Public Class PantallaCompras
     Private ReadOnly _btnPedido As Button
 
     ''' <summary>Líneas escritas en la grilla. Al recibir un pedido, las que quedaron en 0 no llegaron.</summary>
+    ''' <summary>
+    ''' Pide los números de serie o IMEI de los productos que los llevan (uno por unidad que llegó).
+    ''' Devuelve False si el usuario cancela.
+    ''' </summary>
+    Private Function PedirSeriesDeCompra() As Boolean
+        For Each f As DataRow In _lineas.Rows
+            If f.RowState = DataRowState.Deleted Then Continue For
+            Dim cantidad As Decimal = If(f.IsNull("Cantidad"), 0D, Convert.ToDecimal(f("Cantidad")))
+            If cantidad <= 0D OrElse Not Cantidades.EsEntera(cantidad) Then Continue For
+            Dim codigo As String = Convert.ToString(f("Código"))
+            If Not Series.UsaSeries(codigo) Then Continue For
+            Dim escritas As List(Of String) = Series.Separar(If(f.IsNull("Series"), "", Convert.ToString(f("Series"))))
+            If escritas.Count = CInt(cantidad) Then Continue For
+            Dim nuevas As List(Of String) = Ui.PedirSeries(Me, Convert.ToString(f("Producto")), CInt(cantidad), Nothing, escritas)
+            If nuevas Is Nothing Then Return False
+            f("Series") = String.Join(vbCrLf, nuevas)
+        Next
+        Return True
+    End Function
+
     Private Function LineasEscritas(saltarCeros As Boolean) As List(Of LineaCompra)
         Dim lineas As New List(Of LineaCompra)()
         For Each f As DataRow In _lineas.Rows
@@ -342,6 +366,7 @@ Public Class PantallaCompras
             Dim l As New LineaCompra(Convert.ToString(f("Código")), cantidad, If(f.IsNull("Costo"), 0D, Convert.ToDecimal(f("Costo"))))
             If Not f.IsNull("Lote") Then l.Lote = Convert.ToString(f("Lote"))
             If Not f.IsNull("Vence") Then l.Vence = Convert.ToDateTime(f("Vence"))
+            If Not f.IsNull("Series") Then l.Series = Series.Separar(Convert.ToString(f("Series")))
             lineas.Add(l)
         Next
         Return lineas

@@ -350,7 +350,7 @@ Public Module BD
     ''' <summary>
     ''' Versión 14: precios con ISV incluido (cada venta, cotización y apartado guarda con qué modo
     ''' se calculó, así una devolución o una reimpresión da lo mismo aunque después se cambie) y
-    ''' listas de precio por cliente.
+    ''' listas de precio por cliente, y números de serie e IMEI con garantía.
     ''' </summary>
     Private Sub MigrarVersion14(cn As MySqlConnection, nombreBd As String)
         For Each tabla As String In {"ventas", "cotizaciones", "apartados"}
@@ -374,6 +374,26 @@ Public Module BD
             End Using
         Next
         AsegurarColumna(cn, nombreBd, "clientes", "lista_id", "INT NULL")
+        ' Números de serie e IMEI con garantía.
+        Using cmd As New MySqlCommand(
+            "CREATE TABLE IF NOT EXISTS series (" &
+            "  id INT AUTO_INCREMENT PRIMARY KEY," &
+            "  producto_codigo VARCHAR(30) NOT NULL," &
+            "  serie VARCHAR(60) NOT NULL," &
+            "  estado VARCHAR(12) NOT NULL DEFAULT 'Disponible'," &
+            "  entrada DATETIME NOT NULL," &
+            "  referencia VARCHAR(120) NOT NULL DEFAULT ''," &
+            "  venta_id INT NULL," &
+            "  vendida DATETIME NULL," &
+            "  garantia_hasta DATE NULL," &
+            "  UNIQUE KEY ux_series_producto (producto_codigo, serie)," &
+            "  KEY ix_series_serie (serie)," &
+            "  KEY ix_series_venta (venta_id)" &
+            ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4", cn)
+            cmd.ExecuteNonQuery()
+        End Using
+        AsegurarColumna(cn, nombreBd, "productos", "usa_series", "TINYINT(1) NOT NULL DEFAULT 0")
+        AsegurarColumna(cn, nombreBd, "productos", "garantia_meses", "INT NOT NULL DEFAULT 0")
     End Sub
 
     ''' <summary>

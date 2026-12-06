@@ -15,6 +15,8 @@ Public Class LineaVenta
     ''' vende al precio de lista. Precio es entonces el rebajado.
     ''' </summary>
     Public PrecioLista As Decimal
+    ''' <summary>Números de serie o IMEI de las unidades (solo productos que llevan número de serie).</summary>
+    Public Series As New List(Of String)()
 
     ''' <summary>Cantidad × precio, redondeado a centavos (con 1.255 kg no da un número exacto).</summary>
     Public ReadOnly Property Importe As Decimal
@@ -370,6 +372,7 @@ Public NotInheritable Class ImpresorTicket
             End Select
             r.Add(New RenglonTicket(DosColumnas("  " & Cantidades.Texto(l.Cantidad) & " x " & l.Precio.ToString("N2") & marca, l.Importe.ToString("N2"), c)))
             If l.PrecioLista > l.Precio Then AgregarEnvuelto(r, "  Rebajado, antes " & l.PrecioLista.ToString("N2"), c)
+            If l.Series IsNot Nothing AndAlso l.Series.Count > 0 Then AgregarEnvuelto(r, "  Serie: " & String.Join(", ", l.Series), c)
             articulos += l.Cantidad
         Next
         r.Add(New RenglonTicket(raya))

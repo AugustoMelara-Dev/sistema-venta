@@ -7,6 +7,8 @@ Public Class LineaDevolucion
     Public Cantidad As Decimal
     ''' <summary>False si el producto vuelve dañado y no se puede volver a vender.</summary>
     Public AlStock As Boolean = True
+    ''' <summary>Números de serie de las unidades que vuelven (productos con número de serie).</summary>
+    Public Series As List(Of String)
 End Class
 
 ''' <summary>Resultado de una devolución.</summary>
@@ -177,6 +179,8 @@ Public Module Devoluciones
                             Dim vendidos As Decimal = Convert.ToDecimal(BD.ConsultarEn(cn, tx, "SELECT cantidad FROM detalle_venta WHERE id = @id", "@id", l.DetalleId).Rows(0)(0))
                             Combos.DevolverEn(cn, tx, ventaId, "Devolución", referencia, lv.Codigo, lv.Cantidad, vendidos)
                         End If
+                        ' Las unidades con número de serie vuelven a estar disponibles (o de baja si vienen dañadas).
+                        Series.DevolverEn(cn, tx, ventaId, lv.Codigo, l.Series, lv.Cantidad, l.AlStock)
                     Next
 
                     ' Con factura fiscal, la devolución lleva su nota de crédito.

@@ -8,7 +8,7 @@ Public Module Inventario
     ''' tipo: "Entrada" o "Ajuste". Devuelve el stock resultante.
     ''' </summary>
     Public Function Mover(codigo As String, tipo As String, cantidad As Decimal, referencia As String,
-                          Optional lote As String = "", Optional vence As Date? = Nothing) As Decimal
+                          Optional lote As String = "", Optional vence As Date? = Nothing, Optional numerosSerie As IList(Of String) = Nothing) As Decimal
         If cantidad = 0 Then Throw New ArgumentException("La cantidad no puede ser cero.")
         If Not Cantidades.Valida(cantidad) Then Throw New ArgumentException("La cantidad tiene más de 3 decimales.")
         Dim esEntrada As Boolean = String.Equals(tipo, "Entrada", StringComparison.OrdinalIgnoreCase)
@@ -29,6 +29,8 @@ Public Module Inventario
                     End If
                     Ventas.RegistrarMovimiento(cn, tx, codigo, tipo, cantidad, referencia)
                     Lotes.CuadrarEn(cn, tx, codigo, lote, vence, referencia)
+                    ' Una entrada de un producto con número de serie trae el número de cada unidad.
+                    If esEntrada Then Series.EntrarEn(cn, tx, codigo, numerosSerie, cantidad, referencia)
                     tx.Commit()
                 Catch
                     tx.Rollback()
