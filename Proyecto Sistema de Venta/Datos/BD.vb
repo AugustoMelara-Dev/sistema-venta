@@ -1054,8 +1054,11 @@ Public Module BD
                 If Convert.ToInt64(cmd.ExecuteScalar()) > 0 Then Return False
             End Using
             ' nombreBd ya se validó en AsegurarEsquema (solo letras, números y guion bajo).
+            ' En MySQL 8 el método de fábrica (caching_sha2_password) no lo entiende la conexión que usa
+            ' el programa (MySql.Data 6.10): se pide mysql_native_password. MariaDB ya usa ese.
+            Dim metodo As String = If(cn.ServerVersion.IndexOf("MariaDB", StringComparison.OrdinalIgnoreCase) >= 0, "", "WITH mysql_native_password ")
             For Each h As String In hosts
-                Using cmd As New MySqlCommand("CREATE USER '" & UsuarioPropio & "'@'" & h & "' IDENTIFIED BY @p", cn)
+                Using cmd As New MySqlCommand("CREATE USER '" & UsuarioPropio & "'@'" & h & "' IDENTIFIED " & metodo & "BY @p", cn)
                     cmd.Parameters.AddWithValue("@p", clave)
                     cmd.ExecuteNonQuery()
                 End Using
