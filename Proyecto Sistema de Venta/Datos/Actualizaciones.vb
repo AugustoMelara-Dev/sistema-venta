@@ -50,6 +50,24 @@ Public Module Actualizaciones
         Return New Version(n(0), n(1), n(2))
     End Function
 
+    ''' <summary>
+    ''' True si al instalar se desmarcó "Buscar versiones nuevas al abrir el programa": el instalador
+    ''' deja buscar=0 en instalacion.ini, junto al programa. Buscar a mano (F1) sigue funcionando.
+    ''' </summary>
+    Friend Function ApagadaAlInstalar(carpeta As String) As Boolean
+        Dim ruta As String = Path.Combine(carpeta, "instalacion.ini")
+        If Not File.Exists(ruta) Then Return False
+        Try
+            For Each r As String In File.ReadAllLines(ruta)
+                Dim t As String = r.Replace(" ", "").Replace(ControlChars.Tab, "").ToLowerInvariant()
+                If t = "buscar=0" Then Return True
+            Next
+        Catch ex As IOException
+        Catch ex As UnauthorizedAccessException
+        End Try
+        Return False
+    End Function
+
     ''' <summary>Solo descargas por https desde GitHub.</summary>
     Friend Function HostPermitido(url As String) As Boolean
         Dim u As Uri = Nothing
@@ -142,6 +160,7 @@ Public Module Actualizaciones
     ''' </summary>
     Public Sub BuscarAlIniciar()
         If Not AppConfig.BuscarActualizaciones Then Return
+        If ApagadaAlInstalar(Application.StartupPath) Then Return
         Try
             Disponible = Buscar()
         Catch ex As Exception

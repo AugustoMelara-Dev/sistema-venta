@@ -4,6 +4,12 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 
 ## [Sin publicar]
 
+### Privacidad y firma de código
+
+- El instalador muestra la [política de privacidad](docs/privacidad.txt) antes de instalar y tiene la casilla **Buscar versiones nuevas al abrir el programa**; si se desmarca, el programa no pregunta a GitHub al abrir (igual que `actualizaciones.buscar=0`). La búsqueda a mano desde F1 sigue disponible.
+- `release.yml` firma el programa y el instalador con SignPath cuando el repositorio tiene configurada la firma; sin ella, la versión sale sin firmar como antes. La suma SHA-256 se calcula sobre el instalador ya firmado.
+- Nueva [política de firma de código](docs/firma-de-codigo.md), enlazada desde el README y desde las notas de cada versión.
+
 ## [1.4.0] — 2026-12-05
 
 ### Conexión con MySqlConnector

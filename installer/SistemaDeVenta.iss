@@ -47,6 +47,8 @@ PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog commandline
 ArchitecturesInstallIn64BitMode=x64compatible
 LicenseFile=..\LICENSE
+; Política de privacidad (qué se conecta a internet), antes de instalar.
+InfoBeforeFile=..\docs\privacidad.txt
 SetupIconFile=..\Proyecto Sistema de Venta\icono.ico
 UninstallDisplayIcon={app}\{#AppExe}
 UninstallDisplayName={#AppName}
@@ -58,14 +60,20 @@ WizardStyle=modern
 ; Si el programa está abierto, se cierra antes de reemplazar los archivos (y se vuelve a abrir al final).
 CloseApplications=yes
 RestartApplications=no
-; Firma del instalador (pendiente: hace falta un certificado de firma de código).
-; SignTool=firma $f
+; La firma la hace SignPath en .github/workflows/release.yml, después de compilar
+; (docs/firma-de-codigo.md); por eso aquí no hay SignTool.
 
 [Languages]
 Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 
 [Tasks]
 Name: "escritorio"; Description: "Crear un acceso directo en el escritorio"; GroupDescription: "Accesos directos:"
+; Ver docs/privacidad.txt: al abrir, el programa pregunta a GitHub cuál es la última versión.
+Name: "actualizaciones"; Description: "Buscar versiones nuevas al abrir el programa (pregunta a GitHub cuál es la última versión; no manda datos de la tienda)"; GroupDescription: "Actualizaciones:"
+
+[INI]
+Filename: "{app}\instalacion.ini"; Section: "Actualizaciones"; Key: "buscar"; String: "1"; Tasks: actualizaciones; Flags: uninsdeletesection
+Filename: "{app}\instalacion.ini"; Section: "Actualizaciones"; Key: "buscar"; String: "0"; Tasks: not actualizaciones; Flags: uninsdeletesection
 
 [Files]
 Source: "{#SourceDir}\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
@@ -76,6 +84,10 @@ Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreve
 [InstallDelete]
 ; Conexión anterior a MySQL (hasta la 1.3.0); desde la 1.4.0 se usa MySqlConnector.
 Type: files; Name: "{app}\MySql.Data.dll"
+
+[UninstallDelete]
+; Lo que escribe [INI] (borrar la sección deja el archivo vacío).
+Type: files; Name: "{app}\instalacion.ini"
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"

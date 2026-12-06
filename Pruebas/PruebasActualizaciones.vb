@@ -76,4 +76,24 @@ Public Class PruebasActualizaciones
         End Try
     End Sub
 
+    <TestMethod>
+    Public Sub ElInstaladorPuedeApagarLaBusqueda()
+        Dim carpeta As String = Path.Combine(Path.GetTempPath(), "prueba_" & Guid.NewGuid().ToString("N"))
+        Directory.CreateDirectory(carpeta)
+        Try
+            Dim ini As String = Path.Combine(carpeta, "instalacion.ini")
+            ' Sin archivo (instalado a mano o versión anterior): se busca.
+            Assert.IsFalse(Actualizaciones.ApagadaAlInstalar(carpeta))
+            ' Así lo escribe Inno Setup cuando se desmarca la casilla.
+            File.WriteAllText(ini, "[Actualizaciones]" & vbCrLf & "buscar=0" & vbCrLf)
+            Assert.IsTrue(Actualizaciones.ApagadaAlInstalar(carpeta))
+            File.WriteAllText(ini, "[Actualizaciones]" & vbCrLf & "Buscar = 0" & vbCrLf)
+            Assert.IsTrue(Actualizaciones.ApagadaAlInstalar(carpeta))
+            File.WriteAllText(ini, "[Actualizaciones]" & vbCrLf & "buscar=1" & vbCrLf)
+            Assert.IsFalse(Actualizaciones.ApagadaAlInstalar(carpeta))
+        Finally
+            Directory.Delete(carpeta, True)
+        End Try
+    End Sub
+
 End Class

@@ -151,7 +151,7 @@ Al abrir el programa, si entró un administrador, se pregunta en segundo plano a
 
 También se puede bajar el instalador a mano desde **Releases** y abrirlo con el programa cerrado: reconoce la instalación anterior y la reemplaza.
 
-La configuración (`config.ini`), la base de datos y las copias no se tocan al actualizar ni al desinstalar. Para que no pregunte por versiones nuevas al abrir, ponga `actualizaciones.buscar=0` en `config.ini`.
+La configuración (`config.ini`), la base de datos y las copias no se tocan al actualizar ni al desinstalar. Para que no pregunte por versiones nuevas al abrir, desmarque **Buscar versiones nuevas al abrir el programa** al instalar o ponga `actualizaciones.buscar=0` en `config.ini`. Qué se conecta a internet: [política de privacidad](privacidad.txt).
 
 ## Solución de problemas
 
