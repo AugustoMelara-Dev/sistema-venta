@@ -172,6 +172,10 @@ Public Class DatosTicket
     Public EsVistaPrevia As Boolean
     ''' <summary>Apartado que se entrega con esta venta (0 = venta normal). Ver Apartados.Entregar.</summary>
     Public ApartadoId As Integer
+    ''' <summary>Cuenta de una mesa que se cobra con esta venta (0 = venta normal). Ver Comandas.</summary>
+    Public ComandaId As Integer
+    ''' <summary>Nombre de la mesa (para el ticket).</summary>
+    Public Mesa As String = ""
 
     ''' <summary>Copia los montos calculados (incluido el desglose por tipo de impuesto).</summary>
     Public Sub PonerTotales(tot As TotalesVenta, tasaGeneral As Decimal, tasaEspecial As Decimal)
@@ -353,6 +357,7 @@ Public NotInheritable Class ImpresorTicket
             End If
         End If
         If t.Cajero <> "" Then AgregarEnvuelto(r, "Cajero: " & t.Cajero, c)
+        If t.Mesa <> "" Then AgregarEnvuelto(r, "Mesa: " & t.Mesa, c)
         If f IsNot Nothing Then
             AgregarEnvuelto(r, "Cliente: " & f.ClienteNombre, c)
             If f.ClienteRtn <> "" Then AgregarEnvuelto(r, "RTN cliente: " & f.ClienteRtn, c)
@@ -607,13 +612,13 @@ Public NotInheritable Class ImpresorTicket
         Return imagen
     End Function
 
-    Private Shared Sub ImprimirConWindows(renglones As List(Of RenglonTicket))
+    Private Shared Sub ImprimirConWindows(renglones As List(Of RenglonTicket), impresora As String)
         Dim indice As Integer = 0
         Using doc As New PrintDocument()
             doc.DocumentName = "Ticket de venta"
-            doc.PrinterSettings.PrinterName = AppConfig.ImpresoraNombre
+            doc.PrinterSettings.PrinterName = impresora
             If Not doc.PrinterSettings.IsValid Then
-                Throw New InvalidOperationException("La impresora """ & AppConfig.ImpresoraNombre & """ no está disponible.")
+                Throw New InvalidOperationException("La impresora """ & impresora & """ no está disponible.")
             End If
             doc.PrintController = New StandardPrintController() ' sin la ventanita de "Imprimiendo..."
             doc.OriginAtMargins = False
@@ -642,15 +647,21 @@ Public NotInheritable Class ImpresorTicket
         End Get
     End Property
 
-    ''' <summary>Imprime en la impresora de tickets configurada.</summary>
-    Public Shared Sub Imprimir(renglones As List(Of RenglonTicket), Optional abrirCajon As Boolean = False)
-        If Not HayImpresora Then
-            Throw New InvalidOperationException("No hay una impresora de tickets seleccionada. Elíjala en Configuración.")
+    ''' <summary>
+    ''' Imprime en la impresora de tickets configurada, o en otra (por ejemplo la de la cocina)
+    ''' si se da su nombre.
+    ''' </summary>
+    Public Shared Sub Imprimir(renglones As List(Of RenglonTicket), Optional abrirCajon As Boolean = False, Optional impresora As String = "")
+        If String.IsNullOrWhiteSpace(impresora) Then
+            If Not HayImpresora Then
+                Throw New InvalidOperationException("No hay una impresora de tickets seleccionada. Elíjala en Configuración.")
+            End If
+            impresora = AppConfig.ImpresoraNombre
         End If
         If AppConfig.ImpresoraModo = "WINDOWS" Then
-            ImprimirConWindows(renglones)
+            ImprimirConWindows(renglones, impresora)
         Else
-            RawPrinterHelper.EnviarBytes(AppConfig.ImpresoraNombre, BytesEscPos(renglones, AppConfig.CortarPapel, abrirCajon))
+            RawPrinterHelper.EnviarBytes(impresora, BytesEscPos(renglones, AppConfig.CortarPapel, abrirCajon))
         End If
     End Sub
 

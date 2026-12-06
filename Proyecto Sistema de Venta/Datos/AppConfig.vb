@@ -318,6 +318,18 @@ Public NotInheritable Class AppConfig
         End Set
     End Property
 
+    ''' <summary>
+    ''' Impresora de una estación del restaurante ("Cocina", "Bar") en esta computadora.
+    ''' "" = la misma impresora de tickets.
+    ''' </summary>
+    Public Shared Function ImpresoraDe(estacion As String) As String
+        Return Leer("impresora." & estacion.ToLowerInvariant(), "")
+    End Function
+
+    Public Shared Sub PonerImpresoraDe(estacion As String, nombre As String)
+        Escribir("impresora." & estacion.ToLowerInvariant(), If(nombre, ""))
+    End Sub
+
     ''' <summary>"ESCPOS" = envío directo a impresora térmica. "WINDOWS" = usa el controlador de Windows.</summary>
     Public Shared Property ImpresoraModo As String
         Get

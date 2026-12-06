@@ -358,6 +358,8 @@ Public Module Ventas
                         If p.Metodo = MetodoCredito Then Credito.CargarEn(cn, tx, clienteCodigo, numero, p.Monto, turno)
                     Next
                     If apartado IsNot Nothing Then Apartados.MarcarEntregadoEn(cn, tx, t.ApartadoId, numero)
+                    ' La cuenta de la mesa se cierra con esta venta (si otra caja ya la cobró, no se guarda).
+                    If t.ComandaId > 0 Then Comandas.CobrarEn(cn, tx, t.ComandaId, numero)
 
                     For Each l As LineaVenta In t.Lineas
                         BD.EjecutarEn(cn, tx,
@@ -718,6 +720,8 @@ Public Module Ventas
         t.ImpuestoEspecialPorc = Convert.ToDecimal(f("impuesto_especial_porc"))
         If v.Columns.Contains("exento_documento") Then t.ExentoDocumento = Convert.ToString(f("exento_documento"))
         If v.Columns.Contains("precios_con_isv") Then t.PreciosConIsv = Convert.ToBoolean(f("precios_con_isv"))
+        Dim mesa As Object = BD.Escalar("SELECT m.nombre FROM comandas c JOIN mesas m ON m.id = c.mesa_id WHERE c.venta_id = @v LIMIT 1", "@v", numero)
+        If mesa IsNot Nothing AndAlso mesa IsNot DBNull.Value Then t.Mesa = Convert.ToString(mesa)
         If f.IsNull("base_general") Then
             ' Venta de antes del desglose por tipo de impuesto: todo era gravado con una sola tasa.
             t.BaseGeneral = t.Subtotal - t.Descuento

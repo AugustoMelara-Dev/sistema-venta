@@ -2850,4 +2850,117 @@ Public Class PruebasBaseDeDatos
         Assert.ThrowsException(Of ArgumentException)(Sub() Catalogo.GuardarOpciones(vacio, New OpcionesProducto() With {.UsaSeries = True, .Fraccionable = True, .Unidad = "kg"}))
     End Sub
 
+    ' ---------------- Mesas y comandas ----------------
+
+    ''' <summary>Producto de una categoría que se prepara en la estación dada ("" = no se prepara).</summary>
+    Private Shared Function Plato(estacion As String, Optional precio As Decimal = 100D) As String
+        Dim p As String = NuevoProducto(50, precio)
+        Dim categoria As String = "Cat " & p
+        BD.Ejecutar("INSERT INTO genero (codigo, nombre) VALUES (@c, @n)", "@c", "G" & p, "@n", categoria)
+        BD.Ejecutar("UPDATE productos SET genero = @n WHERE codigo = @c", "@n", categoria, "@c", p)
+        If estacion <> "" Then Comandas.PonerEstacion("G" & p, estacion)
+        Return p
+    End Function
+
+    <TestMethod>
+    Public Sub UnaMesa_TomaElPedido_LoMandaACadaEstacion_YAvisaLoQueYaNo()
+        Dim hamburguesa As String = Plato("Cocina")
+        Dim cerveza As String = Plato("Bar", 50D)
+        Dim lata As String = Plato("")
+        Dim mesa As Integer = Comandas.GuardarMesa(0, "Mesa " & hamburguesa, "Terraza")
+        Assert.ThrowsException(Of InvalidOperationException)(Function() Comandas.GuardarMesa(0, "Mesa " & hamburguesa, ""))
+        Dim c As Integer = Comandas.Abrir(mesa, 3)
+        ' Dos meseros no abren dos cuentas en la misma mesa.
+        Assert.AreEqual(c, Comandas.Abrir(mesa))
+        Comandas.Agregar(c, hamburguesa, 1D)
+        Comandas.Agregar(c, hamburguesa, 1D)
+        Comandas.Agregar(c, hamburguesa, 1D, "sin cebolla")
+        Comandas.Agregar(c, cerveza, 2D)
+        Comandas.Agregar(c, lata, 1D)
+        Dim cuenta As Comanda = Comandas.Cargar(c)
+        Assert.AreEqual(4, cuenta.Lineas.Count)
+        Assert.AreEqual(2D, cuenta.Lineas(0).Cantidad)
+        Assert.AreEqual(500D, cuenta.Total)   ' 3 x 100 + 2 x 50 + 100
+        ' Cada estación recibe lo suyo; lo que no se prepara no se manda.
+        Dim porEnviar As Dictionary(Of String, List(Of LineaComanda)) = Comandas.PorEnviar(c)
+        Assert.AreEqual(2, porEnviar.Count)
+        Assert.AreEqual(2, porEnviar("Cocina").Count)
+        Assert.AreEqual(1, porEnviar("Bar").Count)
+        Dim papel As String = String.Join(vbLf, Comandas.Componer(cuenta, "Cocina", porEnviar("Cocina")).Select(Function(r) r.Texto))
+        StringAssert.Contains(papel, "2 x Producto de prueba " & hamburguesa)
+        StringAssert.Contains(papel, "* sin cebolla")
+        Comandas.MarcarEnviado(porEnviar("Cocina"))
+        Comandas.MarcarEnviado(porEnviar("Bar"))
+        Assert.AreEqual(0, Comandas.PorEnviar(c).Count)
+        ' Una más se suma en un renglón nuevo (la otra ya está en la cocina).
+        Comandas.Agregar(c, hamburguesa, 1D)
+        Assert.AreEqual(1D, Comandas.PorEnviar(c)("Cocina").Single().PorEnviar)
+        ' Bajar lo que ya se mandó: un cajero necesita autorización; la cocina recibe "YA NO".
+        Dim cerv As LineaComanda = Comandas.Cargar(c).Lineas.First(Function(l) l.Codigo = cerveza)
+        Seguridad.UsuarioActual = "cajero" : Seguridad.TipoActual = Roles.Cajero
+        Assert.ThrowsException(Of UnauthorizedAccessException)(Sub() Comandas.CambiarCantidad(cerv.Id, 1D))
+        Seguridad.UsuarioActual = "admin" : Seguridad.TipoActual = Roles.Administrador
+        Comandas.CambiarCantidad(cerv.Id, 1D)
+        Dim bar As List(Of LineaComanda) = Comandas.PorEnviar(c)("Bar")
+        Assert.AreEqual(-1D, bar.Single().PorEnviar)
+        StringAssert.Contains(String.Join(vbLf, Comandas.Componer(Comandas.Cargar(c), "Bar", bar).Select(Function(r) r.Texto)), "YA NO: 1 x")
+        Assert.AreEqual(1L, Contar("SELECT COUNT(*) FROM bitacora WHERE accion = 'Comanda' AND detalle LIKE @d", "@d", "Cuenta " & c & ":%"))
+        ' Lo que no se mandó se borra al quitarlo.
+        Dim nueva As LineaComanda = Comandas.Cargar(c).Lineas.Last(Function(l) l.Codigo = hamburguesa)
+        Comandas.CambiarCantidad(nueva.Id, 0D)
+        Assert.IsFalse(Comandas.Cargar(c).Lineas.Any(Function(l) l.Id = nueva.Id))
+
+        ' Pasar a otra mesa: solo a una libre.
+        Dim otra As Integer = Comandas.GuardarMesa(0, "Barra " & hamburguesa, "")
+        Dim ocupada As Integer = Comandas.GuardarMesa(0, "Ocupada " & hamburguesa, "")
+        Comandas.Abrir(ocupada)
+        Assert.ThrowsException(Of InvalidOperationException)(Sub() Comandas.CambiarMesa(c, ocupada))
+        Comandas.CambiarMesa(c, otra)
+        Assert.AreEqual(otra, Comandas.Cargar(c).MesaId)
+        ' Una mesa con cuenta abierta no se quita.
+        Assert.ThrowsException(Of InvalidOperationException)(Sub() Comandas.EliminarMesa(otra))
+        Comandas.EliminarMesa(mesa)
+        Assert.IsFalse(Comandas.Mesas().Rows.Cast(Of DataRow)().Any(Function(f) Convert.ToInt32(f("id")) = mesa))
+    End Sub
+
+    <TestMethod>
+    Public Sub LaCuentaDeLaMesa_SeCobraUnaSolaVez_YSeCancelaConMotivo()
+        Dim plato1 As String = Plato("Cocina", 150D)
+        Dim mesa As Integer = Comandas.GuardarMesa(0, "Mesa " & plato1, "")
+        Dim c As Integer = Comandas.Abrir(mesa)
+        Comandas.Agregar(c, plato1, 2D)
+        Dim cuenta As Comanda = Comandas.Cargar(c)
+        Dim t As DatosTicket = Venta(plato1, 2D, 150D)
+        t.ComandaId = c
+        Dim numero As Integer = Ventas.Guardar(t, "")
+        Assert.AreEqual(Comandas.Cobrada, Comandas.Cargar(c).Estado)
+        Assert.AreEqual(CLng(numero), Contar("SELECT venta_id FROM comandas WHERE id = @c", "@c", c))
+        Assert.AreEqual("Mesa " & plato1, Ventas.Cargar(numero).Mesa)
+        Assert.IsTrue(Comandas.Mesas().Rows.Cast(Of DataRow)().Single(Function(f) Convert.ToInt32(f("id")) = mesa).IsNull("comanda_id"))
+        ' Otra caja que intente cobrar la misma cuenta no guarda nada.
+        Dim antes As Integer = Stock(plato1)
+        Dim t2 As DatosTicket = Venta(plato1, 2D, 150D)
+        t2.ComandaId = c
+        Assert.ThrowsException(Of InvalidOperationException)(Function() Ventas.Guardar(t2, ""))
+        Assert.AreEqual(antes, Stock(plato1))
+        ' Ya cobrada, no se le agrega nada.
+        Assert.ThrowsException(Of InvalidOperationException)(Sub() Comandas.Agregar(c, plato1, 1D))
+
+        ' Cancelar: hace falta el motivo; con algo ya en la cocina, el cajero necesita autorización.
+        Dim c2 As Integer = Comandas.Abrir(mesa)
+        Assert.AreNotEqual(c, c2)
+        Comandas.Agregar(c2, plato1, 1D)
+        Comandas.MarcarEnviado(Comandas.PorEnviar(c2)("Cocina"))
+        Assert.ThrowsException(Of ArgumentException)(Sub() Comandas.Cancelar(c2, " "))
+        Seguridad.UsuarioActual = "cajero" : Seguridad.TipoActual = Roles.Cajero
+        Assert.ThrowsException(Of UnauthorizedAccessException)(Sub() Comandas.Cancelar(c2, "Se fueron"))
+        Seguridad.UsuarioActual = "admin" : Seguridad.TipoActual = Roles.Administrador
+        Comandas.Cancelar(c2, "Se fueron")
+        Assert.AreEqual(Comandas.Cancelada, Comandas.Cargar(c2).Estado)
+        Assert.AreEqual(1L, Contar("SELECT COUNT(*) FROM bitacora WHERE accion = 'Comanda cancelada' AND detalle = @d", "@d", "Cuenta " & c2 & ": Se fueron"))
+        Dim t3 As DatosTicket = Venta(plato1, 1D, 150D)
+        t3.ComandaId = c2
+        Assert.ThrowsException(Of InvalidOperationException)(Function() Ventas.Guardar(t3, ""))
+    End Sub
+
 End Class

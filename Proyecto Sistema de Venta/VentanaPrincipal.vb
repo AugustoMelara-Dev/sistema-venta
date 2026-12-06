@@ -10,6 +10,9 @@ Public Class VentanaPrincipal
     Private ReadOnly btnCopias As New Button()
     Private ReadOnly btnFiscal As New Button()
     Private ReadOnly btnCompras As New Button()
+    Private ReadOnly btnMesas As New Button()
+    ''' <summary>Restaurante encendido en Configuración (se lee al entrar).</summary>
+    Private _restaurante As Boolean
 
     Private Sub VentanaPrincipal_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         Me.Text = AppConfig.NegocioNombre & " - Sistema de Venta"
@@ -25,6 +28,13 @@ Public Class VentanaPrincipal
         PrepararBotonMenu(btnCopias, "Copias de seguridad")
         PrepararBotonMenu(btnFiscal, "Facturación")
         PrepararBotonMenu(btnCompras, "Compras")
+        PrepararBotonMenu(btnMesas, "Mesas")
+        AddHandler btnMesas.Click, Sub(s As Object, ev As EventArgs) AbrirMesas()
+        Try
+            _restaurante = Comandas.Activo()
+        Catch ex As Exception
+            BD.Registrar(ex)
+        End Try
         AddHandler btnCompras.Click, Sub(s As Object, ev As EventArgs)
                                          If Seguridad.Puede(Permiso.Compras) Then Abrir(btnCompras, New PantallaCompras())
                                      End Sub
@@ -39,9 +49,9 @@ Public Class VentanaPrincipal
         btnLista.Text = "Inventario"
         btnReportes.Text = "Historial de ventas"
 
-        _botones = New Button() {btnInicio, btnVentas, btnCaja, btnProductos, btnLista, btnCompras, btnClientes, btnCategorias, btnLector,
+        _botones = New Button() {btnInicio, btnVentas, btnMesas, btnCaja, btnProductos, btnLista, btnCompras, btnClientes, btnCategorias, btnLector,
                                  btnReportes, btnUsuarios, btnFiscal, btnCopias, btnConfig}
-        _iconos = New Integer() {Tema.IcoInicio, Tema.IcoVentas, Tema.IcoCaja, Tema.IcoProductos, Tema.IcoLista, Tema.IcoCompras, Tema.IcoClientes,
+        _iconos = New Integer() {Tema.IcoInicio, Tema.IcoVentas, Tema.IcoMesas, Tema.IcoCaja, Tema.IcoProductos, Tema.IcoLista, Tema.IcoCompras, Tema.IcoClientes,
                                  Tema.IcoCategorias, Tema.IcoCelular, Tema.IcoHistorial, Tema.IcoUsuarios, Tema.IcoReportes, Tema.IcoGuardar, Tema.IcoAjustes}
 
         ' Cada rol ve solo lo que puede usar.
@@ -49,6 +59,7 @@ Public Class VentanaPrincipal
         Dim vende As Boolean = Seguridad.Puede(Permiso.Vender)
         btnVentas.Visible = vende
         btnCaja.Visible = vende
+        btnMesas.Visible = vende AndAlso _restaurante
         btnReportes.Visible = Seguridad.Puede(Permiso.Reportes)
         btnFiscal.Visible = Seguridad.Puede(Permiso.Fiscal)
         btnCompras.Visible = Seguridad.Puede(Permiso.Compras)
@@ -268,6 +279,7 @@ Public Class VentanaPrincipal
     ''' <summary>True si el rol de la sesión puede usar el botón del menú.</summary>
     Private Function EstaPermitido(b As Button) As Boolean
         If b Is btnVentas OrElse b Is btnCaja Then Return Seguridad.Puede(Permiso.Vender)
+        If b Is btnMesas Then Return _restaurante AndAlso Seguridad.Puede(Permiso.Vender)
         If b Is btnReportes Then Return Seguridad.Puede(Permiso.Reportes)
         If b Is btnFiscal Then Return Seguridad.Puede(Permiso.Fiscal)
         If b Is btnCompras Then Return Seguridad.Puede(Permiso.Compras)
@@ -322,6 +334,18 @@ Public Class VentanaPrincipal
     End Sub
 
     ' ------------------------------------------------------------------ Menú
+
+    ''' <summary>Mesas del restaurante; "Cobrar" pasa la cuenta a Ventas.</summary>
+    Private Sub AbrirMesas()
+        If Not _restaurante OrElse Not Seguridad.Puede(Permiso.Vender) Then Return
+        Dim pm As New PantallaMesas()
+        AddHandler pm.CobrarCuenta, Sub(id As Integer)
+                                        Dim pv As New PuntoDeVenta()
+                                        Abrir(btnVentas, pv)
+                                        If _actual Is pv Then pv.CargarComanda(id)
+                                    End Sub
+        Abrir(btnMesas, pm)
+    End Sub
 
     Private Sub btnVentas_Click(sender As Object, e As EventArgs) Handles btnVentas.Click
         Abrir(btnVentas, New PuntoDeVenta())
