@@ -1,4 +1,4 @@
-﻿Imports MySql.Data.MySqlClient
+﻿Imports MySqlConnector
 
 ''' <summary>Guarda, recupera y anula ventas completas (encabezado + detalle).</summary>
 Public Module Ventas

@@ -461,7 +461,7 @@ Public Module Ui
                                      Try
                                          resultado = Seguridad.Autorizar(txt1.Text, txt2.Text, accion)
                                          f.DialogResult = System.Windows.Forms.DialogResult.OK
-                                     Catch ex As Exception When TypeOf ex Is UnauthorizedAccessException OrElse TypeOf ex Is MySql.Data.MySqlClient.MySqlException
+                                     Catch ex As Exception When TypeOf ex Is UnauthorizedAccessException OrElse TypeOf ex Is MySqlConnector.MySqlException
                                          lblError.Text = BD.MensajeError(ex)
                                          txt2.Clear()
                                          txt2.Focus()

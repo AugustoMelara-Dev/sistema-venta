@@ -2,7 +2,7 @@ Imports System.Globalization
 Imports System.IO
 Imports System.IO.Compression
 Imports System.Xml
-Imports MySql.Data.MySqlClient
+Imports MySqlConnector
 
 ''' <summary>Lo que un producto tiene además de los datos básicos.</summary>
 Public Class OpcionesProducto

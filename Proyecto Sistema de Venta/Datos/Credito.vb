@@ -1,4 +1,4 @@
-Imports MySql.Data.MySqlClient
+Imports MySqlConnector
 
 ''' <summary>
 ''' Crédito a clientes. Cada cliente tiene un límite (0 = no compra al crédito) y una cuenta

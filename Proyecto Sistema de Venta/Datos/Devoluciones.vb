@@ -1,4 +1,4 @@
-Imports MySql.Data.MySqlClient
+Imports MySqlConnector
 
 ''' <summary>Producto que el cliente devuelve: una línea de la venta y cuántas unidades.</summary>
 Public Class LineaDevolucion

@@ -349,9 +349,9 @@ Public Class Configuracion
         Try
             Cursor = Cursors.WaitCursor
             Dim existe As Boolean
-            Using cn As New MySql.Data.MySqlClient.MySqlConnection(BD.CadenaConexion(False))
+            Using cn As New MySqlConnector.MySqlConnection(BD.CadenaConexion(False))
                 cn.Open()
-                Using cmd As New MySql.Data.MySqlClient.MySqlCommand("SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = @b", cn)
+                Using cmd As New MySqlConnector.MySqlCommand("SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = @b", cn)
                     cmd.Parameters.AddWithValue("@b", AppConfig.BdNombre)
                     existe = Convert.ToInt64(cmd.ExecuteScalar()) > 0
                 End Using

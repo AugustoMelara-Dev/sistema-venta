@@ -8,6 +8,17 @@ on:
 
 jobs:
   build:
+    # Las pruebas de base de datos corren en cuatro servidores: el MariaDB de XAMPP,
+    # un MariaDB nuevo y los dos MySQL que se usan hoy.
+    strategy:
+      fail-fast: false
+      matrix:
+        servidor:
+          - { distribucion: mariadb, version: "10.4" }
+          - { distribucion: mariadb, version: "11.4" }
+          - { distribucion: mysql, version: "8.0" }
+          - { distribucion: mysql, version: "8.4" }
+    name: Pruebas en ${{ matrix.servidor.distribucion }} ${{ matrix.servidor.version }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,13 +33,12 @@ jobs:
       - name: Compilar (Release)
         run: msbuild "Proyecto Sistema de Venta.sln" -restore /p:Configuration=Release /m /v:m
 
-      # MySQL real para las pruebas de base de datos (ventas, caja, concurrencia, copias).
-      # MariaDB 10.4, la que trae XAMPP. MySql.Data 6.10 no conecta con MariaDB 10.6+ ni con MySQL 8.
-      - name: Instalar MariaDB
+      # Servidor real para las pruebas de base de datos (ventas, caja, concurrencia, copias).
+      - name: Instalar ${{ matrix.servidor.distribucion }} ${{ matrix.servidor.version }}
         uses: shogo82148/actions-setup-mysql@v1
         with:
-          distribution: mariadb
-          mysql-version: "10.4"
+          distribution: ${{ matrix.servidor.distribucion }}
+          mysql-version: ${{ matrix.servidor.version }}
 
       # SISTEMAVENTA_PRUEBAS_EXIGIR=1: aquí, si no hay MySQL, las pruebas fallan en lugar de omitirse.
       - name: Pruebas
@@ -39,6 +49,7 @@ jobs:
         run: dotnet test Pruebas/Pruebas.vbproj -c Release --no-build
 
       - name: Publicar el programa compilado
+        if: matrix.servidor.distribucion == 'mariadb' && matrix.servidor.version == '10.4'
         uses: actions/upload-artifact@v4
         with:
           name: SistemaDeVenta-${{ github.sha }}

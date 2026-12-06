@@ -1,5 +1,5 @@
 ﻿Imports System.Security.Cryptography
-Imports MySql.Data.MySqlClient
+Imports MySqlConnector
 
 ''' <summary>Claves cifradas (PBKDF2) y datos del usuario que inició sesión.</summary>
 Public Module Seguridad

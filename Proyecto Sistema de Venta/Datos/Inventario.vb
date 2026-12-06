@@ -1,4 +1,4 @@
-﻿Imports MySql.Data.MySqlClient
+﻿Imports MySqlConnector
 
 ''' <summary>Entradas de mercadería y ajustes de stock, siempre anotados en el kardex.</summary>
 Public Module Inventario

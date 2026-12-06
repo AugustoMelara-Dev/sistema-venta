@@ -1,4 +1,4 @@
-Imports MySql.Data.MySqlClient
+Imports MySqlConnector
 
 ''' <summary>Resumen de dinero de un turno de caja.</summary>
 Public Class ResumenTurno

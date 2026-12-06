@@ -1,7 +1,7 @@
 ﻿Imports System.IO
 Imports System.Reflection
 Imports System.Text.RegularExpressions
-Imports MySql.Data.MySqlClient
+Imports MySqlConnector
 
 ''' <summary>
 ''' Acceso a la base de datos MySQL. Todas las pantallas usan estas funciones,
@@ -24,6 +24,9 @@ Public Module BD
             Case "ninguno" : b.SslMode = MySqlSslMode.None
             Case Else : b.SslMode = MySqlSslMode.Preferred
         End Select
+        ' MySQL 8 sin cifrado necesita pedir la llave pública del servidor para mandar la contraseña
+        ' (caching_sha2_password). Con "requerido" siempre hay cifrado y no hace falta.
+        b.AllowPublicKeyRetrieval = AppConfig.BdCifrado <> "requerido"
         b.ConnectionTimeout = 8
         Return b.ConnectionString
     End Function
@@ -120,7 +123,7 @@ Public Module BD
                 Case 1213, 1205
                     Registrar(ex)
                     Return "Otra caja estaba guardando lo mismo en ese momento. Intente de nuevo."
-                Case 1042, 1045, 0
+                Case 1042, 1045, 0, 2002, 2003, 2006, 2013
                     Registrar(ex)
                     Return SinConexion
             End Select
@@ -1054,11 +1057,9 @@ Public Module BD
                 If Convert.ToInt64(cmd.ExecuteScalar()) > 0 Then Return False
             End Using
             ' nombreBd ya se validó en AsegurarEsquema (solo letras, números y guion bajo).
-            ' En MySQL 8 el método de fábrica (caching_sha2_password) no lo entiende la conexión que usa
-            ' el programa (MySql.Data 6.10): se pide mysql_native_password. MariaDB ya usa ese.
-            Dim metodo As String = If(cn.ServerVersion.IndexOf("MariaDB", StringComparison.OrdinalIgnoreCase) >= 0, "", "WITH mysql_native_password ")
+            ' Se usa el método de contraseña de fábrica del servidor (en MySQL 8, caching_sha2_password).
             For Each h As String In hosts
-                Using cmd As New MySqlCommand("CREATE USER '" & UsuarioPropio & "'@'" & h & "' IDENTIFIED " & metodo & "BY @p", cn)
+                Using cmd As New MySqlCommand("CREATE USER '" & UsuarioPropio & "'@'" & h & "' IDENTIFIED BY @p", cn)
                     cmd.Parameters.AddWithValue("@p", clave)
                     cmd.ExecuteNonQuery()
                 End Using

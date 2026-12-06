@@ -9,7 +9,7 @@ Para compilarlo desde el código, vea la [documentación técnica](arquitectura.
 | --- | --- |
 | Windows | 10 u 11 |
 | .NET Framework | 4.8.1 (ya viene en Windows 11; en Windows 10 se descarga de Microsoft) |
-| Servidor de datos | MariaDB 10.3 a 10.5 (lo más simple es [XAMPP](https://www.apachefriends.org/), que trae la 10.4) o MySQL 5.7. MariaDB 10.6 o más nueva y MySQL 8 todavía no sirven: la conexión que usa el programa (MySql.Data 6.10) no los entiende; cambiarla está pendiente. |
+| Servidor de datos | MariaDB 10.3 o más nueva (lo más simple es [XAMPP](https://www.apachefriends.org/), que trae la 10.4) o MySQL 5.7 o más nuevo. Se prueba en MariaDB 10.4 y 11.4 y en MySQL 8.0 y 8.4. |
 | Impresora de tickets (opcional) | Térmica de 58 u 80 mm compatible con ESC/POS (Epson, Xprinter, 3nStar, Bixolon…), o cualquier impresora de Windows |
 | Lector de códigos (opcional) | Cualquier lector USB que funcione como teclado, o un celular con cámara |
 

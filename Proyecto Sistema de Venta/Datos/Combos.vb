@@ -1,4 +1,4 @@
-Imports MySql.Data.MySqlClient
+Imports MySqlConnector
 
 ''' <summary>
 ''' Combos: un producto sin stock propio (por ejemplo "Combo escolar") que al venderse descuenta

@@ -1,4 +1,4 @@
-Imports MySql.Data.MySqlClient
+Imports MySqlConnector
 
 ''' <summary>Un producto comprado: cuántas unidades y a qué costo cada una (sin ISV).</summary>
 Public Class LineaCompra

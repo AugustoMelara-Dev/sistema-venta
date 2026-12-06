@@ -135,13 +135,13 @@ Public Module Util
     ''' </summary>
     Public Function GuardarCsvConsulta(sql As String, archivo As String, ParamArray parametros() As Object) As Integer
         Dim filas As Integer = 0
-        Using cn As MySql.Data.MySqlClient.MySqlConnection = BD.Abrir()
-            Using cmd As New MySql.Data.MySqlClient.MySqlCommand(sql, cn)
+        Using cn As MySqlConnector.MySqlConnection = BD.Abrir()
+            Using cmd As New MySqlConnector.MySqlCommand(sql, cn)
                 cmd.CommandTimeout = 600
                 For i As Integer = 0 To parametros.Length - 2 Step 2
                     cmd.Parameters.AddWithValue(Convert.ToString(parametros(i)), parametros(i + 1))
                 Next
-                Using r As MySql.Data.MySqlClient.MySqlDataReader = cmd.ExecuteReader()
+                Using r As MySqlConnector.MySqlDataReader = cmd.ExecuteReader()
                     Using w As New StreamWriter(archivo, False, New UTF8Encoding(True))
                         Dim nombres As New List(Of String)
                         For c As Integer = 0 To r.FieldCount - 1

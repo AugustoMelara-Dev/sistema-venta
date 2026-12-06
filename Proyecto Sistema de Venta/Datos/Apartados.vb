@@ -1,4 +1,4 @@
-Imports MySql.Data.MySqlClient
+Imports MySqlConnector
 
 ''' <summary>Una cotización guardada: productos con sus precios del día y hasta cuándo vale.</summary>
 Public Class Cotizacion
