@@ -205,6 +205,10 @@ Public Class PantallaInicio
             End If
             ' Copias de seguridad: sin copias, una copia vieja o una prueba fallida se ven aquí en rojo.
             If Seguridad.EsAdministrador Then avisos.AddRange(Respaldo.Avisos())
+            Dim nueva As VersionDisponible = Actualizaciones.Disponible
+            If Seguridad.EsAdministrador AndAlso nueva IsNot Nothing Then
+                avisos.Add("Hay una versión nueva del programa (" & nueva.Version.ToString(3) & "): presione F1 → Buscar actualizaciones.")
+            End If
             ' Lotes vencidos o por vencer (ver Inventario > Por vencer…).
             If Seguridad.Puede(Permiso.Inventario) Then
                 Dim porVencer As DataTable = Lotes.PorVencer()

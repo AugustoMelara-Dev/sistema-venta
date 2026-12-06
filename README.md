@@ -15,7 +15,7 @@ Pensado para una tienda pequeña: se vende con lector de código de barras, se i
 | [Base de datos](docs/base-de-datos.md) | Diagrama, tablas y migraciones |
 | [Seguridad](docs/seguridad.md) | Permisos, contraseñas y modelo de amenazas |
 | [Facturación con CAI](docs/facturacion.md) | Facturas del SAR (Honduras): CAI, numeración, ISV 15/18 % y exentos |
-| [Pruebas](docs/pruebas.md) | Las 225 pruebas automáticas y cómo correrlas |
+| [Pruebas](docs/pruebas.md) | Las 229 pruebas automáticas y cómo correrlas |
 | [Cambios](CHANGELOG.md) | Qué cambió en cada versión |
 
 ## Capturas
@@ -105,12 +105,14 @@ Los permisos de cada rol se cambian en **Usuarios → Permisos por rol**.
 
 ## Descargar y probar
 
-1. Descargue el `.zip` de la última versión en **[Releases](../../releases)** y descomprímalo.
+1. Descargue el instalador `SistemaDeVenta-Setup-x.y.z.exe` de la última versión en **[Releases](../../releases)** y ábralo (se puede instalar sin permisos de administrador).
 2. Encienda MySQL (en XAMPP, botón **Start** de MySQL).
-3. Abra `Proyecto Sistema de Venta.exe`. El programa **crea la base `sistema_venta` y sus tablas** automáticamente.
+3. Abra **Sistema de Venta** desde el menú Inicio. El programa **crea la base `sistema_venta` y sus tablas** automáticamente.
    Si MySQL no usa `root` sin clave en `localhost:3306`, el inicio de sesión muestra el botón **Configurar conexión** (solo aparece cuando no hay conexión). Con el sistema funcionando, un administrador la cambia en **Configuración → Cambiar conexión**.
 4. La primera vez aparece **Primer uso**: elija el nombre y la contraseña (mínimo 8 caracteres) del administrador. Marque **Cargar productos y clientes de ejemplo** si quiere probar con datos de demostración.
 5. Entre con ese usuario. Los empleados se crean después en **Usuarios**.
+
+Las versiones nuevas se instalan desde el mismo programa: **F1 → Buscar actualizaciones…** baja el instalador de GitHub, comprueba su suma SHA-256 e instala sin perder datos ni configuración.
 
 ## Compilar desde el código
 
@@ -125,11 +127,11 @@ nuget restore "Proyecto Sistema de Venta.sln"
 msbuild "Proyecto Sistema de Venta.sln" /p:Configuration=Release
 ```
 
-El programa queda en `Proyecto Sistema de Venta/bin/Release/`. El flujo de GitHub Actions (`.github/workflows/build.yml`) hace la misma compilación y corre las pruebas en cada `push` a `main`.
+El programa queda en `Proyecto Sistema de Venta/bin/Release/`. El flujo de GitHub Actions (`.github/workflows/build.yml`) hace la misma compilación y corre las pruebas en cada `push` a `main`. El instalador se arma con Inno Setup (`installer/SistemaDeVenta.iss`); al subir una etiqueta `v*`, `release.yml` lo arma y lo deja en un borrador de Releases (vea [Instalador y versiones](docs/arquitectura.md#instalador-y-versiones)).
 
 ### Pruebas automáticas
 
-El proyecto `Pruebas/` (MSTest) tiene 225 pruebas:
+El proyecto `Pruebas/` (MSTest) tiene 229 pruebas:
 
 | Qué se prueba | Ejemplos |
 | --- | --- |
@@ -142,6 +144,7 @@ El proyecto `Pruebas/` (MSTest) tiene 225 pruebas:
 | **Ventas y caja** | cobrar dos veces la misma venta no la duplica; anular tras el cierre no cambia el corte y devuelve el efectivo en el turno abierto |
 | **Roles, cajas y devoluciones** | un cajero no ajusta stock ni anula, un supervisor autoriza con su PIN, la bitácora encadenada nota cambios y borrados, cada caja tiene su turno, las devoluciones parciales devuelven stock y efectivo y emiten nota de crédito con su propio rango |
 | **Excel** | el libro de ventas .xlsx tiene sus hojas, números y fechas reales y no ejecuta fórmulas |
+| **Actualización** | solo se baja de GitHub por https, se lee la versión y el instalador de la respuesta, no se ofrecen borradores y la suma SHA-256 se comprueba |
 | **Facturación** | números seguidos sin huecos con 12 cajas a la vez, una venta fallida no gasta número, CAI vencido o agotado rechaza la venta, anular marca la factura, restaurar una copia vieja no repite números, la factura cabe en 58 mm |
 | **Copias** | copiar y restaurar deja los datos iguales; un archivo ajeno se rechaza; se conservan solo las últimas N |
 

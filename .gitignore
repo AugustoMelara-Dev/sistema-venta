@@ -34,3 +34,6 @@ _antiguo_access/
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# Instalador generado (Inno Setup)
+installer/Output/

@@ -1,6 +1,6 @@
 # Pruebas
 
-El proyecto [`Pruebas/`](../Pruebas) usa MSTest y tiene **225 pruebas** en cinco archivos. Corren en cada `push` a `main` en GitHub Actions, contra un MySQL 8.0 real.
+El proyecto [`Pruebas/`](../Pruebas) usa MSTest y tiene **229 pruebas** en seis archivos. Corren en cada `push` a `main` en GitHub Actions, contra un MySQL 8.0 real.
 
 ## Cómo correrlas
 
@@ -240,11 +240,21 @@ Las pruebas de base de datos usan un MySQL real:
 | `UnLibroTieneSusHojasConNumerosYFechasDeVerdad` | el archivo tiene las partes que Excel pide, el XML es válido, los números y fechas no van como texto y un texto que parece fórmula no se ejecuta |
 | `ElPdf_TieneSuIndice_SusPaginas_YLosAcentos` | el PDF empieza y termina como debe, cada entrada del índice apunta a su objeto, la tabla larga sigue en otra página ("sigue" y "Página n de N"), acentos y eñes en Windows-1252, paréntesis y barras escapados, una sección vacía dice "Sin datos" y una tabla ancha va en hoja acostada con los textos recortados |
 
+### Actualización automática — `PruebasActualizaciones.vb`
+
+| Prueba | Comprueba que |
+| --- | --- |
+| `LasEtiquetasSeLeenComoVersiones` | `v1.3.0`, `1.3` y `V2.0.1-beta` se leen como versiones, lo que no es versión se descarta y 1.10 es más nueva que 1.9.9 |
+| `SoloSeBajaDeGitHubPorHttps` | solo se descarga por https de github.com, api.github.com o *.githubusercontent.com (no de un dominio que se le parezca ni por http) |
+| `LaRespuestaDeGitHub_DaVersionInstaladorYSuma` | de la respuesta de GitHub salen la versión, las notas, el instalador `…Setup….exe` y su archivo `.sha256` (o `SHA256SUMS.txt`); los borradores y las versiones de prueba no se ofrecen |
+| `LaSumaSeLeeYSeCompara` | la suma SHA-256 se lee sola o de una lista "suma  archivo", y la de un archivo conocido da el valor correcto |
+
 ## Qué no cubren las pruebas automáticas
 
 - Las pantallas (WinForms). Se revisan a mano, recorriendo cada pantalla con datos de demostración, también en modo de alto contraste.
 - La impresión física en una impresora térmica.
 - El lector con celular en un teléfono real.
+- El instalador y la actualización de punta a punta (bajar de GitHub, instalar en silencio y volver a abrir). Se prueban a mano con un borrador de versión.
 - Un corte de red real entre la caja y el servidor (se simula reintentando el cobro con el mismo `uid`).
 
 ## Agregar una prueba

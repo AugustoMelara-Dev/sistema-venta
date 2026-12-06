@@ -48,7 +48,7 @@ Para instalarlo, vea la [guía de instalación](instalacion.md).
 - **Abajo a la izquierda:** el usuario que inició sesión, su rol y **Cerrar sesión**.
 - **Barra inferior:** qué caja es esta computadora y si está abierta, si hay impresora de tickets, si el lector con celular está encendido y si quedaron **comprobantes sin imprimir** (haga clic en el aviso para imprimirlos).
 
-Todo se puede usar con el teclado: Tab avanza entre campos y botones, Enter confirma y Esc cierra los diálogos. **Ctrl+1** a **Ctrl+9** abren las pantallas del menú en orden. **F1** (o un clic en el nombre del negocio, arriba del menú) abre **Acerca del sistema**, con la versión y el botón **Guardar diagnóstico…**: guarda un archivo `.zip` (sin contraseñas ni ventas) para mandarlo a quien le da soporte. El botón **«** arriba del menú lo pliega a solo íconos (para ganar espacio en pantallas chicas); **»** lo vuelve a abrir.
+Todo se puede usar con el teclado: Tab avanza entre campos y botones, Enter confirma y Esc cierra los diálogos. **Ctrl+1** a **Ctrl+9** abren las pantallas del menú en orden. **F1** (o un clic en el nombre del negocio, arriba del menú) abre **Acerca del sistema**, con la versión y el botón **Guardar diagnóstico…**: guarda un archivo `.zip` (sin contraseñas ni ventas) para mandarlo a quien le da soporte. El administrador ve además **Buscar actualizaciones…**, que baja e instala la versión nueva (vea [Actualizar a una versión nueva](instalacion.md#actualizar-a-una-versión-nueva)). El botón **«** arriba del menú lo pliega a solo íconos (para ganar espacio en pantallas chicas); **»** lo vuelve a abrir.
 
 ## El día de trabajo, paso a paso
 

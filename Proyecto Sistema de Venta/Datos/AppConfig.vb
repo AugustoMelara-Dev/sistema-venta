@@ -308,6 +308,17 @@ Public NotInheritable Class AppConfig
         End Set
     End Property
 
+    ' -------------------------------------------------------------- Actualizaciones
+    ''' <summary>Si al abrir el programa se pregunta a GitHub si hay una versión nueva (actualizaciones.buscar=0 lo apaga).</summary>
+    Public Shared Property BuscarActualizaciones As Boolean
+        Get
+            Return Leer("actualizaciones.buscar", "1") <> "0"
+        End Get
+        Set(value As Boolean)
+            Escribir("actualizaciones.buscar", If(value, "1", "0"))
+        End Set
+    End Property
+
     ' -------------------------------------------------------------- Impresora
     Public Shared Property ImpresoraNombre As String
         Get

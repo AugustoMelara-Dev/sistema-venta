@@ -4,6 +4,14 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 
 ## [Sin publicar]
 
+### Instalador y actualización automática
+
+- **Instalador** `SistemaDeVenta-Setup-x.y.z.exe` (Inno Setup, `installer/SistemaDeVenta.iss`): se instala solo para el usuario (sin permisos de administrador) o para todos, crea los accesos directos, revisa que esté .NET Framework 4.8.1 y no toca la base, `config.ini` ni las copias al actualizar o desinstalar.
+- **Buscar actualizaciones…** en **Acerca del sistema (F1)**, solo para el administrador: pregunta a GitHub por la última versión, muestra sus notas, baja el instalador, comprueba su suma SHA-256 (si no coincide, lo borra) y lo instala en silencio sobre la misma carpeta; el programa se vuelve a abrir solo. Al abrir el programa se busca en segundo plano y **Inicio** avisa si hay una versión nueva (`actualizaciones.buscar=0` lo apaga).
+- `release.yml`: al subir una etiqueta `v*`, GitHub compila, prueba, revisa que la etiqueta coincida con la versión del programa y deja el instalador y su `.sha256` en un **borrador** de la versión; nadie lo recibe hasta publicarlo.
+- 4 pruebas nuevas (229 en total).
+- Pendiente: firmar el instalador (hace falta un certificado de firma de código).
+
 ### Reportes en PDF
 
 - **Historial de ventas → Exportar**: las ventas de la lista y los reportes (utilidad, inventario a costo, cajeros, compras, cuentas, salidas de caja, auditoría) también se guardan en PDF, listos para imprimir o mandar. **Facturación → Exportar…** guarda el libro de ventas, el resumen del ISV y la numeración en PDF.
