@@ -4,11 +4,15 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 
 ## [Sin publicar]
 
+### Licencia y nombre
+
+- El programa deja de ser de código abierto: la licencia MIT se reemplaza por una propietaria (Copyright (c) 2026 Augusto Melara. Todos los derechos reservados.). Las versiones publicadas antes (1.0.0 a 1.4.0) siguen bajo la licencia MIT con la que salieron.
+- El nombre del producto es **Sistema de Venta** en el programa (título y producto del ensamblado) y en el instalador. El archivo del programa sigue llamándose `Proyecto Sistema de Venta.exe` para no romper accesos directos ni la actualización.
+
 ### Privacidad y firma de código
 
 - El instalador muestra la [política de privacidad](docs/privacidad.txt) antes de instalar y tiene la casilla **Buscar versiones nuevas al abrir el programa**; si se desmarca, el programa no pregunta a GitHub al abrir (igual que `actualizaciones.buscar=0`). La búsqueda a mano desde F1 sigue disponible.
-- `release.yml` firma el programa y el instalador con SignPath cuando el repositorio tiene configurada la firma; sin ella, la versión sale sin firmar como antes. La suma SHA-256 se calcula sobre el instalador ya firmado.
-- Nueva [política de firma de código](docs/firma-de-codigo.md), enlazada desde el README y desde las notas de cada versión.
+- `release.yml` firma el programa, el instalador y el desinstalador con signtool cuando el repositorio tiene los secretos `CODESIGN_CERT` y `CODESIGN_PASSWORD`; sin ellos, la versión sale sin firmar como antes. La suma SHA-256 se calcula al final, sobre el instalador ya firmado.
 
 ## [1.4.0] — 2026-12-05
 

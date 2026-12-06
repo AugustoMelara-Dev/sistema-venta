@@ -13,6 +13,9 @@ permissions:
 jobs:
   instalador:
     runs-on: windows-latest
+    env:
+      # "true" solo si el repositorio tiene los dos secretos de la firma de código.
+      FIRMAR: ${{ secrets.CODESIGN_CERT != '' && secrets.CODESIGN_PASSWORD != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -51,38 +54,42 @@ jobs:
           SISTEMAVENTA_PRUEBAS_USUARIO: "root"
         run: dotnet test Pruebas/Pruebas.vbproj -c Release --no-build
 
-      # Firma con SignPath (docs/firma-de-codigo.md). Se activa sola cuando el repositorio tiene la
-      # variable SIGNPATH_ORGANIZATION_ID y el secreto SIGNPATH_API_TOKEN; sin ellos sale sin firmar.
-      # Cada firma la aprueba a mano un aprobador en SignPath (la acción espera hasta 1 hora).
-      - name: "Firma 1/2: subir el programa para firmar"
-        id: programa
-        if: vars.SIGNPATH_ORGANIZATION_ID != ''
-        uses: actions/upload-artifact@v4
-        with:
-          name: programa-sin-firmar
-          path: Proyecto Sistema de Venta/bin/Release/Proyecto Sistema de Venta.exe
-          if-no-files-found: error
+      # Firma de código (opcional). Solo corre si el repositorio tiene los secretos CODESIGN_CERT
+      # (el certificado .pfx en base64) y CODESIGN_PASSWORD (su clave). Sin ellos, sale sin firmar.
+      # Se firma el programa con signtool y, a través de Inno Setup, el instalador y el desinstalador.
+      - name: "Firma: cargar el certificado"
+        if: env.FIRMAR == 'true'
+        shell: pwsh
+        env:
+          CODESIGN_CERT: ${{ secrets.CODESIGN_CERT }}
+          CODESIGN_PASSWORD: ${{ secrets.CODESIGN_PASSWORD }}
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP "firma.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:CODESIGN_CERT))
+          $X = [System.Security.Cryptography.X509Certificates.X509Certificate2Collection]::new()
+          $X.Import($pfx, $env:CODESIGN_PASSWORD, [System.Security.Cryptography.X509Certificates.X509KeyStorageFlags]"PersistKeySet,UserKeySet")
+          Remove-Item $pfx
+          $cert = $X | Where-Object HasPrivateKey | Select-Object -First 1
+          if (-not $cert) { throw "CODESIGN_CERT no trae la clave privada." }
+          $mio = [System.Security.Cryptography.X509Certificates.X509Store]::new("My", "CurrentUser")
+          $mio.Open("ReadWrite"); $mio.Add($cert); $mio.Close()
+          # Los certificados intermedios, para que la firma lleve la cadena completa.
+          $ca = [System.Security.Cryptography.X509Certificates.X509Store]::new("CA", "CurrentUser")
+          $ca.Open("ReadWrite"); $X | Where-Object { -not $_.HasPrivateKey } | ForEach-Object { $ca.Add($_) }; $ca.Close()
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" |
+            Sort-Object { [Version]$_.Directory.Parent.Name } -Descending | Select-Object -First 1
+          if (-not $signtool) { throw "No se encontró signtool.exe." }
+          "SIGNTOOL=$($signtool.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "FIRMA_HUELLA=$($cert.Thumbprint)" | Out-File -FilePath $env:GITHUB_ENV -Append
 
-      - name: "Firma 1/2: firmar el programa en SignPath"
-        if: vars.SIGNPATH_ORGANIZATION_ID != ''
-        uses: signpath/github-action-submit-signing-request@v2
-        with:
-          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
-          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'sistema-venta-pos' }}
-          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
-          artifact-configuration-slug: programa
-          github-artifact-id: ${{ steps.programa.outputs.artifact-id }}
-          wait-for-completion-timeout-in-seconds: "3600"
-          output-artifact-directory: firmado/programa
-
-      - name: "Firma 1/2: usar el programa firmado"
-        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+      - name: "Firma: firmar el programa"
+        if: env.FIRMAR == 'true'
         shell: pwsh
         run: |
-          $exe = "firmado/programa/Proyecto Sistema de Venta.exe"
-          if ((Get-AuthenticodeSignature $exe).Status -ne "Valid") { throw "El programa no volvió firmado." }
-          Copy-Item $exe "Proyecto Sistema de Venta/bin/Release/" -Force
+          $exe = "Proyecto Sistema de Venta/bin/Release/Proyecto Sistema de Venta.exe"
+          & $env:SIGNTOOL sign /sha1 $env:FIRMA_HUELLA /s My /fd sha256 /tr http://timestamp.digicert.com /td sha256 /d "Sistema de Venta" $exe
+          if ($LASTEXITCODE -ne 0) { throw "signtool no pudo firmar el programa." }
+          if ((Get-AuthenticodeSignature $exe).Status -ne "Valid") { throw "La firma del programa no es válida." }
 
       - name: Instalar Inno Setup
         run: choco install innosetup -y --no-progress
@@ -90,38 +97,30 @@ jobs:
       - name: Armar el instalador
         shell: pwsh
         run: |
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer\SistemaDeVenta.iss
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if ($env:FIRMAR -eq "true") {
+            # $q y $f los reemplaza Inno Setup (comilla y archivo a firmar).
+            $firma = '$q' + $env:SIGNTOOL + '$q sign /sha1 ' + $env:FIRMA_HUELLA +
+                     ' /s My /fd sha256 /tr http://timestamp.digicert.com /td sha256 /d $qSistema de Venta$q $f'
+            & $iscc /DFirmar "/Sfirma=$firma" installer\SistemaDeVenta.iss
+          } else {
+            & $iscc installer\SistemaDeVenta.iss
+          }
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup falló" }
+          if ($env:FIRMAR -eq "true" -and (Get-AuthenticodeSignature "installer\Output\SistemaDeVenta-Setup-$env:VERSION.exe").Status -ne "Valid") {
+            throw "La firma del instalador no es válida."
+          }
 
-      - name: "Firma 2/2: subir el instalador para firmar"
-        id: instalador
-        if: vars.SIGNPATH_ORGANIZATION_ID != ''
-        uses: actions/upload-artifact@v4
-        with:
-          name: instalador-sin-firmar
-          path: installer/Output/SistemaDeVenta-Setup-${{ env.VERSION }}.exe
-          if-no-files-found: error
-
-      - name: "Firma 2/2: firmar el instalador en SignPath"
-        if: vars.SIGNPATH_ORGANIZATION_ID != ''
-        uses: signpath/github-action-submit-signing-request@v2
-        with:
-          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
-          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'sistema-venta-pos' }}
-          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
-          artifact-configuration-slug: instalador
-          github-artifact-id: ${{ steps.instalador.outputs.artifact-id }}
-          wait-for-completion-timeout-in-seconds: "3600"
-          output-artifact-directory: firmado/instalador
-
-      - name: "Firma 2/2: usar el instalador firmado"
-        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+      - name: "Firma: quitar el certificado del equipo"
+        if: always() && env.FIRMAR == 'true'
         shell: pwsh
         run: |
-          $setup = "firmado/instalador/SistemaDeVenta-Setup-$env:VERSION.exe"
-          if ((Get-AuthenticodeSignature $setup).Status -ne "Valid") { throw "El instalador no volvió firmado." }
-          Copy-Item $setup installer/Output/ -Force
+          if ($env:FIRMA_HUELLA) {
+            $mio = [System.Security.Cryptography.X509Certificates.X509Store]::new("My", "CurrentUser")
+            $mio.Open("ReadWrite")
+            $mio.Certificates | Where-Object Thumbprint -eq $env:FIRMA_HUELLA | ForEach-Object { $mio.Remove($_) }
+            $mio.Close()
+          }
 
       - name: Suma SHA-256 del instalador
         shell: pwsh
@@ -146,7 +145,7 @@ jobs:
           }
           if ($seccion.Count -eq 0) { $seccion.Add("Ver CHANGELOG.md.") }
           $seccion.Add("")
-          $seccion.Add("[Code signing policy](https://github.com/${{ github.repository }}/blob/main/docs/firma-de-codigo.md) · [Privacidad](https://github.com/${{ github.repository }}/blob/main/docs/privacidad.txt)")
+          $seccion.Add("[Privacidad](https://github.com/${{ github.repository }}/blob/main/docs/privacidad.txt)")
           ($seccion -join "`n").Trim() | Out-File notas.md -Encoding utf8
           gh release view $tag 2>$null | Out-Null
           if ($LASTEXITCODE -eq 0) {

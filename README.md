@@ -182,8 +182,4 @@ La base de datos se actualiza sola: al iniciar, `BD.AsegurarEsquema` crea las ta
 
 ## Licencia
 
-[MIT](LICENSE).
-
-## Code signing policy
-
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). Detalles en la [política de firma de código](docs/firma-de-codigo.md) (la firma empieza cuando SignPath apruebe el proyecto).
+Software propietario. Copyright (c) 2026 Augusto Melara. Todos los derechos reservados. Vea [LICENSE](LICENSE).

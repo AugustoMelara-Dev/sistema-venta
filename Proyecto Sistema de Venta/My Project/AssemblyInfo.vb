@@ -8,11 +8,11 @@ Imports System.Runtime.InteropServices
 
 ' Revisar los valores de los atributos del ensamblado
 
-<Assembly: AssemblyTitle("Proyecto Sistema de Venta")> 
+<Assembly: AssemblyTitle("Sistema de Venta")> 
 <Assembly: AssemblyDescription("")> 
 <Assembly: AssemblyCompany("")> 
-<Assembly: AssemblyProduct("Proyecto Sistema de Venta")> 
-<Assembly: AssemblyCopyright("Copyright ©  2024")> 
+<Assembly: AssemblyProduct("Sistema de Venta")> 
+<Assembly: AssemblyCopyright("Copyright (c) 2026 Augusto Melara. Todos los derechos reservados.")> 
 <Assembly: AssemblyTrademark("")> 
 
 <Assembly: ComVisible(False)>
