@@ -1,6 +1,6 @@
 # Pruebas
 
-El proyecto [`Pruebas/`](../Pruebas) usa MSTest y tiene **229 pruebas** en seis archivos. Corren en cada `push` a `main` en GitHub Actions, contra un MySQL 8.0 real.
+El proyecto [`Pruebas/`](../Pruebas) usa MSTest y tiene **229 pruebas** en seis archivos. Corren en cada `push` a `main` en GitHub Actions, contra un MariaDB 10.11 real (el mismo servidor que trae XAMPP).
 
 ## Cómo correrlas
 
@@ -29,7 +29,7 @@ Las pruebas de base de datos usan un MySQL real:
 | `SISTEMAVENTA_PRUEBAS_EXIGIR` | vacía; con `1`, si no hay MySQL las pruebas **fallan** en lugar de omitirse |
 
 - **Sin MySQL**, esas pruebas quedan como *omitidas*, no como fallidas, salvo con `SISTEMAVENTA_PRUEBAS_EXIGIR=1`.
-- **En GitHub Actions** el flujo instala MySQL 8.0 (`shogo82148/actions-setup-mysql`) y corre con `SISTEMAVENTA_PRUEBAS_EXIGIR=1`: una falla de conexión rompe la compilación en lugar de pasar desapercibida.
+- **En GitHub Actions** el flujo instala MariaDB 10.11 (`shogo82148/actions-setup-mysql`) y corre con `SISTEMAVENTA_PRUEBAS_EXIGIR=1`: una falla de conexión rompe la compilación en lugar de pasar desapercibida.
 
 ## Qué se prueba
 

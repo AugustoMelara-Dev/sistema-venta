@@ -9,7 +9,7 @@ Para compilarlo desde el código, vea la [documentación técnica](arquitectura.
 | --- | --- |
 | Windows | 10 u 11 |
 | .NET Framework | 4.8.1 (ya viene en Windows 11; en Windows 10 se descarga de Microsoft) |
-| Servidor de datos | MariaDB 10.3 o superior (lo más simple es [XAMPP](https://www.apachefriends.org/)), o MySQL 5.7 u 8.0 (MySQL 8.0 necesita un ajuste: vea [Solución de problemas](#solución-de-problemas)). MySQL 8.4 y 9 no sirven todavía. |
+| Servidor de datos | MariaDB 10.3 o superior (lo más simple es [XAMPP](https://www.apachefriends.org/)), o MySQL 5.7. MySQL 8 todavía no sirve (la conexión que usa el programa no lo entiende; cambiarla está pendiente). |
 | Impresora de tickets (opcional) | Térmica de 58 u 80 mm compatible con ESC/POS (Epson, Xprinter, 3nStar, Bixolon…), o cualquier impresora de Windows |
 | Lector de códigos (opcional) | Cualquier lector USB que funcione como teclado, o un celular con cámara |
 
@@ -165,4 +165,3 @@ La configuración (`config.ini`), la base de datos y las copias no se tocan al a
 | El ticket sale cortado o desalineado | Ancho de papel incorrecto | Elija 58 u 80 mm según el rollo. |
 | El celular no abre la página | Distinta red, firewall o red equivocada | Misma WiFi; permita el programa en el firewall; si la computadora tiene varias redes, elija la correcta en **Red**. |
 | Mensaje "Ocurrió un problema inesperado" | Error no previsto | Revise `errores.log` en `%AppData%\SistemaVentaPcPlanet\`. |
-| Con MySQL 8 no conecta y el registro dice "The given key was not present in the dictionary" o "caching_sha2_password" | La conexión de MySQL que usa el programa no conoce la intercalación ni el método de contraseña que MySQL 8 trae de fábrica | En el `my.ini` del servidor, en `[mysqld]`, agregue `character-set-server=utf8mb4`, `collation-server=utf8mb4_general_ci` y `default-authentication-plugin=mysql_native_password`, reinicie MySQL y vuelva a poner la contraseña de `root` (`ALTER USER 'root'@'localhost' IDENTIFIED WITH mysql_native_password BY '…'`). MySQL 8.4 y 9 ya no lo permiten: use MySQL 8.0 o MariaDB. Con MariaDB (XAMPP) no pasa. |

@@ -76,7 +76,7 @@ Proyecto Sistema de Venta.sln
 ├─ Pruebas/                         MSTest (229 pruebas)
 ├─ installer/SistemaDeVenta.iss     Instalador (Inno Setup 6)
 └─ .github/workflows/
-   ├─ build.yml                     Compila y prueba con MySQL 8.0 en cada push a main
+   ├─ build.yml                     Compila y prueba con MariaDB 10.11 en cada push a main
    └─ release.yml                   Al subir una etiqueta v*: prueba, arma el instalador y lo deja en un borrador de Releases
 ```
 
