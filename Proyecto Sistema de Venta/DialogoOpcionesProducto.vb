@@ -62,7 +62,7 @@ Public Module DialogoOpcionesProducto
             tabla.Controls.Add(lblCodigos, 0, 6) : tabla.SetColumnSpan(lblCodigos, 2)
             tabla.Controls.Add(txtCodigos, 0, 7) : tabla.SetColumnSpan(txtCodigos, 2)
             tabla.Controls.Add(chkLotes, 0, 8) : tabla.SetColumnSpan(chkLotes, 2)
-            Dim lblCombo As Label = Ui.Etiqueta("Si es un combo: productos que lleva (código y cantidad por renglón, por ejemplo: AC001 2)", True, 9.0F)
+            Dim lblCombo As Label = Ui.Etiqueta("Si es un combo o una receta: productos que lleva (código y cantidad por renglón, por ejemplo: AC001 2 o CARNE 0.150)", True, 9.0F)
             tabla.Controls.Add(lblCombo, 0, 9) : tabla.SetColumnSpan(lblCombo, 2)
             tabla.Controls.Add(txtCombo, 0, 10) : tabla.SetColumnSpan(txtCombo, 2)
             For Each fila As Single In {50.0F, 24.0F, 34.0F, 36.0F, 24.0F, 34.0F, 24.0F, 80.0F, 36.0F, 40.0F}

@@ -172,6 +172,9 @@ Public Module Fiscal
                             "UPDATE productos SET precio = ROUND(precio " & factor & ", 2), " &
                             "precio_mayoreo = IF(precio_mayoreo IS NULL, NULL, ROUND(precio_mayoreo " & factor & ", 2)) WHERE impuesto = @i",
                             "@t", par.Value, "@i", par.Key)
+                        BD.EjecutarEn(cn, tx,
+                            "UPDATE precios_lista l JOIN productos p ON p.codigo = l.producto_codigo SET l.precio = ROUND(l.precio " & factor & ", 2) WHERE p.impuesto = @i",
+                            "@t", par.Value, "@i", par.Key)
                     Next
                     BD.EjecutarEn(cn, tx, "INSERT INTO ajustes (clave, valor) VALUES (@c, @v) ON DUPLICATE KEY UPDATE valor = VALUES(valor)",
                                   "@c", ClavePreciosConIsv, "@v", If(incluir, "1", "0"))

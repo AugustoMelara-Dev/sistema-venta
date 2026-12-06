@@ -349,12 +349,31 @@ Public Module BD
 
     ''' <summary>
     ''' Versión 14: precios con ISV incluido (cada venta, cotización y apartado guarda con qué modo
-    ''' se calculó, así una devolución o una reimpresión da lo mismo aunque después se cambie).
+    ''' se calculó, así una devolución o una reimpresión da lo mismo aunque después se cambie) y
+    ''' listas de precio por cliente.
     ''' </summary>
     Private Sub MigrarVersion14(cn As MySqlConnection, nombreBd As String)
         For Each tabla As String In {"ventas", "cotizaciones", "apartados"}
             AsegurarColumna(cn, nombreBd, tabla, "precios_con_isv", "TINYINT(1) NOT NULL DEFAULT 0")
         Next
+        For Each sql As String In {
+            "CREATE TABLE IF NOT EXISTS listas_precio (" &
+            "  id INT AUTO_INCREMENT PRIMARY KEY," &
+            "  nombre VARCHAR(60) NOT NULL," &
+            "  porcentaje DECIMAL(5,2) NOT NULL DEFAULT 0," &
+            "  UNIQUE KEY ux_listas_nombre (nombre)" &
+            ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            "CREATE TABLE IF NOT EXISTS precios_lista (" &
+            "  lista_id INT NOT NULL," &
+            "  producto_codigo VARCHAR(30) NOT NULL," &
+            "  precio DECIMAL(12,2) NOT NULL," &
+            "  PRIMARY KEY (lista_id, producto_codigo)" &
+            ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"}
+            Using cmd As New MySqlCommand(sql, cn)
+                cmd.ExecuteNonQuery()
+            End Using
+        Next
+        AsegurarColumna(cn, nombreBd, "clientes", "lista_id", "INT NULL")
     End Sub
 
     ''' <summary>

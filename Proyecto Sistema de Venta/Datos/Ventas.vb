@@ -237,6 +237,8 @@ Public Module Ventas
                     t.PreciosConIsv = incluido
                     Dim tasaG, tasaE As Decimal
                     TasasEn(cn, tx, tasaG, tasaE)
+                    ' El cliente con lista de precio paga el precio de su lista.
+                    Dim listaId As Integer = ListasPrecio.DeClienteEn(cn, tx, clienteCodigo)
                     ' Costo de cada producto al momento de vender (para la utilidad).
                     Dim costos As New Dictionary(Of String, Decimal)(StringComparer.OrdinalIgnoreCase)
                     Dim rebajas As New List(Of String)()
@@ -252,7 +254,7 @@ Public Module Ventas
                             Throw New ArgumentException("""" & l.Descripcion & """ se vende por unidades enteras: la cantidad no puede llevar decimales.")
                         End If
                         ' El precio por mayor corresponde desde cierta cantidad: lo decide el servidor.
-                        Dim precio As Decimal = If(apartado IsNot Nothing, apartado(l.Codigo).Precio, Catalogo.PrecioPara(p.Rows(0), l.Cantidad))
+                        Dim precio As Decimal = If(apartado IsNot Nothing, apartado(l.Codigo).Precio, Catalogo.PrecioParaEn(cn, tx, p.Rows(0), l.Codigo, listaId, l.Cantidad))
                         ' Un renglón con precio rebajado trae su precio de lista: ese es el que se compara.
                         If l.PrecioLista > 0D Then
                             If apartado IsNot Nothing Then Throw New InvalidOperationException("Un apartado se entrega con los precios con que se apartó.")
