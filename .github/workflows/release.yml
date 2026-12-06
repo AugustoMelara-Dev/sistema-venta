@@ -37,12 +37,12 @@ jobs:
           if ($programa -ne $etiqueta) { throw "La etiqueta dice $etiqueta pero el programa es $programa (cambie AssemblyVersion)." }
           "VERSION=$programa" | Out-File -FilePath $env:GITHUB_ENV -Append
 
-      # MariaDB, como el XAMPP de las tiendas. MySQL 8 todavía no sirve con MySql.Data 6.10.
+      # MariaDB 10.6, cerca del 10.4 que trae XAMPP. MySql.Data 6.10 no conecta con MariaDB 10.10+ ni con MySQL 8.
       - name: Instalar MariaDB
         uses: shogo82148/actions-setup-mysql@v1
         with:
           distribution: mariadb
-          mysql-version: "10.11"
+          mysql-version: "10.6"
 
       - name: Pruebas
         env:
