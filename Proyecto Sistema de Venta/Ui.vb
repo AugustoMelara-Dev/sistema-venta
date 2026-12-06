@@ -757,6 +757,80 @@ Public Module Ui
         Return True
     End Function
 
+    ''' <summary>
+    ''' Pide los números de serie o IMEI de las unidades de un producto (se escanean uno tras
+    ''' otro, cada uno en su renglón). Nothing si se cancela. "sugeridas" son los números que se
+    ''' pueden elegir (los disponibles al vender, los vendidos al devolver).
+    ''' </summary>
+    Public Function PedirSeries(propietario As IWin32Window, descripcion As String, cantidad As Integer,
+                                Optional sugeridas As IList(Of String) = Nothing, Optional yaEscritas As IList(Of String) = Nothing) As List(Of String)
+        Using f As New Form()
+            f.SuspendLayout()
+            f.Text = "Números de serie"
+            f.FormBorderStyle = FormBorderStyle.FixedDialog
+            f.MaximizeBox = False : f.MinimizeBox = False : f.ShowIcon = False : f.ShowInTaskbar = False
+            f.StartPosition = FormStartPosition.CenterParent
+            f.BackColor = Color.White
+            f.Font = New Font("Segoe UI", 10.0F)
+            f.Padding = New Padding(20, 16, 20, 14)
+            f.ClientSize = New Size(460, 420)
+            Dim ayuda As Label = Etiqueta("""" & descripcion & """ lleva número de serie o IMEI. Escanee o escriba el de cada unidad (" &
+                                          cantidad & "), uno por renglón." &
+                                          If(sugeridas IsNot Nothing AndAlso sugeridas.Count > 0, " Doble clic en la lista para tomar uno.", ""), True, 9.5F)
+            ayuda.Dock = DockStyle.Top : ayuda.Height = 64 : ayuda.TextAlign = ContentAlignment.TopLeft
+            Dim txt As New TextBox() With {.Multiline = True, .ScrollBars = ScrollBars.Vertical, .Dock = DockStyle.Fill, .AcceptsReturn = True,
+                                           .AccessibleName = "Números de serie", .Font = New Font("Consolas", 11.0F)}
+            If yaEscritas IsNot Nothing Then txt.Text = String.Join(Environment.NewLine, yaEscritas) & If(yaEscritas.Count > 0, Environment.NewLine, "")
+            Dim lista As New ListBox() With {.Dock = DockStyle.Right, .Width = 170, .IntegralHeight = False}
+            If sugeridas IsNot Nothing Then
+                For Each s As String In sugeridas
+                    lista.Items.Add(s)
+                Next
+            End If
+            lista.Visible = sugeridas IsNot Nothing AndAlso sugeridas.Count > 0
+            AddHandler lista.DoubleClick, Sub()
+                                              If lista.SelectedItem Is Nothing Then Return
+                                              Dim s As String = Convert.ToString(lista.SelectedItem)
+                                              If Not Series.Separar(txt.Text).Contains(s, StringComparer.OrdinalIgnoreCase) Then
+                                                  txt.AppendText(If(txt.Text = "" OrElse txt.Text.EndsWith(Environment.NewLine), "", Environment.NewLine) & s & Environment.NewLine)
+                                              End If
+                                          End Sub
+            Dim cuenta As Label = Etiqueta("", True, 9.5F)
+            cuenta.Dock = DockStyle.Bottom : cuenta.Height = 26
+            Dim aceptar As Button = Boton("Aceptar", EstiloBoton.Primario, 0, 120)
+            Dim cancelar As Button = Boton("Cancelar", EstiloBoton.Secundario, 0, 110)
+            cancelar.DialogResult = DialogResult.Cancel
+            aceptar.Margin = New Padding(0) : cancelar.Margin = New Padding(0, 0, 8, 0)
+            Dim botones As New FlowLayoutPanel() With {.Dock = DockStyle.Bottom, .Height = 50, .Padding = New Padding(0, 12, 0, 0), .FlowDirection = FlowDirection.RightToLeft}
+            botones.Controls.Add(aceptar) : botones.Controls.Add(cancelar)
+            f.CancelButton = cancelar
+            Dim contar As Action = Sub()
+                                       Dim n As Integer = Series.Separar(txt.Text).Count
+                                       cuenta.Text = n & " de " & cantidad
+                                       aceptar.Enabled = (n = cantidad)
+                                   End Sub
+            AddHandler txt.TextChanged, Sub() contar()
+            contar()
+            Dim resultado As List(Of String) = Nothing
+            AddHandler aceptar.Click, Sub()
+                                          resultado = Series.Separar(txt.Text)
+                                          f.DialogResult = DialogResult.OK
+                                      End Sub
+            f.Controls.Add(txt)
+            f.Controls.Add(lista)
+            f.Controls.Add(cuenta)
+            f.Controls.Add(botones)
+            f.Controls.Add(ayuda)
+            f.AutoScaleDimensions = New SizeF(96.0F, 96.0F)
+            f.AutoScaleMode = AutoScaleMode.Dpi
+            f.ResumeLayout(False)
+            Tema.Aplicar(f)
+            AddHandler f.Shown, Sub() txt.Focus()
+            If f.ShowDialog(propietario) <> DialogResult.OK Then Return Nothing
+            Return resultado
+        End Using
+    End Function
+
     Public Function PedirTexto(propietario As IWin32Window, titulo As String, mensaje As String, largoMaximo As Integer) As String
         Dim t As String = PedirCampo(propietario, titulo, mensaje, largoMaximo, False)
         Return If(t Is Nothing, Nothing, t.Trim())

@@ -186,7 +186,7 @@ Public Module Apartados
         Dim r As New List(Of LineaVenta)()
         For Each l In lista.OrderBy(Function(x) x.Key, StringComparer.Ordinal)
             Dim p As DataTable = BD.ConsultarEn(cn, tx,
-                "SELECT codigo, descripcion, precio, impuesto, activo, controla_stock, precio_mayoreo, mayoreo_desde, fraccionable FROM productos WHERE codigo = @c" &
+                "SELECT codigo, descripcion, precio, impuesto, activo, controla_stock, precio_mayoreo, mayoreo_desde, fraccionable, usa_series FROM productos WHERE codigo = @c" &
                 If(apartar, " FOR UPDATE", ""), "@c", l.Key)
             If p.Rows.Count = 0 OrElse Not Convert.ToBoolean(p.Rows(0)("activo")) Then
                 Throw New InvalidOperationException("El producto " & l.Key & " ya no existe o se dio de baja.")
@@ -198,6 +198,9 @@ Public Module Apartados
             Dim lv As New LineaVenta() With {
                 .Codigo = Convert.ToString(f("codigo")), .Descripcion = Convert.ToString(f("descripcion")), .Cantidad = l.Value,
                 .Precio = Catalogo.PrecioParaEn(cn, tx, f, Convert.ToString(f("codigo")), listaId, l.Value), .Impuesto = Impuestos.Normalizar(Convert.ToString(f("impuesto")))}
+            If apartar AndAlso Convert.ToBoolean(f("usa_series")) Then
+                Throw New InvalidOperationException("""" & lv.Descripcion & """ lleva número de serie: no se aparta (véndalo al entregarlo).")
+            End If
             If apartar AndAlso Convert.ToBoolean(f("controla_stock")) Then
                 If BD.EjecutarEn(cn, tx, "UPDATE productos SET stock = stock - @n WHERE codigo = @c AND stock >= @n", "@n", l.Value, "@c", lv.Codigo) = 0 Then
                     Throw New InvalidOperationException("No hay suficiente stock de """ & lv.Descripcion & """ para apartar " & Cantidades.Texto(l.Value) & ".")

@@ -395,11 +395,14 @@ Public Class PuntoDeVenta
         _carrito.Columns.Add("Unidad", GetType(String))
         ' Precio del producto sin la lista del cliente (para volver a calcular si cambia el cliente).
         _carrito.Columns.Add("PrecioBase", GetType(Decimal))
+        ' Productos con número de serie o IMEI: los números de las unidades vendidas (se piden al cobrar).
+        _carrito.Columns.Add("ConSerie", GetType(Boolean))
+        _carrito.Columns.Add("Series", GetType(String))
 
         DataGridView1.AutoGenerateColumns = True
         DataGridView1.DataSource = _carrito
         DataGridView1.Columns("Stock").Visible = False
-        For Each oculta As String In {"PrecioNormal", "PrecioMayoreo", "MayoreoDesde", "ControlaStock", "PrecioLista", "Fraccionable", "Unidad", "PrecioBase"}
+        For Each oculta As String In {"PrecioNormal", "PrecioMayoreo", "MayoreoDesde", "ControlaStock", "PrecioLista", "Fraccionable", "Unidad", "PrecioBase", "ConSerie", "Series"}
             DataGridView1.Columns(oculta).Visible = False
         Next
         DataGridView1.Columns("Impuesto").Visible = False
@@ -752,6 +755,7 @@ Public Class PuntoDeVenta
         fila("ControlaStock") = Convert.ToBoolean(p("controla_stock"))
         fila("Fraccionable") = Convert.ToBoolean(p("fraccionable"))
         fila("Unidad") = Convert.ToString(p("unidad"))
+        fila("ConSerie") = p.Table.Columns.Contains("usa_series") AndAlso Convert.ToBoolean(p("usa_series"))
         AplicarPrecio(fila)
     End Sub
 
@@ -1018,6 +1022,33 @@ Public Class PuntoDeVenta
     ''' <summary>Documento de exoneración del cliente elegido ("" = cobra con ISV).</summary>
     Private _exentoDocumento As String = ""
 
+    ''' <summary>
+    ''' Pide el número de serie o IMEI de cada unidad de los productos que lo llevan (se puede
+    ''' escanear o elegir de los que hay en la tienda). Devuelve False si el cajero cancela.
+    ''' </summary>
+    Private Function PedirSeriesDelCarrito() As Boolean
+        For Each f As DataRow In _carrito.Rows
+            If f.IsNull("ConSerie") OrElse Not Convert.ToBoolean(f("ConSerie")) Then Continue For
+            Dim cantidad As Integer = CInt(Convert.ToDecimal(f("Cantidad")))
+            Dim escritas As List(Of String) = Series.Separar(If(f.IsNull("Series"), "", Convert.ToString(f("Series"))))
+            If escritas.Count = cantidad Then Continue For
+            If escritas.Count > cantidad Then escritas = escritas.Take(cantidad).ToList()
+            Dim elegidas As List(Of String)
+            Try
+                elegidas = Ui.PedirSeries(Me, Convert.ToString(f("Producto")), cantidad, Series.Disponibles(Convert.ToString(f("Codigo"))), escritas)
+            Catch ex As Exception
+                Avisar(BD.MensajeError(ex), False)
+                Return False
+            End Try
+            If elegidas Is Nothing Then
+                Avisar("Falta el número de serie de " & Convert.ToString(f("Producto")) & ": no se cobró.", False)
+                Return False
+            End If
+            f("Series") = String.Join(vbCrLf, elegidas)
+        Next
+        Return True
+    End Function
+
     Private Function LineasDelCarrito() As List(Of LineaVenta)
         Dim lineas As New List(Of LineaVenta)()
         For Each f As DataRow In _carrito.Rows
@@ -1034,6 +1065,7 @@ Public Class PuntoDeVenta
                 If l.PrecioLista > 0D Then l.PrecioLista = TotalesVenta.PrecioSinIsv(l.PrecioLista, tipo, _tasaGeneral, _tasaEspecial)
             End If
             l.Impuesto = If(_exentoDocumento <> "", Impuestos.Exento, tipo)
+            If Not f.IsNull("Series") Then l.Series = Series.Separar(Convert.ToString(f("Series")))
             lineas.Add(l)
         Next
         Return lineas
@@ -1251,6 +1283,7 @@ Public Class PuntoDeVenta
         End If
 
         If Not CajaLista() Then Return
+        If Not PedirSeriesDelCarrito() Then Return
 
         Dim ticket As DatosTicket = ArmarTicket()
         btnCobrar.Enabled = False

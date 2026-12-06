@@ -58,6 +58,8 @@ Public Class PantallaInventario
         ajuste.Visible = Seguridad.Puede(Permiso.Inventario)
         Dim vencer As Button = Ui.Boton("Por vencer…", Ui.EstiloBoton.Secundario, 0, 130)
         AddHandler vencer.Click, AddressOf VerPorVencer
+        Dim btnSerie As Button = Ui.Boton("Series / IMEI…", Ui.EstiloBoton.Secundario, 0, 130)
+        AddHandler btnSerie.Click, AddressOf BuscarSerie
 
         Dim barra As New Panel()
         barra.Dock = DockStyle.Top
@@ -67,12 +69,13 @@ Public Class PantallaInventario
         izq.Controls.AddRange(_filtros)
         Dim der As New FlowLayoutPanel()
         der.Dock = DockStyle.Right
-        der.Width = 520
+        der.Width = 660
         der.FlowDirection = FlowDirection.RightToLeft
         der.WrapContents = False
         der.Controls.Add(entrada)
         der.Controls.Add(ajuste)
         der.Controls.Add(vencer)
+        der.Controls.Add(btnSerie)
         entrada.Margin = New Padding(0)
         barra.Controls.Add(izq)
         barra.Controls.Add(der)
@@ -265,7 +268,7 @@ Public Class PantallaInventario
     Private Sub RegistrarEntrada(sender As Object, e As EventArgs)
         Dim codigo As String = ProductoParaMover("registrar la entrada")
         If codigo Is Nothing Then Return
-        Dim datos As DataTable = BD.Consultar("SELECT descripcion, unidad, fraccionable, usa_lotes FROM productos WHERE codigo = @c", "@c", codigo)
+        Dim datos As DataTable = BD.Consultar("SELECT descripcion, unidad, fraccionable, usa_lotes, usa_series FROM productos WHERE codigo = @c", "@c", codigo)
         If datos.Rows.Count = 0 Then Return
         Dim descripcion As String = Convert.ToString(datos.Rows(0)("descripcion"))
         Dim unidad As String = Convert.ToString(datos.Rows(0)("unidad"))
@@ -282,13 +285,34 @@ Public Class PantallaInventario
         Dim lote As String = ""
         Dim vence As Date? = Nothing
         If Convert.ToBoolean(datos.Rows(0)("usa_lotes")) AndAlso Not Ui.PedirLote(Me, descripcion, lote, vence) Then Return
+        Dim numeros As List(Of String) = Nothing
+        If Convert.ToBoolean(datos.Rows(0)("usa_series")) Then
+            numeros = Ui.PedirSeries(Me, descripcion, CInt(cantidad.Value))
+            If numeros Is Nothing Then Return
+        End If
         Try
-            Dim nuevo As Decimal = Inventario.Mover(codigo, "Entrada", cantidad.Value, If(referencia = "", "Entrada de mercadería", referencia), lote, vence)
+            Dim nuevo As Decimal = Inventario.Mover(codigo, "Entrada", cantidad.Value, If(referencia = "", "Entrada de mercadería", referencia), lote, vence, numeros)
             CargarProductos(codigo)
             _resumen.Text = "Entrada registrada: +" & Cantidades.ConUnidad(cantidad.Value, unidad) & " de " & descripcion & ". Stock ahora: " & Cantidades.ConUnidad(nuevo, unidad) & "."
             _resumen.ForeColor = Tema.Exito
         Catch ex As Exception
             Util.Advertir(BD.MensajeError(ex), "Inventario")
+        End Try
+    End Sub
+
+    ''' <summary>Busca un número de serie o IMEI: de qué producto es, si se vendió, a quién y si sigue en garantía.</summary>
+    Private Sub BuscarSerie(sender As Object, e As EventArgs)
+        Dim texto As String = Ui.PedirTexto(Me, "Series / IMEI", "Número de serie o IMEI (o parte de él):", 60)
+        If String.IsNullOrWhiteSpace(texto) Then Return
+        Try
+            Dim t As DataTable = Series.Buscar(texto.Trim())
+            If t.Rows.Count = 0 Then
+                Util.Informar("No hay ningún número de serie o IMEI que contenga """ & texto.Trim() & """.", "Series / IMEI")
+                Return
+            End If
+            Ui.ElegirFila(Me, "Series / IMEI", "Números que contienen """ & texto.Trim() & """: producto, estado, venta y garantía.", t)
+        Catch ex As Exception
+            Util.Advertir(BD.MensajeError(ex), "Series / IMEI")
         End Try
     End Sub
 

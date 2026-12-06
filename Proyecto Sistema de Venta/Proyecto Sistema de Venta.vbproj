@@ -101,6 +101,7 @@
     <Compile Include="Datos\Bascula.vb" />
     <Compile Include="Datos\Combos.vb" />
     <Compile Include="Datos\ListasPrecio.vb" />
+    <Compile Include="Datos\Series.vb" />
     <Compile Include="Datos\Caja.vb" />
     <Compile Include="Datos\Fiscal.vb" />
     <Compile Include="Datos\Inventario.vb" />

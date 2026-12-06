@@ -2768,4 +2768,86 @@ Public Class PruebasBaseDeDatos
         Assert.AreEqual(7, Stock(pan))
     End Sub
 
+    ' ---------------- Números de serie e IMEI ----------------
+
+    Private Shared Function ConSeries(Optional garantiaMeses As Integer = 0) As String
+        Dim p As String = NuevoProducto(0, 5000D)
+        Catalogo.GuardarOpciones(p, New OpcionesProducto() With {.UsaSeries = True, .GarantiaMeses = garantiaMeses})
+        Return p
+    End Function
+
+    Private Shared Function EstadoSerie(codigo As String, serie As String) As String
+        Return Convert.ToString(BD.Escalar("SELECT estado FROM series WHERE producto_codigo = @c AND serie = @s", "@c", codigo, "@s", serie))
+    End Function
+
+    Private Shared Function VentaConSeries(codigo As String, ParamArray numeros() As String) As DatosTicket
+        Dim t As DatosTicket = Venta(codigo, numeros.Length, 5000D)
+        t.Lineas(0).Series = numeros.ToList()
+        Return t
+    End Function
+
+    <TestMethod>
+    Public Sub LosProductosConSerie_EntranYSalenConSuNumero_YLlevanGarantia()
+        Dim p As String = ConSeries(12)
+        ' La compra exige un número por unidad, sin repetir.
+        Assert.ThrowsException(Of ArgumentException)(Function() Compras.Registrar(ProveedorPrueba(), "F-S1", {New LineaCompra(p, 2D, 3000D)}, "", False))
+        Assert.ThrowsException(Of ArgumentException)(Function() Compras.Registrar(ProveedorPrueba(), "F-S1",
+            {New LineaCompra(p, 2D, 3000D) With {.Series = New List(Of String) From {"IMEI-1", "imei-1"}}}, "", False))
+        Assert.AreEqual(0, Stock(p))
+        Compras.Registrar(ProveedorPrueba(), "F-S1", {New LineaCompra(p, 2D, 3000D) With {.Series = New List(Of String) From {"IMEI-1", "IMEI-2"}}}, "", False)
+        Inventario.Mover(p, "Entrada", 1D, "Prueba", "", Nothing, New List(Of String) From {"IMEI-3"})
+        Assert.AreEqual(3, Stock(p))
+        CollectionAssert.AreEqual(New List(Of String) From {"IMEI-1", "IMEI-2", "IMEI-3"}, Series.Disponibles(p))
+        ' Un número que ya está registrado no vuelve a entrar.
+        Assert.ThrowsException(Of InvalidOperationException)(Function() Inventario.Mover(p, "Entrada", 1D, "Prueba", "", Nothing, New List(Of String) From {"IMEI-2"}))
+
+        ' La venta exige los números, y que estén disponibles.
+        Assert.ThrowsException(Of ArgumentException)(Function() Ventas.Guardar(Venta(p, 1D, 5000D), ""))
+        Assert.ThrowsException(Of InvalidOperationException)(Function() Ventas.Guardar(VentaConSeries(p, "NO-EXISTE"), ""))
+        Assert.AreEqual(3, Stock(p))
+        Dim numero As Integer = Ventas.Guardar(VentaConSeries(p, "IMEI-2"), "")
+        Assert.AreEqual(Series.Vendida, EstadoSerie(p, "IMEI-2"))
+        Assert.AreEqual(Date.Today.AddMonths(12), Convert.ToDateTime(BD.Escalar("SELECT garantia_hasta FROM series WHERE serie = 'IMEI-2' AND producto_codigo = @c", "@c", p)))
+        CollectionAssert.AreEqual(New List(Of String) From {"IMEI-2"}, Ventas.Cargar(numero).Lineas(0).Series)
+        Assert.ThrowsException(Of InvalidOperationException)(Function() Ventas.Guardar(VentaConSeries(p, "IMEI-2"), ""))
+        ' Se busca por parte del número.
+        Dim hallado As DataTable = Series.Buscar("MEI-2")
+        Assert.AreEqual(1, hallado.Rows.Count)
+        Assert.AreEqual("En garantía", Convert.ToString(hallado.Rows(0)("Garantía")))
+
+        ' Anular la venta la deja disponible otra vez.
+        Ventas.Anular(numero, "Prueba")
+        Assert.AreEqual(Series.Disponible, EstadoSerie(p, "IMEI-2"))
+        Assert.AreEqual(3, Stock(p))
+        ' No se aparta un producto con número de serie.
+        Assert.ThrowsException(Of InvalidOperationException)(Function() Apartados.Crear(ClienteCredito(0D), Lineas(p, 1), 100D, "Efectivo"))
+    End Sub
+
+    <TestMethod>
+    Public Sub UnaDevolucion_RegresaLosNumerosQueVuelven()
+        Dim p As String = ConSeries()
+        Inventario.Mover(p, "Entrada", 3D, "Prueba", "", Nothing, New List(Of String) From {"S-A", "S-B", "S-C"})
+        Dim numero As Integer = Ventas.Guardar(VentaConSeries(p, "S-A", "S-B"), "")
+        Assert.IsTrue(Series.DeVenta(numero)(p).SequenceEqual({"S-A", "S-B"}))
+        ' Si no vuelven todas, hay que decir cuáles, y deben ser de esta venta.
+        Assert.ThrowsException(Of ArgumentException)(Function() Devoluciones.Registrar(numero,
+            {New LineaDevolucion() With {.DetalleId = Linea(numero, p), .Cantidad = 1D}}, "Falla"))
+        Assert.ThrowsException(Of InvalidOperationException)(Function() Devoluciones.Registrar(numero,
+            {New LineaDevolucion() With {.DetalleId = Linea(numero, p), .Cantidad = 1D, .Series = New List(Of String) From {"S-C"}}}, "Falla"))
+        ' Vuelve dañado: queda de baja.
+        Devoluciones.Registrar(numero, {New LineaDevolucion() With {.DetalleId = Linea(numero, p), .Cantidad = 1D, .AlStock = False,
+                                                                   .Series = New List(Of String) From {"S-B"}}}, "Falla")
+        Assert.AreEqual(Series.Baja, EstadoSerie(p, "S-B"))
+        Assert.AreEqual(Series.Vendida, EstadoSerie(p, "S-A"))
+        ' La última unidad vuelve sin decir el número: es la que queda.
+        Devoluciones.Registrar(numero, {New LineaDevolucion() With {.DetalleId = Linea(numero, p), .Cantidad = 1D}}, "Ya no la quiere")
+        Assert.AreEqual(Series.Disponible, EstadoSerie(p, "S-A"))
+        Assert.AreEqual(2, Stock(p))
+        ' Un producto con stock no pasa a llevar números de serie; ni uno por peso.
+        Dim otro As String = NuevoProducto(4)
+        Assert.ThrowsException(Of InvalidOperationException)(Sub() Catalogo.GuardarOpciones(otro, New OpcionesProducto() With {.UsaSeries = True}))
+        Dim vacio As String = NuevoProducto(0)
+        Assert.ThrowsException(Of ArgumentException)(Sub() Catalogo.GuardarOpciones(vacio, New OpcionesProducto() With {.UsaSeries = True, .Fraccionable = True, .Unidad = "kg"}))
+    End Sub
+
 End Class

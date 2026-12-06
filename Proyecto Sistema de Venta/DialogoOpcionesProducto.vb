@@ -23,7 +23,7 @@ Public Module DialogoOpcionesProducto
             f.BackColor = Color.White
             f.Font = New Font("Segoe UI", 10.0F)
             f.Padding = New Padding(24, 18, 24, 16)
-            f.ClientSize = New Size(460, 640)
+            f.ClientSize = New Size(460, 680)
 
             Dim tabla As New TableLayoutPanel() With {.Dock = DockStyle.Fill, .ColumnCount = 2, .AutoSize = False}
             tabla.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 50.0F))
@@ -41,11 +41,18 @@ Public Module DialogoOpcionesProducto
             Dim txtUnidad As New TextBox() With {.Text = o.Unidad, .Dock = DockStyle.Fill, .MaxLength = 10}
             Dim chkLotes As New CheckBox() With {.Text = "Lleva lotes con vencimiento (medicinas, alimentos)",
                                                  .Checked = o.UsaLotes, .AutoSize = False, .Dock = DockStyle.Fill}
+            Dim chkSeries As New CheckBox() With {.Text = "Lleva número de serie o IMEI", .Checked = o.UsaSeries, .AutoSize = False, .Dock = DockStyle.Fill}
+            Dim txtGarantia As New TextBox() With {.Text = If(o.GarantiaMeses > 0, o.GarantiaMeses.ToString(), ""), .Width = 60,
+                                                   .TextAlign = HorizontalAlignment.Right, .MaxLength = 3, .Margin = New Padding(0, 4, 0, 0)}
+            Dim lblGarantia As Label = Ui.Etiqueta("Garantía (meses)", True, 9.0F)
+            lblGarantia.AutoSize = True : lblGarantia.Margin = New Padding(0, 8, 6, 0)
+            Dim filaGarantia As New FlowLayoutPanel() With {.Dock = DockStyle.Fill, .WrapContents = False, .Margin = New Padding(0)}
+            filaGarantia.Controls.Add(lblGarantia) : filaGarantia.Controls.Add(txtGarantia)
             Dim txtCombo As New TextBox() With {.Multiline = True, .ScrollBars = ScrollBars.Vertical, .Dock = DockStyle.Fill,
                                                 .Text = String.Join(Environment.NewLine, o.Componentes.Select(Function(c) c.Key & " " & c.Value.ToString("0.###", Globalization.CultureInfo.InvariantCulture)))}
             ' Un combo no lleva stock propio: al escribir sus productos se desmarca "Lleva stock".
             AddHandler txtCombo.TextChanged, Sub()
-                                                 If txtCombo.Text.Trim() <> "" Then chkStock.Checked = False : chkLotes.Checked = False
+                                                 If txtCombo.Text.Trim() <> "" Then chkStock.Checked = False : chkLotes.Checked = False : chkSeries.Checked = False
                                              End Sub
 
             tabla.Controls.Add(chkStock, 0, 0) : tabla.SetColumnSpan(chkStock, 2)
@@ -63,9 +70,11 @@ Public Module DialogoOpcionesProducto
             tabla.Controls.Add(txtCodigos, 0, 7) : tabla.SetColumnSpan(txtCodigos, 2)
             tabla.Controls.Add(chkLotes, 0, 8) : tabla.SetColumnSpan(chkLotes, 2)
             Dim lblCombo As Label = Ui.Etiqueta("Si es un combo o una receta: productos que lleva (código y cantidad por renglón, por ejemplo: AC001 2 o CARNE 0.150)", True, 9.0F)
-            tabla.Controls.Add(lblCombo, 0, 9) : tabla.SetColumnSpan(lblCombo, 2)
-            tabla.Controls.Add(txtCombo, 0, 10) : tabla.SetColumnSpan(txtCombo, 2)
-            For Each fila As Single In {50.0F, 24.0F, 34.0F, 36.0F, 24.0F, 34.0F, 24.0F, 80.0F, 36.0F, 40.0F}
+            tabla.Controls.Add(chkSeries, 0, 9)
+            tabla.Controls.Add(filaGarantia, 1, 9)
+            tabla.Controls.Add(lblCombo, 0, 10) : tabla.SetColumnSpan(lblCombo, 2)
+            tabla.Controls.Add(txtCombo, 0, 11) : tabla.SetColumnSpan(txtCombo, 2)
+            For Each fila As Single In {50.0F, 24.0F, 34.0F, 36.0F, 24.0F, 34.0F, 24.0F, 80.0F, 32.0F, 36.0F, 40.0F}
                 tabla.RowStyles.Add(New RowStyle(SizeType.Absolute, fila))
             Next
             tabla.RowStyles.Add(New RowStyle(SizeType.Percent, 100.0F))
@@ -107,6 +116,11 @@ Public Module DialogoOpcionesProducto
                     End If
                     nuevo.CodigosExtra.AddRange(txtCodigos.Lines)
                     nuevo.UsaLotes = chkLotes.Checked
+                    nuevo.UsaSeries = chkSeries.Checked
+                    If txtGarantia.Text.Trim() <> "" AndAlso Not Integer.TryParse(txtGarantia.Text.Trim(), nuevo.GarantiaMeses) Then
+                        Util.Advertir("Escriba la garantía en meses (por ejemplo 12), o déjela vacía.", "Más opciones")
+                        Return
+                    End If
                     For Each renglon As String In txtCombo.Lines
                         Dim partes As String() = renglon.Trim().Split(New Char() {" "c, ControlChars.Tab, "*"c}, StringSplitOptions.RemoveEmptyEntries)
                         If partes.Length = 0 Then Continue For

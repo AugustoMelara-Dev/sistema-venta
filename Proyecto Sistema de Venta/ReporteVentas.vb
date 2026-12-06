@@ -54,6 +54,7 @@ Public Class ReporteVentas
                                               ImpresorTicket.Dinero(Convert.ToDecimal(fila("precio"))), "0", True)
                 g.Rows(i).Tag = Convert.ToInt32(fila("id"))
                 g.Rows(i).Cells("disponible").Tag = disponible
+                g.Rows(i).Cells("producto").Tag = Convert.ToString(fila("codigo"))
                 If disponible = 0D Then g.Rows(i).ReadOnly = True
             Next
             Dim lblMotivo As Label = Ui.Etiqueta("Motivo (obligatorio)", True, 9.0F)
@@ -84,6 +85,24 @@ Public Class ReporteVentas
                                          MessageBox.Show(f, "Escriba cuántas unidades devuelve.", "Devolución", MessageBoxButtons.OK, MessageBoxIcon.Warning)
                                          Return
                                      End If
+                                     ' Productos con número de serie: si no vuelven todas las unidades, se dice cuáles.
+                                     Dim vendidas As Dictionary(Of String, List(Of String))
+                                     Try
+                                         vendidas = Series.DeVenta(numero)
+                                     Catch ex As Exception
+                                         Util.Advertir(BD.MensajeError(ex), "Devolución")
+                                         Return
+                                     End Try
+                                     For Each r As DataGridViewRow In g.Rows
+                                         Dim codigo As String = Convert.ToString(r.Cells("producto").Tag)
+                                         Dim linea As LineaDevolucion = lista.FirstOrDefault(Function(x) x.DetalleId = CInt(r.Tag))
+                                         If linea Is Nothing OrElse Not vendidas.ContainsKey(codigo) Then Continue For
+                                         If vendidas(codigo).Count = CInt(linea.Cantidad) Then Continue For
+                                         Dim cuales As List(Of String) = Ui.PedirSeries(f, Convert.ToString(r.Cells("producto").Value) & " (¿cuáles vuelven?)",
+                                                                                        CInt(linea.Cantidad), vendidas(codigo))
+                                         If cuales Is Nothing Then Return
+                                         linea.Series = cuales
+                                     Next
                                      If txtMotivo.Text.Trim() = "" Then
                                          MessageBox.Show(f, "Escriba el motivo de la devolución.", "Devolución", MessageBoxButtons.OK, MessageBoxIcon.Warning)
                                          txtMotivo.Focus()

@@ -19,6 +19,10 @@ Public Class OpcionesProducto
     Public Unidad As String = ""
     ''' <summary>True si el producto lleva lotes con vencimiento.</summary>
     Public UsaLotes As Boolean
+    ''' <summary>True si cada unidad lleva número de serie o IMEI (se pide al comprar y al vender).</summary>
+    Public UsaSeries As Boolean
+    ''' <summary>Meses de garantía desde la venta (0 = sin garantía).</summary>
+    Public GarantiaMeses As Integer
     ''' <summary>Si es un combo: los productos que lleva y cuántos de cada uno por combo.</summary>
     Public Componentes As New List(Of KeyValuePair(Of String, Decimal))()
     ''' <summary>Otros códigos de barras del mismo producto (por ejemplo, el de otro proveedor).</summary>
@@ -66,7 +70,7 @@ Public Module Catalogo
 
     ''' <summary>Columnas que la caja necesita de un producto.</summary>
     Friend Const ColumnasVenta As String =
-        "p.codigo, p.descripcion, p.precio, p.stock, p.impuesto, p.controla_stock, p.precio_mayoreo, p.mayoreo_desde, p.unidad, p.fraccionable, p.usa_lotes"
+        "p.codigo, p.descripcion, p.precio, p.stock, p.impuesto, p.controla_stock, p.precio_mayoreo, p.mayoreo_desde, p.unidad, p.fraccionable, p.usa_lotes, p.usa_series"
 
     ''' <summary>
     ''' Producto activo con ese código, código de barras principal o uno de sus otros códigos.
@@ -87,7 +91,7 @@ Public Module Catalogo
 
     ''' <summary>Lee las opciones de un producto.</summary>
     Public Function Opciones(codigo As String) As OpcionesProducto
-        Dim t As DataTable = BD.Consultar("SELECT controla_stock, costo, precio_mayoreo, mayoreo_desde, fraccionable, unidad, usa_lotes FROM productos WHERE codigo = @c", "@c", codigo)
+        Dim t As DataTable = BD.Consultar("SELECT controla_stock, costo, precio_mayoreo, mayoreo_desde, fraccionable, unidad, usa_lotes, usa_series, garantia_meses FROM productos WHERE codigo = @c", "@c", codigo)
         If t.Rows.Count = 0 Then Throw New InvalidOperationException("El producto ya no existe.")
         Dim f As DataRow = t.Rows(0)
         Dim o As New OpcionesProducto() With {
@@ -97,7 +101,9 @@ Public Module Catalogo
             .MayoreoDesde = Convert.ToInt32(f("mayoreo_desde")),
             .Fraccionable = Convert.ToBoolean(f("fraccionable")),
             .Unidad = Convert.ToString(f("unidad")),
-            .UsaLotes = Convert.ToBoolean(f("usa_lotes"))}
+            .UsaLotes = Convert.ToBoolean(f("usa_lotes")),
+            .UsaSeries = Convert.ToBoolean(f("usa_series")),
+            .GarantiaMeses = Convert.ToInt32(f("garantia_meses"))}
         o.Componentes.AddRange(Combos.Componentes(codigo))
         For Each r As DataRow In BD.Consultar("SELECT codigo FROM codigos_producto WHERE producto_codigo = @c ORDER BY codigo", "@c", codigo).Rows
             o.CodigosExtra.Add(Convert.ToString(r("codigo")))
@@ -118,6 +124,10 @@ Public Module Catalogo
         Dim esCombo As Boolean = o.Componentes IsNot Nothing AndAlso o.Componentes.Any(Function(c) Not String.IsNullOrWhiteSpace(c.Key))
         If esCombo AndAlso o.ControlaStock Then Throw New ArgumentException("Un combo no lleva stock propio (descuenta el de sus productos): desmarque ""Lleva stock"".")
         If o.UsaLotes AndAlso Not o.ControlaStock Then Throw New ArgumentException("Solo un producto que lleva stock puede llevar lotes.")
+        If o.UsaSeries AndAlso (Not o.ControlaStock OrElse o.Fraccionable) Then
+            Throw New ArgumentException("Solo un producto que lleva stock y se vende por unidades enteras puede llevar número de serie.")
+        End If
+        If o.GarantiaMeses < 0 OrElse o.GarantiaMeses > 120 Then Throw New ArgumentException("La garantía va de 0 a 120 meses.")
         If unidad.Length > 10 Then Throw New ArgumentException("La unidad es muy larga (máximo 10 letras: kg, lb, m, l...).")
         Dim codigos As List(Of String) = If(o.CodigosExtra, New List(Of String)()).
             Select(Function(c) If(c, "").Trim()).Where(Function(c) c <> "").Distinct(StringComparer.OrdinalIgnoreCase).ToList()
@@ -127,8 +137,13 @@ Public Module Catalogo
         Using cn As MySqlConnection = BD.Abrir()
             Using tx As MySqlTransaction = cn.BeginTransaction()
                 Try
-                    Dim p As DataTable = BD.ConsultarEn(cn, tx, "SELECT codigo_barras, stock FROM productos WHERE codigo = @c AND activo = 1 FOR UPDATE", "@c", codigo)
+                    Dim p As DataTable = BD.ConsultarEn(cn, tx, "SELECT codigo_barras, stock, usa_series FROM productos WHERE codigo = @c AND activo = 1 FOR UPDATE", "@c", codigo)
                     If p.Rows.Count = 0 Then Throw New InvalidOperationException("El producto ya no existe.")
+                    ' Las unidades que ya hay no tienen número: para empezar a llevarlos, el stock está en cero
+                    ' y lo que llega se registra con sus números.
+                    If o.UsaSeries AndAlso Not Convert.ToBoolean(p.Rows(0)("usa_series")) AndAlso Convert.ToDecimal(p.Rows(0)("stock")) <> 0D Then
+                        Throw New InvalidOperationException("Para llevar número de serie, primero ajuste el stock a cero en Inventario y luego registre la entrada con el número de cada unidad.")
+                    End If
                     ' Un producto con existencias no pasa a servicio: primero se ajusta el stock a cero.
                     Dim stock As Decimal = Convert.ToDecimal(p.Rows(0)("stock"))
                     If Not o.ControlaStock AndAlso stock <> 0D Then
@@ -152,8 +167,9 @@ Public Module Catalogo
                     Next
                     BD.EjecutarEn(cn, tx,
                         "UPDATE productos SET controla_stock = @s, costo = @costo, precio_mayoreo = @pm, mayoreo_desde = @md, " &
-                        "fraccionable = @fr, unidad = @u, usa_lotes = @lo WHERE codigo = @c",
+                        "fraccionable = @fr, unidad = @u, usa_lotes = @lo, usa_series = @se, garantia_meses = @ga WHERE codigo = @c",
                         "@s", If(o.ControlaStock, 1, 0), "@costo", o.Costo, "@fr", If(o.Fraccionable, 1, 0), "@u", unidad, "@lo", If(o.UsaLotes, 1, 0),
+                        "@se", If(o.UsaSeries, 1, 0), "@ga", o.GarantiaMeses,
                         "@pm", If(o.PrecioMayoreo.HasValue, CObj(o.PrecioMayoreo.Value), CObj(DBNull.Value)),
                         "@md", If(o.PrecioMayoreo.HasValue, o.MayoreoDesde, 0), "@c", codigo)
                     Combos.GuardarEn(cn, tx, codigo, o.Componentes)
@@ -208,9 +224,9 @@ Public Module Catalogo
                         End If
                         BD.EjecutarEn(cn, tx,
                             "INSERT INTO productos (codigo, codigo_barras, descripcion, nombre, genero, precio, stock, stock_minimo, costo, impuesto, activo, " &
-                            "controla_stock, precio_mayoreo, mayoreo_desde, unidad, fraccionable, usa_lotes) " &
+                            "controla_stock, precio_mayoreo, mayoreo_desde, unidad, fraccionable, usa_lotes, usa_series, garantia_meses) " &
                             "SELECT @n, NULL, @d, nombre, genero, precio, 0, stock_minimo, costo, impuesto, 1, " &
-                            "controla_stock, precio_mayoreo, mayoreo_desde, unidad, fraccionable, usa_lotes FROM productos WHERE codigo = @c",
+                            "controla_stock, precio_mayoreo, mayoreo_desde, unidad, fraccionable, usa_lotes, usa_series, garantia_meses FROM productos WHERE codigo = @c",
                             "@n", codigo, "@d", descripcion, "@c", baseCodigo)
                         creados.Add(codigo)
                     Next

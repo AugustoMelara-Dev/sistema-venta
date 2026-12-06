@@ -367,6 +367,8 @@ Public Module Ventas
                             "@costo", costos(l.Codigo), "@lista", If(l.PrecioLista > 0D, CObj(l.PrecioLista), DBNull.Value))
                         If Not servicios.Contains(l.Codigo) Then RegistrarMovimiento(cn, tx, l.Codigo, "Venta", -l.Cantidad, "Ticket " & numero.ToString("000000"))
                         If conCombo.Contains(l.Codigo) Then Combos.VenderEn(cn, tx, numero, l.Codigo, l.Descripcion, l.Cantidad)
+                        ' Los productos con número de serie anotan qué unidades salieron (y su garantía).
+                        Series.VenderEn(cn, tx, numero, l.Codigo, l.Series, l.Cantidad, t.Fecha)
                     Next
 
                     ' Con facturación fiscal, la factura (número con CAI) se emite en esta misma
@@ -660,6 +662,7 @@ Public Module Ventas
                         End If
                     Next
                     If apartadoReabierto = 0 Then Combos.DevolverEn(cn, tx, numero, "Anulación", "Ticket " & numero.ToString("000000"))
+                    Series.AnularVentaEn(cn, tx, numero)
                     tx.Commit()
                 Catch
                     tx.Rollback()
@@ -729,6 +732,7 @@ Public Module Ventas
         t.Fiscal = Fiscal.Cargar(numero)
         t.Pagos = PagosDe(numero)
 
+        Dim conSerie As Dictionary(Of String, List(Of String)) = Series.DeVenta(numero)
         For Each d As DataRow In BD.Consultar("SELECT * FROM detalle_venta WHERE venta_id = @id ORDER BY id", "@id", numero).Rows
             Dim l As New LineaVenta()
             l.Codigo = Convert.ToString(d("producto_codigo"))
@@ -737,6 +741,7 @@ Public Module Ventas
             l.Precio = Convert.ToDecimal(d("precio"))
             l.Impuesto = Impuestos.Normalizar(Convert.ToString(d("impuesto")))
             If d.Table.Columns.Contains("precio_lista") AndAlso Not d.IsNull("precio_lista") Then l.PrecioLista = Convert.ToDecimal(d("precio_lista"))
+            If conSerie.ContainsKey(l.Codigo) Then l.Series = conSerie(l.Codigo)
             t.Lineas.Add(l)
         Next
         Return t
