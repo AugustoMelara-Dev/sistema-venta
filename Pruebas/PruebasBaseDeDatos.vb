@@ -44,7 +44,8 @@ Public Class PruebasBaseDeDatos
             _hayMySql = True
         Catch ex As Exception
             _hayMySql = False
-            _motivo = ex.Message
+            ' En GitHub se guarda el detalle completo (dónde falló) para poder arreglarlo sin el servidor a mano.
+            _motivo = If(Environment.GetEnvironmentVariable("SISTEMAVENTA_PRUEBAS_EXIGIR") = "1", ex.ToString(), ex.Message)
         End Try
     End Sub
 
