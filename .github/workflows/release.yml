@@ -41,6 +41,11 @@ jobs:
         uses: shogo82148/actions-setup-mysql@v1
         with:
           mysql-version: "8.0"
+          # MySql.Data 6.10 no conoce la intercalación de fábrica de MySQL 8 (utf8mb4_0900_ai_ci).
+          my-cnf: |
+            character-set-server=utf8mb4
+            collation-server=utf8mb4_general_ci
+            default-authentication-plugin=mysql_native_password
 
       - name: Pruebas
         env:
