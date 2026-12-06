@@ -17,6 +17,8 @@ Public Class PuntoDeVenta
     Private _totales As TotalesVenta
     ' Tasas con que se vende: con facturación fiscal salen de la base (iguales en todas las cajas).
     Private _tasaGeneral As Decimal
+    ''' <summary>True si los precios ya traen el ISV (Configuración → Precios), leído al abrir Ventas.</summary>
+    Private _preciosConIsv As Boolean
     Private _tasaEspecial As Decimal
     Private _ultimoTicket As DatosTicket = Nothing
     ''' <summary>
@@ -68,11 +70,12 @@ Public Class PuntoDeVenta
         ' Un monto de efectivo nunca tiene más de 12 caracteres: un código escaneado ahí por error no entra entero.
         txtr.MaxLength = 12
         Fiscal.Tasas(_tasaGeneral, _tasaEspecial)
+        _preciosConIsv = Fiscal.PreciosConIsv
         If Fiscal.Activo Then
-            LabelImpuesto.Text = "ISV"
+            LabelImpuesto.Text = If(_preciosConIsv, "ISV incluido", "ISV")
             Label3.Text = "RTN"
         ElseIf _tasaGeneral > 0 Then
-            LabelImpuesto.Text = "Impuesto (" & _tasaGeneral.ToString("0.##") & "%)"
+            LabelImpuesto.Text = "Impuesto (" & _tasaGeneral.ToString("0.##") & "%)" & If(_preciosConIsv, " incluido", "")
         Else
             LabelImpuesto.Text = "Impuesto"
         End If
@@ -1004,7 +1007,13 @@ Public Class PuntoDeVenta
             l.Cantidad = Convert.ToDecimal(f("Cantidad"))
             l.Precio = Convert.ToDecimal(f("Precio"))
             If Not f.IsNull("PrecioLista") Then l.PrecioLista = Convert.ToDecimal(f("PrecioLista"))
-            l.Impuesto = If(_exentoDocumento <> "", Impuestos.Exento, Impuestos.Normalizar(Convert.ToString(f("Impuesto"))))
+            Dim tipo As String = Impuestos.Normalizar(Convert.ToString(f("Impuesto")))
+            ' Con precios que incluyen el ISV, el exonerado paga el precio sin ISV (igual que en el servidor).
+            If _exentoDocumento <> "" AndAlso _preciosConIsv Then
+                l.Precio = TotalesVenta.PrecioSinIsv(l.Precio, tipo, _tasaGeneral, _tasaEspecial)
+                If l.PrecioLista > 0D Then l.PrecioLista = TotalesVenta.PrecioSinIsv(l.PrecioLista, tipo, _tasaGeneral, _tasaEspecial)
+            End If
+            l.Impuesto = If(_exentoDocumento <> "", Impuestos.Exento, tipo)
             lineas.Add(l)
         Next
         Return lineas
@@ -1016,7 +1025,7 @@ Public Class PuntoDeVenta
             AplicarPrecio(fila)
         Next
         Dim t As TotalesVenta = TotalesVenta.Calcular(LineasDelCarrito(),
-                                                      If(CheckBox1.Checked, _descuentoPorc, 0D), _tasaGeneral, _tasaEspecial)
+                                                      If(CheckBox1.Checked, _descuentoPorc, 0D), _tasaGeneral, _tasaEspecial, _preciosConIsv)
         _totales = t
         _subtotal = t.Subtotal
         _descuento = t.Descuento
@@ -1174,6 +1183,7 @@ Public Class PuntoDeVenta
         t.AutorizacionPrecio = _autorizacionPrecio
         t.ModoFiscal = _modoFiscal
         t.PonerTotales(_totales, _tasaGeneral, _tasaEspecial)
+        t.PreciosConIsv = _preciosConIsv
         Dim recibido As Decimal
         If Not LeerRecibido(recibido) Then recibido = _total
         t.Recibido = recibido

@@ -66,6 +66,9 @@ Public Module Fiscal
     Private _tasaEspecial As Decimal
     Private _tasaSinFactura As Decimal
     Private _descuento As Decimal
+    Private _preciosConIsv As Boolean
+
+    Public Const ClavePreciosConIsv As String = "precios.con_isv"
 
     ''' <summary>Vuelve a leer de la base el país y las tasas (por ejemplo, al abrir Ventas).</summary>
     Public Sub Recargar()
@@ -74,6 +77,7 @@ Public Module Fiscal
         _tasaEspecial = DecimalDe(LeerAjuste("impuesto.especial", "18"))
         _tasaSinFactura = DecimalDe(LeerAjuste("venta.impuesto", "0"))
         _descuento = DecimalDe(LeerAjuste("venta.descuento", "0"))
+        _preciosConIsv = LeerAjuste(ClavePreciosConIsv, "0") = "1"
         _cargado = True
     End Sub
 
@@ -127,6 +131,62 @@ Public Module Fiscal
             especial = _tasaSinFactura
         End If
     End Sub
+
+    ''' <summary>True si los precios de los productos ya traen el ISV, leído en el último Recargar.</summary>
+    Public ReadOnly Property PreciosConIsv As Boolean
+        Get
+            Asegurar()
+            Return _preciosConIsv
+        End Get
+    End Property
+
+    Friend Function PreciosConIsvEn(cn As MySqlConnection, tx As MySqlTransaction) As Boolean
+        Return LeerAjusteEn(cn, tx, ClavePreciosConIsv, "0") = "1"
+    End Function
+
+    ''' <summary>
+    ''' Pasa todos los precios a "con ISV incluido" (o de vuelta a "sin ISV"): cada precio y precio
+    ''' por mayor de los productos gravados se multiplica (o divide) por 1 + su tasa, al centavo,
+    ''' y la opción vale para todas las cajas. Solo un administrador, y no con apartados pendientes
+    ''' (se apartaron con los precios del otro modo). Devuelve cuántos productos cambiaron.
+    ''' </summary>
+    Public Function CambiarPreciosConIsv(incluir As Boolean) As Integer
+        Seguridad.ExigirAdministrador("cambiar cómo se escriben los precios")
+        Dim cambiados As Integer
+        Using cn As MySqlConnection = BD.Abrir()
+            Using tx As MySqlTransaction = cn.BeginTransaction()
+                Try
+                    If PreciosConIsvEn(cn, tx) = incluir Then
+                        tx.Rollback()
+                        Return 0
+                    End If
+                    If Convert.ToInt64(BD.ConsultarEn(cn, tx, "SELECT COUNT(*) FROM apartados WHERE estado = 'Pendiente'").Rows(0)(0)) > 0 Then
+                        Throw New InvalidOperationException("Hay apartados pendientes con los precios de ahora. Entréguelos o cancélelos antes de cambiar.")
+                    End If
+                    Dim g, e As Decimal
+                    Ventas.TasasEn(cn, tx, g, e)
+                    If g <= 0D AndAlso e <= 0D Then Throw New InvalidOperationException("No hay ISV configurado: no hay nada que incluir en los precios.")
+                    For Each par In New Dictionary(Of String, Decimal) From {{Impuestos.General, g}, {Impuestos.Especial, e}}
+                        Dim factor As String = If(incluir, "* (100 + @t) / 100", "* 100 / (100 + @t)")
+                        cambiados += BD.EjecutarEn(cn, tx,
+                            "UPDATE productos SET precio = ROUND(precio " & factor & ", 2), " &
+                            "precio_mayoreo = IF(precio_mayoreo IS NULL, NULL, ROUND(precio_mayoreo " & factor & ", 2)) WHERE impuesto = @i",
+                            "@t", par.Value, "@i", par.Key)
+                    Next
+                    BD.EjecutarEn(cn, tx, "INSERT INTO ajustes (clave, valor) VALUES (@c, @v) ON DUPLICATE KEY UPDATE valor = VALUES(valor)",
+                                  "@c", ClavePreciosConIsv, "@v", If(incluir, "1", "0"))
+                    Seguridad.AnotarEn(cn, tx, "Precios", If(incluir, "Los precios pasan a incluir el ISV", "Los precios pasan a escribirse sin ISV") &
+                                       " (" & cambiados & " productos)", "")
+                    tx.Commit()
+                Catch
+                    tx.Rollback()
+                    Throw
+                End Try
+            End Using
+        End Using
+        Recargar()
+        Return cambiados
+    End Function
 
     ''' <summary>Porcentaje del descuento de la pantalla de ventas, leído en el último Recargar.</summary>
     Public ReadOnly Property DescuentoGuardado As Decimal

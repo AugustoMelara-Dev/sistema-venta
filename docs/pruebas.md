@@ -1,6 +1,6 @@
 # Pruebas
 
-El proyecto [`Pruebas/`](../Pruebas) usa MSTest y tiene **215 pruebas** en cinco archivos. Corren en cada `push` a `main` en GitHub Actions, contra un MySQL 8.0 real.
+El proyecto [`Pruebas/`](../Pruebas) usa MSTest y tiene **218 pruebas** en cinco archivos. Corren en cada `push` a `main` en GitHub Actions, contra un MySQL 8.0 real.
 
 ## Cómo correrlas
 
@@ -50,6 +50,8 @@ Las pruebas de base de datos usan un MySQL real:
 | `LosBilletesSugeridos_SonElExactoYLosRedondosSiguientes` | los botones de cobro rápido muestran el exacto y los billetes redondos siguientes, sin repetir |
 | `UnaEtiquetaDeBascula_TraeElProductoYElPesoOElPrecio` | una etiqueta EAN-13 que empieza con 2 da el código del producto y el peso (gramos) o el precio (centavos) según la configuración; con dígito de control malo, otro prefijo o sin configurar no es etiqueta |
 | `UnaCantidadEscrita_UsaPuntoOComaComoDecimal` | "1.250" es 1.25 (no mil doscientos cincuenta), "1,5" es 1.5, más de 3 decimales no vale, y el importe de una línea por peso se redondea al centavo |
+| `ConIsvIncluido_ElTotalEsLoQueDiceLaEtiqueta` | con precios que traen el ISV, el total es la suma de las etiquetas y la base y el ISV de cada tasa (15 %, 18 %, exento) salen de adentro hacia afuera, también con descuento |
+| `ConIsvIncluido_NuncaSeCobraUnCentavoDeMas` | con cientos de precios, cantidades y descuentos, el total es exactamente lo de las etiquetas y base + ISV = lo pagado |
 
 ### Contraseñas y caja — `PruebasSeguridadYCaja.vb`
 
@@ -217,6 +219,7 @@ Las pruebas de base de datos usan un MySQL real:
 | `UnApartado_GuardaLaMercaderia_LosAbonosEntranALaCaja_YAlEntregarSeVende` | apartar descuenta el stock con precio fijo; los abonos en efectivo entran al cajón; no se entrega sin pagar todo; la entrega vende sin descontar dos veces ni sumar efectivo; la forma "Apartado" no sirve en una venta normal |
 | `AnularLaEntrega_ReabreElApartado_YCancelarloDevuelveStockYDinero` | anular la entrega deja el apartado pendiente; cancelarlo devuelve el stock y, si se elige, el efectivo; un cajero no cancela |
 | `UnaCompraAlCredito_QuedaPorPagar_YElPagoEnEfectivoSaleDelCajon` | lo comprado al crédito (no lo de contado ni lo anulado) queda por pagar; el pago en efectivo sale del cajón; no se paga de más; un cajero no paga |
+| `ConPreciosConIsv_ElClientePagaLaEtiqueta_YLasDevolucionesYLaUtilidadCuadran` | pasar a ISV incluido multiplica los precios gravados (no los exentos) y volver los deja igual; no se cambia con apartados pendientes ni lo hace un cajero; una caja con el modo viejo no cobra; la venta, la devolución, el exonerado (paga sin ISV) y la utilidad (sin ISV) cuadran |
 | `UnCombo_DescuentaSusProductos_YLosRegresaAlDevolverYAnular` | vender un combo descuenta sus productos (con el kardex "combo"); devolver uno regresa su parte y anular regresa todo; si no alcanzan, no se vende nada |
 | `UnCombo_SeRevisaAlGuardarYNoSeAparta` | un combo no lleva stock propio, no se lleva a sí mismo ni a otro combo y respeta las unidades enteras; lo que va en un combo no pasa a servicio; un combo no se aparta |
 | `LosLotes_SaleElQueVenceAntes_YAvisanLosVencidos` | al activar lotes lo que hay queda "sin lote"; entradas y compras crean lotes; vender y ajustar salen del que vence antes; "por vencer" muestra los vencidos; la suma de los lotes es el stock |

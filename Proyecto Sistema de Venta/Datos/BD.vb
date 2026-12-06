@@ -344,6 +344,17 @@ Public Module BD
         MigrarVersion11(cn, nombreBd)
         MigrarVersion12(cn, nombreBd)
         MigrarVersion13(cn, nombreBd)
+        MigrarVersion14(cn, nombreBd)
+    End Sub
+
+    ''' <summary>
+    ''' Versión 14: precios con ISV incluido (cada venta, cotización y apartado guarda con qué modo
+    ''' se calculó, así una devolución o una reimpresión da lo mismo aunque después se cambie).
+    ''' </summary>
+    Private Sub MigrarVersion14(cn As MySqlConnection, nombreBd As String)
+        For Each tabla As String In {"ventas", "cotizaciones", "apartados"}
+            AsegurarColumna(cn, nombreBd, tabla, "precios_con_isv", "TINYINT(1) NOT NULL DEFAULT 0")
+        Next
     End Sub
 
     ''' <summary>
@@ -818,7 +829,7 @@ Public Module BD
     ''' Versión de las reglas de la base. Sube cuando un cambio hace que un programa más viejo
     ''' guarde datos mal (por ejemplo, ventas sin revisar en el servidor).
     ''' </summary>
-    Public Const VersionEsquema As Integer = 13
+    Public Const VersionEsquema As Integer = 14
 
     Private Const MensajeVersionVieja As String =
         "Este programa es más viejo que la base de datos (otra computadora ya se actualizó). Instale la versión nueva en esta computadora."

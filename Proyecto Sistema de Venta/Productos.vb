@@ -50,10 +50,15 @@ Public Class Productos
     Private Sub CargarDatos()
         Try
             Dim filtro As String = If(_catalogoGrande AndAlso _buscador IsNot Nothing, _buscador.Text.Trim(), "")
+            ' El margen se saca del precio sin ISV (el costo de compra va sin ISV).
+            Dim tg As Decimal = 0D, te As Decimal = 0D
+            If Fiscal.PreciosConIsv Then Fiscal.Tasas(tg, te)
+            Dim neto As String = "(precio * 100 / (100 + CASE impuesto WHEN 'exento' THEN 0 WHEN 'especial' THEN " &
+                                 te.ToString(Globalization.CultureInfo.InvariantCulture) & " ELSE " & tg.ToString(Globalization.CultureInfo.InvariantCulture) & " END))"
             Dim t As DataTable = BD.Consultar(
                 "SELECT codigo AS 'Código', codigo_barras AS 'Código de barras', descripcion AS 'Descripción', nombre AS 'Nombre', " &
                 "genero AS 'Género', precio AS 'Precio', costo AS 'Costo', " &
-                "IF(costo > 0 AND precio > 0, ROUND((precio - costo) * 100 / precio, 1), NULL) AS 'Margen %', stock AS 'Stock', stock_minimo AS 'Mínimo', " &
+                "IF(costo > 0 AND precio > 0, ROUND((" & neto & " - costo) * 100 / " & neto & ", 1), NULL) AS 'Margen %', stock AS 'Stock', stock_minimo AS 'Mínimo', " &
                 "CASE WHEN controla_stock = 0 THEN 'Servicio' WHEN stock <= 0 THEN 'Agotado' WHEN stock <= stock_minimo THEN 'Bajo mínimo' ELSE 'Disponible' END AS 'Estado' " &
                 "FROM productos WHERE activo = 1" & Ui.CondicionBuscar(filtro, "codigo", "codigo_barras", "descripcion", "nombre", "genero") &
                 " ORDER BY codigo LIMIT " & (Ui.FilasMaximas + 1), "@buscar", Ui.PatronBuscar(filtro))
@@ -99,6 +104,7 @@ Public Class Productos
             Fiscal.Recargar()
             Fiscal.Tasas(g, e)
             If Fiscal.Activo Then nombre = "ISV"
+            label4.Text = If(Fiscal.PreciosConIsv, "Precio con ISV", "Precio")
         Catch ex As Exception
             BD.Registrar(ex)
         End Try

@@ -259,4 +259,54 @@ Public Class PruebasTotales
         Assert.AreEqual(56.19D, l.Importe)
     End Sub
 
+    ' ------------------------------------------------------------------ precios con ISV incluido
+
+    <TestMethod>
+    Public Sub ConIsvIncluido_ElTotalEsLoQueDiceLaEtiqueta()
+        Dim lineas As New List(Of LineaVenta) From {
+            LineaDe(Impuestos.General, 115D), LineaDe(Impuestos.Especial, 118D), LineaDe(Impuestos.Exento, 50D)}
+        Dim t As TotalesVenta = TotalesVenta.Calcular(lineas, 0D, 15D, 18D, True)
+        Assert.AreEqual(283D, t.Total)
+        Assert.AreEqual(100D, t.BaseGeneral)
+        Assert.AreEqual(15D, t.ImpuestoGeneral)
+        Assert.AreEqual(100D, t.BaseEspecial)
+        Assert.AreEqual(18D, t.ImpuestoEspecial)
+        Assert.AreEqual(50D, t.BaseExenta)
+        Assert.AreEqual(250D, t.Subtotal)
+        Assert.AreEqual(0D, t.Descuento)
+        ' Con 10 % de descuento: se paga el 90 % de la etiqueta y el desglose sigue cuadrando.
+        Dim d As TotalesVenta = TotalesVenta.Calcular(lineas, 10D, 15D, 18D, True)
+        Assert.AreEqual(254.7D, d.Total)
+        Assert.AreEqual(90D, d.BaseGeneral)
+        Assert.AreEqual(13.5D, d.ImpuestoGeneral)
+        Assert.AreEqual(90D, d.BaseEspecial)
+        Assert.AreEqual(16.2D, d.ImpuestoEspecial)
+        Assert.AreEqual(45D, d.BaseExenta)
+        Assert.AreEqual(25D, d.Descuento)
+        Assert.AreEqual(d.Total, d.Subtotal - d.Descuento + d.Impuesto)
+    End Sub
+
+    <TestMethod>
+    Public Sub ConIsvIncluido_NuncaSeCobraUnCentavoDeMas()
+        ' Para cualquier precio y cantidad, el total es exactamente la suma de las etiquetas
+        ' (menos el descuento) y base + ISV = lo pagado en cada tasa.
+        For centavos As Integer = 1 To 3000 Step 7
+            For Each cantidad As Integer In {1, 3, 10, 37}
+                For Each desc As Decimal In {0D, 5D, 12.5D}
+                    Dim precio As Decimal = centavos / 100D
+                    Dim l As New LineaVenta() With {.Codigo = "X", .Descripcion = "P", .Cantidad = cantidad, .Precio = precio, .Impuesto = Impuestos.General}
+                    Dim t As TotalesVenta = TotalesVenta.Calcular({l}, desc, 15D, 18D, True)
+                    Dim etiqueta As Decimal = l.Importe
+                    Assert.AreEqual(etiqueta - TotalesVenta.Redondear(etiqueta * desc / 100D), t.Total, "precio " & precio & " x" & cantidad & " desc " & desc)
+                    Assert.AreEqual(t.Total, t.BaseGeneral + t.ImpuestoGeneral)
+                    Assert.AreEqual(t.Total, t.Subtotal - t.Descuento + t.Impuesto)
+                    Assert.IsTrue(t.Descuento >= 0D AndAlso t.ImpuestoGeneral >= 0D)
+                Next
+            Next
+        Next
+        Assert.AreEqual(86.96D, TotalesVenta.SinIsv(100D, 15D))
+        Assert.AreEqual(50D, TotalesVenta.PrecioSinIsv(50D, Impuestos.Exento, 15D, 18D))
+        Assert.AreEqual(100D, TotalesVenta.PrecioSinIsv(118D, Impuestos.Especial, 15D, 18D))
+    End Sub
+
 End Class

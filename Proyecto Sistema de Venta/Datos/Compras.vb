@@ -318,7 +318,8 @@ Public Module Reportes
         Dim t As DataTable = BD.Consultar(
             "SELECT d.producto_codigo AS 'Código', MAX(d.descripcion) AS 'Producto', " &
             "SUM(d.cantidad - d.devuelto) AS 'Unidades', " &
-            "ROUND(SUM((d.cantidad - d.devuelto) * d.precio * (1 - v.descuento_porc / 100)), 2) AS 'Ventas', " &
+            "ROUND(SUM((d.cantidad - d.devuelto) * d.precio * (1 - v.descuento_porc / 100) " &
+            "  / IF(v.precios_con_isv = 1, 1 + CASE d.impuesto WHEN 'exento' THEN 0 WHEN 'especial' THEN v.impuesto_especial_porc ELSE v.impuesto_porc END / 100, 1)), 2) AS 'Ventas', " &
             "ROUND(SUM((d.cantidad - d.devuelto) * COALESCE(d.costo, p.costo, 0)), 2) AS 'Costo' " &
             "FROM detalle_venta d JOIN ventas v ON v.id = d.venta_id LEFT JOIN productos p ON p.codigo = d.producto_codigo " &
             "WHERE v.estado = 'Completada' AND v.fecha >= @d AND v.fecha < @h " &

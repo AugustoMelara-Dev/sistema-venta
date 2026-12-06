@@ -4,6 +4,12 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 
 ## [Sin publicar]
 
+### Precios con ISV incluido
+
+- **Configuración → Precios con o sin ISV…**: si las etiquetas de la tienda ya dicen el precio final, los precios pasan a "ISV incluido" (cada precio y precio por mayor de los productos gravados se multiplica una vez por 1.15 o 1.18; los exentos no cambian) y el cliente paga exactamente lo que dice la etiqueta, sin centavos de más. La base y el ISV se sacan de adentro hacia afuera para la factura y el libro; el subtotal y el descuento van sin ISV. Se puede volver atrás. Solo un administrador, y no con apartados pendientes.
+- Cada venta, cotización y apartado guarda con qué modo se calculó (versión de la base 14), así devoluciones y reimpresiones dan lo mismo aunque se cambie después. Una caja abierta con el modo viejo no cobra hasta volver a abrir Ventas. Un cliente exonerado paga el precio sin ISV. La utilidad y el margen de Productos usan el precio sin ISV.
+- 3 pruebas nuevas (218 en total).
+
 ### Combos, variantes y lotes con vencimiento (lote 6 del plan completo)
 
 - **Combos**: en **Productos → Más opciones…**, un producto sin stock propio puede llevar otros productos (`AC001 2` por renglón). Al venderlo se descuentan sus productos (el kardex dice de qué combo); una devolución regresa su parte y una anulación todo, aunque después se cambie el combo. Si falta alguno no se vende. Los combos no se apartan, y lo que va en un combo no puede pasar a servicio.

@@ -67,7 +67,7 @@ Public Module Devoluciones
 
                     Dim v As DataTable = BD.ConsultarEn(cn, tx,
                         "SELECT estado, metodo_pago, descuento_porc, impuesto_porc, impuesto_especial_porc, cliente_nombre, cliente_ruc, " &
-                        "  exento_documento FROM ventas WHERE id = @id FOR UPDATE", "@id", ventaId)
+                        "  exento_documento, precios_con_isv FROM ventas WHERE id = @id FOR UPDATE", "@id", ventaId)
                     If v.Rows.Count = 0 Then Throw New InvalidOperationException("La venta no existe.")
                     Dim fv As DataRow = v.Rows(0)
                     If String.Equals(Convert.ToString(fv("estado")), "Anulada", StringComparison.OrdinalIgnoreCase) Then
@@ -105,7 +105,8 @@ Public Module Devoluciones
                     Dim descPorc As Decimal = Convert.ToDecimal(fv("descuento_porc"))
                     Dim tasaG As Decimal = Convert.ToDecimal(fv("impuesto_porc"))
                     Dim tasaE As Decimal = Convert.ToDecimal(fv("impuesto_especial_porc"))
-                    Dim tot As TotalesVenta = TotalesVenta.Calcular(devueltas, descPorc, tasaG, tasaE)
+                    Dim conIsv As Boolean = Convert.ToBoolean(fv("precios_con_isv"))
+                    Dim tot As TotalesVenta = TotalesVenta.Calcular(devueltas, descPorc, tasaG, tasaE, conIsv)
                     Dim metodo As String = Convert.ToString(fv("metodo_pago"))
                     ' Un apartado entregado se pagó con abonos: se devuelve en efectivo.
                     If String.Equals(metodo, Ventas.MetodoApartado, StringComparison.OrdinalIgnoreCase) Then metodo = "Efectivo"
@@ -182,7 +183,7 @@ Public Module Devoluciones
                     Dim ticket As New DatosTicket() With {
                         .Numero = ventaId, .Fecha = fecha, .Cajero = Seguridad.UsuarioActual,
                         .ClienteNombre = Convert.ToString(fv("cliente_nombre")), .ClienteRuc = Convert.ToString(fv("cliente_ruc")),
-                        .MetodoPago = metodo, .DescuentoPorc = descPorc}
+                        .MetodoPago = metodo, .DescuentoPorc = descPorc, .PreciosConIsv = conIsv}
                     ticket.Lineas.AddRange(devueltas)
                     ticket.PonerTotales(tot, tasaG, tasaE)
                     resultado.NotaCredito = Fiscal.EmitirNotaCreditoEn(cn, tx, ventaId, id, ticket)
@@ -207,7 +208,7 @@ Public Module Devoluciones
     ''' <summary>Lee una devolución guardada (para reimprimirla).</summary>
     Public Function Cargar(id As Integer) As ResultadoDevolucion
         Dim t As DataTable = BD.Consultar(
-            "SELECT d.*, v.cliente_nombre, v.cliente_ruc, v.descuento_porc, v.impuesto_porc, v.impuesto_especial_porc " &
+            "SELECT d.*, v.cliente_nombre, v.cliente_ruc, v.descuento_porc, v.impuesto_porc, v.impuesto_especial_porc, v.precios_con_isv " &
             "FROM devoluciones d JOIN ventas v ON v.id = d.venta_id WHERE d.id = @id", "@id", id)
         If t.Rows.Count = 0 Then Return Nothing
         Dim f As DataRow = t.Rows(0)
@@ -223,7 +224,7 @@ Public Module Devoluciones
             .ImpuestoPorc = Convert.ToDecimal(f("impuesto_porc")), .ImpuestoEspecialPorc = Convert.ToDecimal(f("impuesto_especial_porc")),
             .BaseGeneral = Convert.ToDecimal(f("base_general")), .BaseEspecial = Convert.ToDecimal(f("base_especial")),
             .BaseExenta = Convert.ToDecimal(f("base_exenta")), .ImpuestoGeneral = Convert.ToDecimal(f("isv_general")),
-            .ImpuestoEspecial = Convert.ToDecimal(f("isv_especial"))}
+            .ImpuestoEspecial = Convert.ToDecimal(f("isv_especial")), .PreciosConIsv = Convert.ToBoolean(f("precios_con_isv"))}
         For Each d As DataRow In BD.Consultar("SELECT * FROM detalle_devolucion WHERE devolucion_id = @id ORDER BY id", "@id", id).Rows
             ticket.Lineas.Add(New LineaVenta() With {
                 .Codigo = Convert.ToString(d("producto_codigo")), .Descripcion = Convert.ToString(d("descripcion")),
