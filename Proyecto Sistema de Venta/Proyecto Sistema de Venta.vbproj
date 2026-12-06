@@ -65,6 +65,7 @@
     <Reference Include="System.Drawing" />
     <Reference Include="System.Security" />
     <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Web.Extensions" />
     <Reference Include="System.Xml" />
     <Reference Include="System.Core" />
     <Reference Include="System.Xml.Linq" />
@@ -104,6 +105,7 @@
     <Compile Include="Datos\Series.vb" />
     <Compile Include="Datos\Comandas.vb" />
     <Compile Include="Datos\Pdf.vb" />
+    <Compile Include="Datos\Actualizaciones.vb" />
     <Compile Include="Datos\Caja.vb" />
     <Compile Include="Datos\Fiscal.vb" />
     <Compile Include="Datos\Inventario.vb" />

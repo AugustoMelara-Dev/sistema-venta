@@ -70,6 +70,8 @@ Public Class VentanaPrincipal
 
         ' Copia de seguridad automática una vez al día, sin hacer esperar a nadie.
         Task.Run(AddressOf Respaldo.CopiaDiariaSiToca)
+        ' ¿Hay una versión nueva? (en segundo plano; sin internet no pasa nada). Solo lo ve el administrador.
+        If admin Then Task.Run(AddressOf Actualizaciones.BuscarAlIniciar)
         ' La ventana entra en pantallas de 1024×768 (antes pedía 1120 de ancho).
         MinimumSize = New Size(CInt(Math.Round(1000 * DeviceDpi / 96.0)), CInt(Math.Round(700 * DeviceDpi / 96.0)))
         AcomodarMenu()

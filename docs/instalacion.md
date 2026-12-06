@@ -16,8 +16,8 @@ Para compilarlo desde el código, vea la [documentación técnica](arquitectura.
 ## Instalación en una sola computadora
 
 1. Instale XAMPP y, en su panel, presione **Start** en MySQL. Para que arranque solo con Windows, marque el servicio de MySQL en el panel de XAMPP.
-2. Descargue el `.zip` de la última versión desde la página **Releases** del repositorio y descomprímalo en una carpeta fija, por ejemplo `C:\SistemaDeVenta`.
-3. Abra `Proyecto Sistema de Venta.exe`.
+2. Descargue el instalador `SistemaDeVenta-Setup-x.y.z.exe` de la última versión desde la página **Releases** del repositorio y ábralo. Puede instalar **solo para usted** (no pide permisos de administrador; queda en `%LocalAppData%\Programs\Sistema de Venta`) o **para todos los usuarios** (en Archivos de programa; pide permisos). Si a la computadora le falta .NET Framework 4.8.1, el instalador lo avisa y no sigue.
+3. Abra **Sistema de Venta** desde el menú Inicio o desde el acceso directo del escritorio.
 4. La primera vez, el programa:
    - crea la base de datos `sistema_venta` con todas sus tablas;
    - si entró como `root`, crea un usuario propio de MySQL (`pos_app`) con permisos solo sobre esa base y pasa a usarlo. Vea [Seguridad](seguridad.md#usuario-propio-de-mysql).
@@ -87,12 +87,14 @@ Se edita desde **Configuración**; no hace falta abrirlo a mano. Estas son sus c
 | `impresora.papel` | `80` | Ancho del papel: `58` u `80` mm |
 | `impresora.cortar` | `1` | Cortar el papel al terminar |
 | `impresora.cajon` | `0` | Abrir el cajón de dinero al cobrar |
+| `impresora.cocina`, `impresora.bar` | vacías | Impresoras de las comandas de cocina y de bar (restaurante). Vacías: salen por la impresora de tickets |
 | `escaner.puerto` | `8443` | Puerto del lector con celular |
 | `escaner.token` | se genera solo | Clave que el celular necesita para enviar códigos |
 | `fiscal.establecimiento` | `000` | Establecimiento de esta caja en el número de factura |
 | `fiscal.punto_emision` | `001` | Punto de emisión de esta caja (ver [Facturación](facturacion.md#varias-cajas)) |
 | `respaldo.carpeta` | `%AppData%\SistemaVentaPcPlanet\respaldos` | Carpeta de las copias de seguridad |
 | `respaldo.conservar` | `30` | Cuántas copias se guardan (las más viejas se borran) |
+| `actualizaciones.buscar` | `1` | Preguntar a GitHub por versiones nuevas al abrir (`0` lo apaga) |
 
 En la misma carpeta, `errores.log` guarda el detalle técnico de los errores inesperados (el usuario solo ve un mensaje claro). Al pasar de 1 MB, el contenido anterior se guarda en `errores.log.anterior` y se empieza uno nuevo. Es lo primero que conviene revisar ante un problema.
 
@@ -139,12 +141,17 @@ Con varias cajas, cada computadora hace sus copias automáticas en su propia car
 
 ## Actualizar a una versión nueva
 
-1. Haga una copia de seguridad (**Copias de seguridad → Hacer copia ahora**).
-2. Cierre el programa en todas las cajas.
-3. Reemplace los archivos de la carpeta del programa por los de la versión nueva.
-4. Abra el programa. Al iniciar, actualiza la base sola: crea las tablas que falten y agrega columnas nuevas, sin borrar datos.
+Al abrir el programa, si entró un administrador, se pregunta en segundo plano a GitHub si hay una versión nueva; si la hay, **Inicio** lo avisa. Sin internet no pasa nada. Solo se pregunta cuál es la última versión: no se manda ningún dato de la tienda.
 
-La configuración (`config.ini`) no se toca al actualizar.
+1. Haga una copia de seguridad (**Copias de seguridad → Hacer copia ahora**).
+2. Presione **F1** (Acerca del sistema) → **Buscar actualizaciones…**. Aparece qué trae la versión nueva; acepte para descargarla.
+3. El programa baja el instalador y comprueba su **suma SHA-256** (publicada junto a él). Si no coincide o no viene de GitHub, lo borra y no instala nada.
+4. El programa se cierra (si hay una venta a medias, primero lo pregunta), el instalador corre solo sobre la misma carpeta y vuelve a abrir el programa. Si el programa está en Archivos de programa, Windows pide permiso de administrador.
+5. Al abrir, la base se actualiza sola: crea las tablas que falten y agrega columnas nuevas, sin borrar datos. Actualice **todas las cajas** a la misma versión.
+
+También se puede bajar el instalador a mano desde **Releases** y abrirlo con el programa cerrado: reconoce la instalación anterior y la reemplaza.
+
+La configuración (`config.ini`), la base de datos y las copias no se tocan al actualizar ni al desinstalar. Para que no pregunte por versiones nuevas al abrir, ponga `actualizaciones.buscar=0` en `config.ini`.
 
 ## Solución de problemas
 

@@ -56,6 +56,7 @@ Proyecto Sistema de Venta.sln
 │  │  ├─ Fiscal.vb                  Facturación fiscal: ajustes, CAI, emisión, anulación e IProveedorFiscal
 │  │  ├─ Comandas.vb                Restaurante: mesas, cuentas abiertas, lo que se manda a la cocina y al bar
 │  │  ├─ Pdf.vb                     Reportes en PDF sin bibliotecas (tablas paginadas, Helvetica, Windows-1252)
+│  │  ├─ Actualizaciones.vb         Busca la última versión en GitHub Releases, baja el instalador y comprueba su SHA-256
 │  │  ├─ esquema.sql                Tablas (recurso incrustado)
 │  │  └─ datos_iniciales.sql        Datos de demostración (recurso incrustado)
 │  ├─ Impresion/Ticket.vb           Armado del ticket, ESC/POS, vista previa, etiquetas y códigos
@@ -72,8 +73,11 @@ Proyecto Sistema de Venta.sln
 │  ├─ PuntoDeVenta.vb               Ventas
 │  ├─ PantallaInicio/Caja/Inventario/Respaldos/Fiscal/Mesas.vb   Pantallas armadas por código (sin diseñador)
 │  └─ Productos, Clientes, Categorias, Usuarios, ReporteVentas, Configuracion, LectorCelular, SelectorProducto
-├─ Pruebas/                         MSTest (119 pruebas)
-└─ .github/workflows/build.yml      Compila y prueba con MySQL 8.0 en cada push a main
+├─ Pruebas/                         MSTest (229 pruebas)
+├─ installer/SistemaDeVenta.iss     Instalador (Inno Setup 6)
+└─ .github/workflows/
+   ├─ build.yml                     Compila y prueba con MySQL 8.0 en cada push a main
+   └─ release.yml                   Al subir una etiqueta v*: prueba, arma el instalador y lo deja en un borrador de Releases
 ```
 
 ## Arranque
@@ -232,6 +236,25 @@ dotnet test Pruebas/Pruebas.vbproj -c Release --no-build
 ```
 
 El programa queda en `Proyecto Sistema de Venta/bin/Release/`. Cierre el programa antes de compilar: si está abierto, la copia del `.exe` falla.
+
+### Instalador y versiones
+
+Con [Inno Setup 6](https://jrsoftware.org/isinfo.php) instalado:
+
+```bash
+ISCC.exe installer\SistemaDeVenta.iss
+```
+
+Queda `installer/Output/SistemaDeVenta-Setup-x.y.z.exe`; la versión sale de `AssemblyVersion` (`My Project/AssemblyInfo.vb`). El `AppId` del script no se cambia nunca: así Windows reconoce que es el mismo programa al actualizar.
+
+Para sacar una versión:
+
+1. Suba `AssemblyVersion` y `AssemblyFileVersion` (por ejemplo a `1.3.0.0`) y pase lo de **[Sin publicar]** del `CHANGELOG.md` a `## [1.3.0] — fecha`.
+2. Cree y suba la etiqueta: `git tag v1.3.0` y `git push origin v1.3.0`.
+3. `release.yml` compila, corre las pruebas, revisa que la etiqueta y la versión coincidan, arma el instalador y su `.sha256` y los deja en un **borrador** de la versión con las notas de esa sección del CHANGELOG.
+4. Revise el borrador en GitHub y publíquelo. Desde ese momento las cajas lo ven en **Buscar actualizaciones…** (los borradores y las versiones marcadas como de prueba no se ofrecen).
+
+La actualización (`Datos/Actualizaciones.vb`) solo descarga por https de GitHub, exige la suma SHA-256 publicada junto al instalador y lo corre con `/SILENT /CLOSEAPPLICATIONS /DIR=<carpeta actual>`. El instalador todavía no va firmado (hace falta un certificado de firma de código; el script tiene la línea `SignTool` lista para cuando lo haya), así que Windows SmartScreen puede advertir la primera vez que se abre a mano.
 
 ## Agregar una pantalla
 

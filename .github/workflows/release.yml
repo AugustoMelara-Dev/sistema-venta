@@ -1,0 +1,85 @@
+name: Instalador
+
+# Solo corre al subir una etiqueta de versión (v1.3.0, v1.3.1…). Compila, prueba, arma el
+# instalador con Inno Setup y lo sube junto con su suma SHA-256 a un BORRADOR de la versión en
+# GitHub (Releases). Nadie recibe la actualización hasta que alguien revisa el borrador y lo publica.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  instalador:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: microsoft/setup-msbuild@v2
+
+      - uses: NuGet/setup-nuget@v2
+
+      - name: Restaurar paquetes NuGet
+        run: nuget restore "Proyecto Sistema de Venta.sln"
+
+      - name: Compilar (Release)
+        run: msbuild "Proyecto Sistema de Venta.sln" -restore /p:Configuration=Release /m /v:m
+
+      # La etiqueta tiene que decir lo mismo que AssemblyVersion (si no, la actualización no la reconoce).
+      - name: Revisar que la etiqueta y la versión del programa coincidan
+        shell: pwsh
+        run: |
+          $exe = Get-Item "Proyecto Sistema de Venta/bin/Release/Proyecto Sistema de Venta.exe"
+          $v = [Version]$exe.VersionInfo.FileVersion
+          $programa = "{0}.{1}.{2}" -f $v.Major, $v.Minor, $v.Build
+          $etiqueta = "${{ github.ref_name }}".TrimStart("v")
+          if ($programa -ne $etiqueta) { throw "La etiqueta dice $etiqueta pero el programa es $programa (cambie AssemblyVersion)." }
+          "VERSION=$programa" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Instalar MySQL
+        uses: shogo82148/actions-setup-mysql@v1
+        with:
+          mysql-version: "8.0"
+
+      - name: Pruebas
+        env:
+          SISTEMAVENTA_PRUEBAS_EXIGIR: "1"
+          SISTEMAVENTA_PRUEBAS_SERVIDOR: "127.0.0.1"
+          SISTEMAVENTA_PRUEBAS_USUARIO: "root"
+        run: dotnet test Pruebas/Pruebas.vbproj -c Release --no-build
+
+      - name: Instalar Inno Setup
+        run: choco install innosetup -y --no-progress
+
+      - name: Armar el instalador y su suma SHA-256
+        shell: pwsh
+        run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer\SistemaDeVenta.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup falló" }
+          $nombre = "SistemaDeVenta-Setup-$env:VERSION.exe"
+          $suma = (Get-FileHash "installer\Output\$nombre" -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$suma  $nombre" | Out-File -FilePath "installer\Output\$nombre.sha256" -Encoding ascii -NoNewline
+
+      - name: Subir al borrador de la versión
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $archivos = Get-ChildItem installer\Output\* | ForEach-Object { $_.FullName }
+          # Notas: la sección "## [x.y.z]" del CHANGELOG (es lo que el programa muestra antes de actualizar).
+          $seccion = New-Object System.Collections.Generic.List[string]
+          $dentro = $false
+          foreach ($r in Get-Content CHANGELOG.md -Encoding utf8) {
+            if ($r -like "## *") { if ($dentro) { break }; $dentro = $r -like "## ``[$env:VERSION``]*"; continue }
+            if ($dentro) { $seccion.Add($r) }
+          }
+          if ($seccion.Count -eq 0) { $seccion.Add("Ver CHANGELOG.md.") }
+          ($seccion -join "`n").Trim() | Out-File notas.md -Encoding utf8
+          gh release view $tag 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag @archivos --clobber
+          } else {
+            gh release create $tag @archivos --draft --title "Sistema de Venta $env:VERSION" --notes-file notas.md
+          }

@@ -1,0 +1,102 @@
+﻿; Instalador del Sistema de Venta (Inno Setup 6).
+;
+; Compilar (después de compilar el programa en Release):
+;   ISCC.exe installer\SistemaDeVenta.iss
+; Otra carpeta de origen o de salida:
+;   ISCC.exe /DSourceDir="C:\ruta\al\Release" /O"C:\salida" installer\SistemaDeVenta.iss
+;
+; La versión sale sola del .exe (AssemblyVersion). El instalador queda como
+; SistemaDeVenta-Setup-x.y.z.exe, que es el nombre que busca la actualización automática.
+;
+; Lo que NO toca: la base de datos (está en MySQL/MariaDB) ni config.ini (en %APPDATA%\SistemaVentaPcPlanet).
+; Desinstalar el programa no borra ventas ni ajustes.
+
+#define AppName "Sistema de Venta"
+#define AppExe "Proyecto Sistema de Venta.exe"
+
+#ifndef SourceDir
+  #define SourceDir "..\Proyecto Sistema de Venta\bin\Release"
+#endif
+
+#ifndef AppVersion
+  #define VerMajor
+  #define VerMinor
+  #define VerRev
+  #define VerBuild
+  #expr GetVersionComponents(AddBackslash(SourceDir) + AppExe, VerMajor, VerMinor, VerRev, VerBuild)
+  #define AppVersion Str(VerMajor) + "." + Str(VerMinor) + "." + Str(VerRev)
+#endif
+
+[Setup]
+; No cambiar AppId: con él Windows reconoce que es el mismo programa al actualizar.
+AppId={{90FE00F3-1232-49DE-93F5-4B6501A3837F}
+AppName={#AppName}
+AppVersion={#AppVersion}
+AppVerName={#AppName} {#AppVersion}
+AppPublisher=PcPlanet
+AppPublisherURL=https://github.com/AugustoMelara-Dev/sistema-venta-pos
+AppSupportURL=https://github.com/AugustoMelara-Dev/sistema-venta-pos/issues
+AppUpdatesURL=https://github.com/AugustoMelara-Dev/sistema-venta-pos/releases
+VersionInfoVersion={#AppVersion}
+DefaultDirName={autopf}\{#AppName}
+DefaultGroupName={#AppName}
+DisableProgramGroupPage=yes
+; Se puede instalar sin ser administrador (en la carpeta del usuario) o para todos (Archivos de programa).
+PrivilegesRequired=lowest
+PrivilegesRequiredOverridesAllowed=dialog commandline
+ArchitecturesInstallIn64BitMode=x64compatible
+LicenseFile=..\LICENSE
+SetupIconFile=..\Proyecto Sistema de Venta\icono.ico
+UninstallDisplayIcon={app}\{#AppExe}
+UninstallDisplayName={#AppName}
+OutputDir=Output
+OutputBaseFilename=SistemaDeVenta-Setup-{#AppVersion}
+Compression=lzma2
+SolidCompression=yes
+WizardStyle=modern
+; Si el programa está abierto, se cierra antes de reemplazar los archivos (y se vuelve a abrir al final).
+CloseApplications=yes
+RestartApplications=no
+; Firma del instalador (pendiente: hace falta un certificado de firma de código).
+; SignTool=firma $f
+
+[Languages]
+Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
+
+[Tasks]
+Name: "escritorio"; Description: "Crear un acceso directo en el escritorio"; GroupDescription: "Accesos directos:"
+
+[Files]
+Source: "{#SourceDir}\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\{#AppExe}.config"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\*.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
+
+[Icons]
+Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"
+Name: "{group}\Desinstalar {#AppName}"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: escritorio
+
+[Run]
+; Sin skipifsilent: después de una actualización silenciosa el programa vuelve a abrirse solo.
+Filename: "{app}\{#AppExe}"; Description: "Abrir {#AppName}"; Flags: nowait postinstall
+
+[Code]
+// El programa necesita .NET Framework 4.8.1 (viene con Windows 11 y con las
+// actualizaciones de Windows 10). Release >= 533320 es la 4.8.1.
+function TieneNet481(): Boolean;
+var
+  Release: Cardinal;
+begin
+  Result := RegQueryDWordValue(HKLM, 'SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full', 'Release', Release)
+            and (Release >= 533320);
+end;
+
+function InitializeSetup(): Boolean;
+begin
+  Result := TieneNet481();
+  if not Result then
+    SuppressibleMsgBox('Este programa necesita Microsoft .NET Framework 4.8.1.' + #13#10 + #13#10 +
+                       'Instálelo desde Windows Update o desde la página de Microsoft y vuelva a correr este instalador.',
+                       mbCriticalError, MB_OK, IDOK);
+end;
