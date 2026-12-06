@@ -256,6 +256,12 @@ Para sacar una versión:
 
 La actualización (`Datos/Actualizaciones.vb`) solo descarga por https de GitHub, exige la suma SHA-256 publicada junto al instalador y lo corre con `/SILENT /CLOSEAPPLICATIONS /DIR=<carpeta actual>`. El instalador todavía no va firmado (hace falta un certificado de firma de código; el script tiene la línea `SignTool` lista para cuando lo haya), así que Windows SmartScreen puede advertir la primera vez que se abre a mano.
 
+Para firmarlo hace falta un certificado de firma de código a nombre del negocio o del autor: uno comercial (OV), Azure Trusted Signing (de pago mensual) o SignPath, que es gratis para proyectos de código abierto públicos. Con el certificado:
+
+1. Registre la herramienta de firma en Inno Setup con el nombre `firma`, por ejemplo `signtool sign /fd sha256 /tr http://timestamp.digicert.com /td sha256 /a $f` (o pásela al compilar: `ISCC.exe "/Sfirma=signtool sign … $f" installer\SistemaDeVenta.iss`).
+2. Quite el `;` de la línea `SignTool=firma` del script. Inno firma el instalador y el desinstalador.
+3. En `release.yml`, agregue el certificado como secreto del repositorio y el parámetro `/Sfirma=…` al paso de Inno Setup. El certificado (`.pfx`) nunca se sube al repositorio (`.gitignore` ya lo excluye).
+
 ## Agregar una pantalla
 
 1. Cree un `Form` (con diseñador o armado por código como `PantallaCaja`).
