@@ -4,6 +4,12 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 
 ## [Sin publicar]
 
+## [1.3.0] — 2026-12-05
+
+### MySQL 8
+
+- El usuario propio `pos_app` se crea con `mysql_native_password` en MySQL 8 (con el método de fábrica la conexión fallaba). La guía de instalación explica el ajuste de `my.ini` que necesita MySQL 8.0; MySQL 8.4 y 9 todavía no sirven. Las pruebas en GitHub corren en MySQL 8.0 con ese ajuste.
+
 ### Instalador y actualización automática
 
 - **Instalador** `SistemaDeVenta-Setup-x.y.z.exe` (Inno Setup, `installer/SistemaDeVenta.iss`): se instala solo para el usuario (sin permisos de administrador) o para todos, crea los accesos directos, revisa que esté .NET Framework 4.8.1 y no toca la base, `config.ini` ni las copias al actualizar o desinstalar.
@@ -313,7 +319,8 @@ Primera versión publicada.
 - Datos y usuarios de demostración (`admin`, `cajero`).
 - Licencia MIT.
 
-[Sin publicar]: https://github.com/AugustoMelara-Dev/sistema-venta-pos/compare/v1.2.0...main
+[Sin publicar]: https://github.com/AugustoMelara-Dev/sistema-venta-pos/compare/v1.3.0...main
+[1.3.0]: https://github.com/AugustoMelara-Dev/sistema-venta-pos/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/AugustoMelara-Dev/sistema-venta-pos/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/AugustoMelara-Dev/sistema-venta-pos/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/AugustoMelara-Dev/sistema-venta-pos/releases/tag/v1.0.0

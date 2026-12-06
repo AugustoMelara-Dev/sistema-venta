@@ -41,6 +41,7 @@ VersionInfoVersion={#AppVersion}
 DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
+AllowNoIcons=yes
 ; Se puede instalar sin ser administrador (en la carpeta del usuario) o para todos (Archivos de programa).
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog commandline
@@ -79,7 +80,8 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: escritorio
 
 [Run]
 ; Sin skipifsilent: después de una actualización silenciosa el programa vuelve a abrirse solo.
-Filename: "{app}\{#AppExe}"; Description: "Abrir {#AppName}"; Flags: nowait postinstall
+; /ABRIR=0 lo deja cerrado (para instalar desde un guion o para probar el instalador).
+Filename: "{app}\{#AppExe}"; Description: "Abrir {#AppName}"; Flags: nowait postinstall; Check: DebeAbrir
 
 [Code]
 // El programa necesita .NET Framework 4.8.1 (viene con Windows 11 y con las
@@ -90,6 +92,11 @@ var
 begin
   Result := RegQueryDWordValue(HKLM, 'SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full', 'Release', Release)
             and (Release >= 533320);
+end;
+
+function DebeAbrir(): Boolean;
+begin
+  Result := ExpandConstant('{param:ABRIR|1}') <> '0';
 end;
 
 function InitializeSetup(): Boolean;
