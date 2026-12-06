@@ -15,7 +15,7 @@ Pensado para una tienda pequeña: se vende con lector de código de barras, se i
 | [Base de datos](docs/base-de-datos.md) | Diagrama, tablas y migraciones |
 | [Seguridad](docs/seguridad.md) | Permisos, contraseñas y modelo de amenazas |
 | [Facturación con CAI](docs/facturacion.md) | Facturas del SAR (Honduras): CAI, numeración, ISV 15/18 % y exentos |
-| [Pruebas](docs/pruebas.md) | Las 229 pruebas automáticas y cómo correrlas |
+| [Pruebas](docs/pruebas.md) | Las 230 pruebas automáticas y cómo correrlas |
 | [Cambios](CHANGELOG.md) | Qué cambió en cada versión |
 
 ## Capturas
@@ -112,7 +112,7 @@ Los permisos de cada rol se cambian en **Usuarios → Permisos por rol**.
 4. La primera vez aparece **Primer uso**: elija el nombre y la contraseña (mínimo 8 caracteres) del administrador. Marque **Cargar productos y clientes de ejemplo** si quiere probar con datos de demostración.
 5. Entre con ese usuario. Los empleados se crean después en **Usuarios**.
 
-Las versiones nuevas se instalan desde el mismo programa: **F1 → Buscar actualizaciones…** baja el instalador de GitHub, comprueba su suma SHA-256 e instala sin perder datos ni configuración.
+Las versiones nuevas se instalan desde el mismo programa: **F1 → Buscar actualizaciones…** baja el instalador de GitHub, comprueba su suma SHA-256 e instala sin perder datos ni configuración. Qué se conecta a internet y cómo apagarlo: [política de privacidad](docs/privacidad.txt).
 
 ## Compilar desde el código
 
@@ -131,7 +131,7 @@ El programa queda en `Proyecto Sistema de Venta/bin/Release/`. El flujo de GitHu
 
 ### Pruebas automáticas
 
-El proyecto `Pruebas/` (MSTest) tiene 229 pruebas:
+El proyecto `Pruebas/` (MSTest) tiene 230 pruebas:
 
 | Qué se prueba | Ejemplos |
 | --- | --- |
@@ -183,3 +183,7 @@ La base de datos se actualiza sola: al iniciar, `BD.AsegurarEsquema` crea las ta
 ## Licencia
 
 [MIT](LICENSE).
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). Detalles en la [política de firma de código](docs/firma-de-codigo.md) (la firma empieza cuando SignPath apruebe el proyecto).

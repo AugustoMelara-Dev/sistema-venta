@@ -256,13 +256,9 @@ Para sacar una versión:
 
 La búsqueda de versiones pregunta a GitHub sin cuenta, así que necesita que el repositorio sea **público** (lo es desde el 06/12/2026). Si algún día se vuelve privado, GitHub responde 404, el programa dice que no pudo preguntar y el instalador hay que bajarlo a mano desde Releases.
 
-La actualización (`Datos/Actualizaciones.vb`) solo descarga por https de GitHub, exige la suma SHA-256 publicada junto al instalador y lo corre con `/SILENT /CLOSEAPPLICATIONS /DIR=<carpeta actual>`. El instalador todavía no va firmado (hace falta un certificado de firma de código; el script tiene la línea `SignTool` lista para cuando lo haya), así que Windows SmartScreen puede advertir la primera vez que se abre a mano.
+La actualización (`Datos/Actualizaciones.vb`) solo descarga por https de GitHub, exige la suma SHA-256 publicada junto al instalador y lo corre con `/SILENT /CLOSEAPPLICATIONS /DIR=<carpeta actual>`. Al abrir, `BuscarAlIniciar` no pregunta si `actualizaciones.buscar=0` en `config.ini` o si al instalar se desmarcó la casilla de actualizaciones (el instalador deja `buscar=0` en `instalacion.ini`, junto al programa). Qué se conecta a internet está en [privacidad.txt](privacidad.txt), que el instalador muestra antes de instalar.
 
-Para firmarlo hace falta un certificado de firma de código a nombre del negocio o del autor: uno comercial (OV), Azure Trusted Signing (de pago mensual) o SignPath, que es gratis para proyectos de código abierto públicos. Con el certificado:
-
-1. Registre la herramienta de firma en Inno Setup con el nombre `firma`, por ejemplo `signtool sign /fd sha256 /tr http://timestamp.digicert.com /td sha256 /a $f` (o pásela al compilar: `ISCC.exe "/Sfirma=signtool sign … $f" installer\SistemaDeVenta.iss`).
-2. Quite el `;` de la línea `SignTool=firma` del script. Inno firma el instalador y el desinstalador.
-3. En `release.yml`, agregue el certificado como secreto del repositorio y el parámetro `/Sfirma=…` al paso de Inno Setup. El certificado (`.pfx`) nunca se sube al repositorio (`.gitignore` ya lo excluye).
+**Firma de código.** La firma es gratis con SignPath Foundation para proyectos de código abierto (hay que pedirla en signpath.org; vea la [política de firma](firma-de-codigo.md)). Mientras no esté aprobada, los instaladores salen sin firmar y Windows SmartScreen puede advertir la primera vez que se abren a mano. `release.yml` ya tiene los pasos: si el repositorio tiene la variable `SIGNPATH_ORGANIZATION_ID` y el secreto `SIGNPATH_API_TOKEN`, sube el programa a SignPath, espera la aprobación, mete el programa firmado en el instalador, firma el instalador y recién entonces calcula la suma SHA-256. Las *artifact configurations* que hay que crear en SignPath están en [firma-de-codigo.md](firma-de-codigo.md). El desinstalador (`unins000.exe`) lo genera Inno Setup al instalar y no va firmado.
 
 ## Agregar una pantalla
 

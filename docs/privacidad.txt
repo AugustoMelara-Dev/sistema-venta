@@ -1,0 +1,21 @@
+﻿POLÍTICA DE PRIVACIDAD - SISTEMA DE VENTA
+
+Este programa no manda información a otros equipos o servicios en la red, salvo lo que se explica aquí o lo que pida quien lo usa o lo instala.
+(This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it, except as described below.)
+
+1. Datos de la tienda
+Ventas, productos, clientes, usuarios, facturas y copias de seguridad se guardan en el servidor de datos (MySQL o MariaDB) y en las carpetas que la propia tienda elige. El programa no los manda a ningún otro lado.
+
+2. Búsqueda de versiones nuevas (GitHub)
+Cuando un administrador abre el programa, se pregunta a GitHub (api.github.com) cuál es la última versión publicada. Es una consulta sin cuenta: no lleva datos de la tienda, de las ventas ni de los usuarios. GitHub ve la dirección IP de la conexión, como en cualquier visita a una página. Si el administrador acepta instalar una versión nueva, el instalador se baja de github.com.
+- Se puede apagar al instalar (desmarque "Buscar versiones nuevas al abrir el programa") o después, con actualizaciones.buscar=0 en config.ini.
+- El botón "Buscar actualizaciones…" (F1) solo pregunta cuando se pulsa.
+- Política de privacidad de GitHub: https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement
+
+3. Lector con celular
+Si se usa, el programa abre un servidor en la red local de la tienda para que el celular mande los códigos leídos. Funciona solo dentro de esa red y pide una clave; no usa internet.
+
+4. Diagnóstico
+"Guardar diagnóstico…" crea un archivo .zip en la computadora (sin contraseñas ni ventas). Solo sale de la computadora si alguien lo manda.
+
+El programa no tiene publicidad, estadísticas de uso ni rastreo.
