@@ -1,4 +1,4 @@
-﻿Imports MySql.Data.MySqlClient
+﻿Imports MySqlConnector
 
 ''' <summary>Un renglón de una comanda: lo que pidió la mesa y cuánto ya se mandó a preparar.</summary>
 Public Class LineaComanda

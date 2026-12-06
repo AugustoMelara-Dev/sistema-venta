@@ -1,4 +1,4 @@
-﻿Imports MySql.Data.MySqlClient
+﻿Imports MySqlConnector
 
 ''' <summary>
 ''' Categorías de producto (en la base se llaman "genero"). El código se asigna solo

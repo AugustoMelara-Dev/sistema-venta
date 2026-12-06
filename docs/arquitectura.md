@@ -9,7 +9,7 @@ El modelo de datos está en [Base de datos](base-de-datos.md) y las medidas de p
 | --- | --- |
 | Lenguaje | Visual Basic .NET, con `Option Strict On` en todo el proyecto |
 | Interfaz | Windows Forms, .NET Framework 4.8.1, escalado `PerMonitorV2` |
-| Base de datos | MySQL 5.7+ / MariaDB 10.3+ con `MySql.Data` 6.10.9 (ADO.NET) |
+| Base de datos | MariaDB 10.3+ o MySQL 5.7+ (probado en MariaDB 10.4 y 11.4 y MySQL 8.0 y 8.4) con [`MySqlConnector`](https://mysqlconnector.net/) 2.6 (ADO.NET) |
 | Códigos de barras y QR | `ZXing.Net` (etiquetas, QR del lector con celular, lectura de imágenes) |
 | Impresión | ESC/POS directo por la cola de Windows (`winspool`), o `PrintDocument` |
 | Pruebas | MSTest en un proyecto SDK (`Pruebas/`) que apunta a `net481` |
@@ -76,7 +76,7 @@ Proyecto Sistema de Venta.sln
 ├─ Pruebas/                         MSTest (229 pruebas)
 ├─ installer/SistemaDeVenta.iss     Instalador (Inno Setup 6)
 └─ .github/workflows/
-   ├─ build.yml                     Compila y prueba con MariaDB 10.4 en cada push a main
+   ├─ build.yml                     Compila y prueba en MariaDB 10.4 y 11.4 y MySQL 8.0 y 8.4 en cada push a main
    └─ release.yml                   Al subir una etiqueta v*: prueba, arma el instalador y lo deja en un borrador de Releases
 ```
 

@@ -37,7 +37,7 @@ jobs:
           if ($programa -ne $etiqueta) { throw "La etiqueta dice $etiqueta pero el programa es $programa (cambie AssemblyVersion)." }
           "VERSION=$programa" | Out-File -FilePath $env:GITHUB_ENV -Append
 
-      # MariaDB 10.4, la que trae XAMPP. MySql.Data 6.10 no conecta con MariaDB 10.6+ ni con MySQL 8.
+      # MariaDB 10.4, la que trae XAMPP (build.yml prueba además MariaDB 11.4 y MySQL 8.0 y 8.4).
       - name: Instalar MariaDB
         uses: shogo82148/actions-setup-mysql@v1
         with:

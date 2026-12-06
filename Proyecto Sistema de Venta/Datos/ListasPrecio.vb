@@ -1,4 +1,4 @@
-﻿Imports MySql.Data.MySqlClient
+﻿Imports MySqlConnector
 
 ''' <summary>
 ''' Listas de precio por cliente (por ejemplo "Mayorista" o "Distribuidor"). Cada lista tiene un

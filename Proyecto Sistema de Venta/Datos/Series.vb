@@ -1,4 +1,4 @@
-﻿Imports MySql.Data.MySqlClient
+﻿Imports MySqlConnector
 
 ''' <summary>
 ''' Números de serie e IMEI de los productos marcados "lleva número de serie" (celulares,

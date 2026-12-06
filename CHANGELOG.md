@@ -4,6 +4,13 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 
 ## [Sin publicar]
 
+### Conexión con MySqlConnector
+
+- La conexión con la base usa ahora [MySqlConnector](https://mysqlconnector.net/) 2.6.2 en lugar de MySql.Data 6.10.9. El programa ya funciona con **MySQL 8.0 y 8.4** y con **MariaDB 10.6 o más nueva** (antes solo con MariaDB hasta la 10.5 o MySQL 5.7). Las pruebas de GitHub corren en MariaDB 10.4 y 11.4 y en MySQL 8.0 y 8.4.
+- El usuario propio `pos_app` se crea con el método de contraseña de fábrica del servidor; sin cifrado, la conexión pide la llave pública del servidor para mandar la contraseña (MySQL 8).
+- El instalador borra el `MySql.Data.dll` que dejó la versión anterior.
+- El proyecto pasó de `packages.config` a `PackageReference`. Para compilar se usa MSBuild de Visual Studio (`dotnet build` no resuelve los paquetes de un proyecto de VB de estilo antiguo).
+
 ## [1.3.0] — 2026-12-05
 
 ### Servidor de datos

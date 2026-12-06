@@ -1,6 +1,6 @@
 Imports System.IO
 Imports System.IO.Compression
-Imports MySql.Data.MySqlClient
+Imports MySqlConnector
 
 ''' <summary>
 ''' Copias de seguridad de la base de datos, sin depender de mysqldump ni de XAMPP.

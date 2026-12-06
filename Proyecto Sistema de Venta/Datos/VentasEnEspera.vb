@@ -1,4 +1,4 @@
-Imports MySql.Data.MySqlClient
+Imports MySqlConnector
 
 ''' <summary>Una venta dejada en espera: qué productos llevaba y para qué cliente.</summary>
 Public Class VentaEnEspera

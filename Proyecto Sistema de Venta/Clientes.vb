@@ -157,7 +157,7 @@ Public Class Clientes
                     txtruc.Focus()
                     Return
                 End If
-            Catch ex As MySql.Data.MySqlClient.MySqlException
+            Catch ex As MySqlConnector.MySqlException
                 BD.Registrar(ex)
             End Try
         End If

@@ -64,9 +64,9 @@ Public Class PruebasBaseDeDatos
 
     Private Shared Sub BorrarBase()
         ' Se conecta sin elegir base para poder borrarla.
-        Using cn As New MySql.Data.MySqlClient.MySqlConnection(BD.CadenaConexion(False))
+        Using cn As New MySqlConnector.MySqlConnection(BD.CadenaConexion(False))
             cn.Open()
-            Using cmd As New MySql.Data.MySqlClient.MySqlCommand("DROP DATABASE IF EXISTS `" & BasePruebas & "`", cn)
+            Using cmd As New MySqlConnector.MySqlCommand("DROP DATABASE IF EXISTS `" & BasePruebas & "`", cn)
                 cmd.ExecuteNonQuery()
             End Using
         End Using
@@ -479,8 +479,8 @@ Public Class PruebasBaseDeDatos
 
     <TestMethod>
     Public Sub LaConexionSeCifraSiElServidorLoPermite()
-        Dim b As New MySql.Data.MySqlClient.MySqlConnectionStringBuilder(BD.CadenaConexion())
-        Assert.AreEqual(MySql.Data.MySqlClient.MySqlSslMode.Preferred, b.SslMode)
+        Dim b As New MySqlConnector.MySqlConnectionStringBuilder(BD.CadenaConexion())
+        Assert.AreEqual(MySqlConnector.MySqlSslMode.Preferred, b.SslMode)
     End Sub
 
     <TestMethod>
@@ -1940,13 +1940,13 @@ Public Class PruebasBaseDeDatos
         ' Simula una venta de una versión anterior (sin filas en pagos).
         BD.Ejecutar("DELETE FROM pagos WHERE venta_id = @v", "@v", numero)
         ' Sin subir de versión no se revisa (con un millón de ventas tarda medio minuto en cada arranque).
-        Using cn As MySql.Data.MySqlClient.MySqlConnection = BD.Abrir()
+        Using cn As MySqlConnector.MySqlConnection = BD.Abrir()
             BD.CompletarAjustes(cn)
         End Using
         Assert.AreEqual(0, Ventas.PagosDe(numero).Count)
         ' Al actualizar desde una versión anterior (o restaurar una copia vieja) sí se completan.
         BD.Ejecutar("UPDATE ajustes SET valor = @v WHERE clave = 'esquema.version'", "@v", (BD.VersionEsquema - 1).ToString())
-        Using cn As MySql.Data.MySqlClient.MySqlConnection = BD.Abrir()
+        Using cn As MySqlConnector.MySqlConnection = BD.Abrir()
             BD.CompletarAjustes(cn)
         End Using
         Dim p As List(Of PagoVenta) = Ventas.PagosDe(numero)

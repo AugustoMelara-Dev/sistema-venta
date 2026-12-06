@@ -100,7 +100,7 @@ Los permisos de cada rol se cambian en **Usuarios → Permisos por rol**.
 
 - Windows 10 u 11.
 - [.NET Framework 4.8.1](https://dotnet.microsoft.com/download/dotnet-framework/net481) (ya viene en Windows 11).
-- MariaDB 10.3 a 10.5 (lo más fácil: [XAMPP](https://www.apachefriends.org/), que trae la 10.4) o MySQL 5.7. MariaDB 10.6+ y MySQL 8 todavía no.
+- MariaDB 10.3+ (lo más fácil: [XAMPP](https://www.apachefriends.org/)) o MySQL 5.7+, incluidos MySQL 8.0 y 8.4.
 - Para compilar: Visual Studio 2022 o posterior con la carga de trabajo **Desarrollo de escritorio de .NET** (incluye el SDK de .NET que usa el proyecto de pruebas).
 
 ## Descargar y probar
@@ -116,7 +116,7 @@ Las versiones nuevas se instalan desde el mismo programa: **F1 → Buscar actual
 
 ## Compilar desde el código
 
-Abra `Proyecto Sistema de Venta.sln` en Visual Studio y presione **F5**. Los paquetes NuGet (MySql.Data y ZXing.Net) se descargan solos.
+Abra `Proyecto Sistema de Venta.sln` en Visual Studio y presione **F5**. Los paquetes NuGet (MySqlConnector y ZXing.Net) se descargan solos.
 
 La configuración local (servidor MySQL, impresora, datos del negocio) se guarda en `%AppData%\SistemaVentaPcPlanet\config.ini`, no en el repositorio.
 

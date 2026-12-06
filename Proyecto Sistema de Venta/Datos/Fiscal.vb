@@ -1,6 +1,6 @@
 ﻿Imports System.Globalization
 Imports System.Text.RegularExpressions
-Imports MySql.Data.MySqlClient
+Imports MySqlConnector
 
 ''' <summary>Documento fiscal emitido (en Honduras, una factura con CAI). Lo emitido no cambia.</summary>
 Public Class DocumentoFiscal
