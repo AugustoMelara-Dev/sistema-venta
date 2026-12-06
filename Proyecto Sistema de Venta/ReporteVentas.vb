@@ -358,8 +358,11 @@ Public Class ReporteVentas
     Private Sub btnExportar_Click(sender As Object, e As EventArgs) Handles btnExportar.Click
         Dim menu As New ContextMenuStrip()
         menu.Items.Add("Ventas de la lista (CSV)…", Nothing, AddressOf ExportarVentas)
+        menu.Items.Add("Ventas de la lista (PDF)…", Nothing, AddressOf ExportarVentasPdf)
         Dim reportes As ToolStripItem = menu.Items.Add("Utilidad, inventario a costo, cajeros y compras (Excel)…", Nothing, AddressOf ExportarReportes)
         reportes.Enabled = Seguridad.Puede(Permiso.Reportes)
+        Dim reportesPdf As ToolStripItem = menu.Items.Add("Utilidad, inventario a costo, cajeros y compras (PDF)…", Nothing, AddressOf ExportarReportesPdf)
+        reportesPdf.Enabled = reportes.Enabled
         menu.Show(btnExportar, New Point(0, btnExportar.Height))
     End Sub
 
@@ -378,6 +381,60 @@ Public Class ReporteVentas
                 Util.Advertir("No se pudo guardar el archivo." & vbCrLf & BD.MensajeError(ex, "Si el archivo está abierto en Excel, ciérrelo e intente de nuevo."), "Reportes")
             End Try
         End Using
+    End Sub
+
+    Private Sub ExportarReportesPdf(sender As Object, e As EventArgs)
+        Using dialogo As New SaveFileDialog()
+            dialogo.Filter = "PDF (*.pdf)|*.pdf"
+            dialogo.FileName = "reportes_" & dtpDesde.Value.ToString("yyyyMMdd") & "_" & dtpHasta.Value.ToString("yyyyMMdd") & ".pdf"
+            If dialogo.ShowDialog(Me) <> System.Windows.Forms.DialogResult.OK Then Return
+            Try
+                Cursor = Cursors.WaitCursor
+                Reportes.GuardarPdf(dialogo.FileName, dtpDesde.Value.Date, dtpHasta.Value.Date)
+                Cursor = Cursors.Default
+                AbrirArchivo(dialogo.FileName, "Reportes")
+            Catch ex As Exception
+                Cursor = Cursors.Default
+                Util.Advertir("No se pudo guardar el archivo." & vbCrLf & BD.MensajeError(ex, "Si el archivo está abierto, ciérrelo e intente de nuevo."), "Reportes")
+            End Try
+        End Using
+    End Sub
+
+    ''' <summary>Las ventas de la lista (como se ven, hasta 5,000) en un PDF para imprimir.</summary>
+    Private Sub ExportarVentasPdf(sender As Object, e As EventArgs)
+        Dim t As DataTable = TryCast(dgvVentas.DataSource, DataTable)
+        If t Is Nothing OrElse t.Rows.Count = 0 Then
+            Util.Advertir("No hay ventas para exportar en esas fechas.", "Reporte de ventas")
+            Return
+        End If
+        Using dialogo As New SaveFileDialog()
+            dialogo.Filter = "PDF (*.pdf)|*.pdf"
+            dialogo.FileName = "ventas_" & dtpDesde.Value.ToString("yyyyMMdd") & "_" & dtpHasta.Value.ToString("yyyyMMdd") & ".pdf"
+            If dialogo.ShowDialog(Me) <> System.Windows.Forms.DialogResult.OK Then Return
+            Try
+                Cursor = Cursors.WaitCursor
+                Dim completadas As Decimal = t.Rows.Cast(Of DataRow)().Where(Function(f) Convert.ToString(f("Estado")) = "Completada").Sum(Function(f) Convert.ToDecimal(f("Total")))
+                Pdf.Guardar(dialogo.FileName, "Ventas", "Del " & dtpDesde.Value.ToString("dd/MM/yyyy") & " al " & dtpHasta.Value.ToString("dd/MM/yyyy") &
+                            " · completadas: " & ImpresorTicket.Dinero(completadas),
+                            New List(Of KeyValuePair(Of String, DataTable)) From {New KeyValuePair(Of String, DataTable)("Ventas", t)})
+                Cursor = Cursors.Default
+                AbrirArchivo(dialogo.FileName, "Reporte de ventas")
+            Catch ex As Exception
+                Cursor = Cursors.Default
+                Util.Advertir("No se pudo guardar el archivo." & vbCrLf & BD.MensajeError(ex, "Si el archivo está abierto, ciérrelo e intente de nuevo."), "Historial de ventas")
+            End Try
+        End Using
+    End Sub
+
+    ''' <summary>Avisa que se guardó y ofrece abrirlo.</summary>
+    Private Sub AbrirArchivo(ruta As String, titulo As String)
+        If MessageBox.Show(Me, "Archivo guardado:" & vbCrLf & ruta & vbCrLf & vbCrLf & "¿Abrirlo ahora?", titulo, MessageBoxButtons.YesNo, MessageBoxIcon.Information) = System.Windows.Forms.DialogResult.Yes Then
+            Try
+                Process.Start(New ProcessStartInfo(ruta) With {.UseShellExecute = True})
+            Catch ex As Exception
+                Util.Advertir("No se pudo abrir: " & ex.Message, titulo)
+            End Try
+        End If
     End Sub
 
     ''' <summary>Ventas que se ven en la lista a la vez (las más recientes del período).</summary>

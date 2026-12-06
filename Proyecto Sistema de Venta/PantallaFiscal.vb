@@ -256,14 +256,14 @@ Public Class PantallaFiscal
             Return
         End If
         Using d As New SaveFileDialog()
-            d.Filter = "Libro de Excel (*.xlsx)|*.xlsx|Texto separado por comas (*.csv)|*.csv"
+            d.Filter = "Libro de Excel (*.xlsx)|*.xlsx|PDF para imprimir (*.pdf)|*.pdf|Texto separado por comas (*.csv)|*.csv"
             d.FileName = "libro_ventas_" & _desde.Value.ToString("yyyyMMdd") & "_" & _hasta.Value.ToString("yyyyMMdd") & ".xlsx"
             If d.ShowDialog(Me) <> DialogResult.OK Then Return
             Try
                 If d.FileName.EndsWith(".csv", StringComparison.OrdinalIgnoreCase) Then
                     Util.GuardarCsv(t, d.FileName)
                 Else
-                    ' Tres hojas: el libro, el resumen para la declaración del ISV y la numeración.
+                    ' Tres hojas (o tres secciones del PDF): el libro, el resumen para la declaración del ISV y la numeración.
                     Fiscal.ExportarLibro(d.FileName, _desde.Value.Date, _hasta.Value.Date)
                 End If
                 Util.Informar("Archivo guardado:" & vbCrLf & d.FileName, TituloPantalla)

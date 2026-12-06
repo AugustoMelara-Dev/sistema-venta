@@ -4,6 +4,12 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 
 ## [Sin publicar]
 
+### Reportes en PDF
+
+- **Historial de ventas → Exportar**: las ventas de la lista y los reportes (utilidad, inventario a costo, cajeros, compras, cuentas, salidas de caja, auditoría) también se guardan en PDF, listos para imprimir o mandar. **Facturación → Exportar…** guarda el libro de ventas, el resumen del ISV y la numeración en PDF.
+- El PDF se arma sin instalar nada (`Datos/Pdf.vb`): tablas que siguen en las páginas que haga falta con el encabezado repetido, hoja acostada si la tabla es ancha, acentos y eñes, número de página y pie con el negocio y la fecha.
+- 1 prueba nueva (225 en total).
+
 ### Mesas y comandas (restaurante)
 
 - **Configuración → Restaurante: mesas y comandas** muestra el menú **Mesas**: cada mesa con su cuenta abierta (total, minutos, mesero y si hay algo sin mandar), pedido por código, nombre o **botones rápidos** por categoría, notas para la cocina, **Mandar a preparar** (un papel por estación con la mesa, el mesero y la hora; lo que se baja después sale como "YA NO"), pre-cuenta, pasar a otra mesa, cancelar con motivo y **Cobrar**, que pasa la cuenta a Ventas. La venta cierra la cuenta en la misma transacción: dos cajas no cobran la misma mesa. El ticket dice la mesa.

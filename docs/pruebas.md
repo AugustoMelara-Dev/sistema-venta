@@ -1,6 +1,6 @@
 # Pruebas
 
-El proyecto [`Pruebas/`](../Pruebas) usa MSTest y tiene **224 pruebas** en cinco archivos. Corren en cada `push` a `main` en GitHub Actions, contra un MySQL 8.0 real.
+El proyecto [`Pruebas/`](../Pruebas) usa MSTest y tiene **225 pruebas** en cinco archivos. Corren en cada `push` a `main` en GitHub Actions, contra un MySQL 8.0 real.
 
 ## Cómo correrlas
 
@@ -231,13 +231,14 @@ Las pruebas de base de datos usan un MySQL real:
 | `LosLotes_SaleElQueVenceAntes_YAvisanLosVencidos` | al activar lotes lo que hay queda "sin lote"; entradas y compras crean lotes; vender y ajustar salen del que vence antes; "por vencer" muestra los vencidos; la suma de los lotes es el stock |
 | `LasVariantes_CopianElProductoSinStock` | las variantes copian precio, costo y categoría sin stock, toman el siguiente código libre, no se repiten y un cajero no las crea |
 
-### Excel — `PruebasXlsx.vb`
+### Excel y PDF — `PruebasXlsx.vb`
 
 | Prueba | Comprueba que |
 | --- | --- |
 | `LasCeldasSeNombranComoEnExcel` | las columnas se nombran A, Z, AA, AZ, BA… |
 | `LosNombresDeHojaSeLimpianYNoSeRepiten` | los nombres de hoja quitan caracteres inválidos, no pasan de 31 y no se repiten |
 | `UnLibroTieneSusHojasConNumerosYFechasDeVerdad` | el archivo tiene las partes que Excel pide, el XML es válido, los números y fechas no van como texto y un texto que parece fórmula no se ejecuta |
+| `ElPdf_TieneSuIndice_SusPaginas_YLosAcentos` | el PDF empieza y termina como debe, cada entrada del índice apunta a su objeto, la tabla larga sigue en otra página ("sigue" y "Página n de N"), acentos y eñes en Windows-1252, paréntesis y barras escapados, una sección vacía dice "Sin datos" y una tabla ancha va en hoja acostada con los textos recortados |
 
 ## Qué no cubren las pruebas automáticas
 

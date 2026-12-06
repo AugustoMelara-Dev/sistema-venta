@@ -520,13 +520,22 @@ Public Module Fiscal
             "@d", desde.Date, "@h", hasta.Date.AddDays(1))
     End Function
 
-    ''' <summary>Guarda en un .xlsx el libro de ventas, el resumen del ISV y el control de numeración.</summary>
+    ''' <summary>
+    ''' Guarda el libro de ventas, el resumen del ISV y el control de numeración: en un .xlsx (tres
+    ''' hojas) o, si la ruta termina en .pdf, en un PDF para imprimir.
+    ''' </summary>
     Public Sub ExportarLibro(ruta As String, desde As Date, hasta As Date)
         Seguridad.Exigir(Permiso.Fiscal, "exportar el libro de ventas")
-        Xlsx.Guardar(ruta, New List(Of KeyValuePair(Of String, DataTable)) From {
+        Dim hojas As New List(Of KeyValuePair(Of String, DataTable)) From {
             New KeyValuePair(Of String, DataTable)("Libro de ventas", LibroVentas(desde, hasta)),
             New KeyValuePair(Of String, DataTable)("Resumen ISV", ResumenIsv(desde, hasta)),
-            New KeyValuePair(Of String, DataTable)("Numeración", ControlNumeracion(desde, hasta))})
+            New KeyValuePair(Of String, DataTable)("Numeración", ControlNumeracion(desde, hasta))}
+        If ruta.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) Then
+            Pdf.Guardar(ruta, "Libro de ventas", "Del " & desde.ToString("dd/MM/yyyy") & " al " & hasta.ToString("dd/MM/yyyy") &
+                        If(AppConfig.NegocioRuc <> "", " · RTN " & AppConfig.NegocioRuc, ""), hojas)
+        Else
+            Xlsx.Guardar(ruta, hojas)
+        End If
     End Sub
 
 End Module
