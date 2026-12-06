@@ -71,8 +71,14 @@ Public NotInheritable Class TotalesVenta
 
     ''' <param name="tasaGeneral">Porcentaje para las líneas de impuesto general.</param>
     ''' <param name="tasaEspecial">Porcentaje para las líneas de impuesto especial.</param>
+    ''' <param name="incluyeIsv">
+    ''' True si los precios ya traen el ISV (el cliente paga lo que dice la etiqueta). Entonces el
+    ''' total es la suma de las líneas menos el descuento, y la base y el ISV de cada tasa se sacan
+    ''' de adentro hacia afuera (base = importe ÷ 1.15, ISV = importe − base). El subtotal y el
+    ''' descuento se informan sin ISV, así Subtotal − Descuento + ISV = Total en los dos modos.
+    ''' </param>
     Public Shared Function Calcular(lineas As IEnumerable(Of LineaVenta), descuentoPorc As Decimal,
-                                    tasaGeneral As Decimal, tasaEspecial As Decimal) As TotalesVenta
+                                    tasaGeneral As Decimal, tasaEspecial As Decimal, Optional incluyeIsv As Boolean = False) As TotalesVenta
         If descuentoPorc < 0D OrElse descuentoPorc > 100D Then
             Throw New ArgumentOutOfRangeException(NameOf(descuentoPorc), "El descuento debe estar entre 0 y 100 %.")
         End If
@@ -95,11 +101,35 @@ Public NotInheritable Class TotalesVenta
 
         Dim partes() As Decimal = RepartirDescuento(New Decimal() {brutoGeneral, brutoEspecial, brutoExento}, descuento, descuentoPorc)
 
+        If incluyeIsv Then
+            ' Lo que paga el cliente por tasa, ya con el descuento; de ahí sale la base.
+            Dim pagaGeneral As Decimal = brutoGeneral - partes(0)
+            Dim pagaEspecial As Decimal = brutoEspecial - partes(1)
+            Dim bG As Decimal = SinIsv(pagaGeneral, tasaGeneral)
+            Dim bE As Decimal = SinIsv(pagaEspecial, tasaEspecial)
+            Dim bX As Decimal = brutoExento - partes(2)
+            Dim subtotalNeto As Decimal = SinIsv(brutoGeneral, tasaGeneral) + SinIsv(brutoEspecial, tasaEspecial) + brutoExento
+            Return New TotalesVenta(subtotalNeto, subtotalNeto - bG - bE - bX, bG, bE, bX, pagaGeneral - bG, pagaEspecial - bE)
+        End If
         Dim baseGeneral As Decimal = brutoGeneral - partes(0)
         Dim baseEspecial As Decimal = brutoEspecial - partes(1)
         Dim baseExenta As Decimal = brutoExento - partes(2)
         Return New TotalesVenta(subtotal, descuento, baseGeneral, baseEspecial, baseExenta,
                                 Redondear(baseGeneral * tasaGeneral / 100D), Redondear(baseEspecial * tasaEspecial / 100D))
+    End Function
+
+    ''' <summary>Un monto con ISV incluido, sin el ISV (al centavo): 115 al 15 % es 100.</summary>
+    Public Shared Function SinIsv(monto As Decimal, tasa As Decimal) As Decimal
+        Return Redondear(monto * 100D / (100D + tasa))
+    End Function
+
+    ''' <summary>El precio sin ISV de un producto según su tipo de impuesto (el exento queda igual).</summary>
+    Public Shared Function PrecioSinIsv(precio As Decimal, tipo As String, tasaGeneral As Decimal, tasaEspecial As Decimal) As Decimal
+        Select Case Impuestos.Normalizar(tipo)
+            Case Impuestos.Exento : Return precio
+            Case Impuestos.Especial : Return SinIsv(precio, tasaEspecial)
+            Case Else : Return SinIsv(precio, tasaGeneral)
+        End Select
     End Function
 
     ''' <summary>

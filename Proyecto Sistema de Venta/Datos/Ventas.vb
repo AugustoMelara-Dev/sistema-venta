@@ -228,6 +228,15 @@ Public Module Ventas
                     Dim apartado As Dictionary(Of String, LineaVenta) = Nothing
                     Dim reservados As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
                     If t.ApartadoId > 0 Then apartado = Apartados.EntregarEn(cn, tx, t, clienteCodigo, reservados)
+                    ' Precios con ISV incluido o sin él: igual en todas las cajas; la venta lo guarda.
+                    Dim incluido As Boolean = Fiscal.PreciosConIsvEn(cn, tx)
+                    If t.PreciosConIsv.HasValue AndAlso t.PreciosConIsv.Value <> incluido Then
+                        Throw New InvalidOperationException("Otra computadora cambió los precios a " & If(incluido, "ISV incluido", "sin ISV") &
+                                                            ". Vuelva a abrir Ventas antes de cobrar.")
+                    End If
+                    t.PreciosConIsv = incluido
+                    Dim tasaG, tasaE As Decimal
+                    TasasEn(cn, tx, tasaG, tasaE)
                     ' Costo de cada producto al momento de vender (para la utilidad).
                     Dim costos As New Dictionary(Of String, Decimal)(StringComparer.OrdinalIgnoreCase)
                     Dim rebajas As New List(Of String)()
@@ -253,12 +262,16 @@ Public Module Ventas
                             rebajas.Add(l.Descripcion & ": " & ImpresorTicket.Dinero(l.PrecioLista) & " → " & ImpresorTicket.Dinero(l.Precio) &
                                         If(l.Cantidad <> 1, " x" & Cantidades.Texto(l.Cantidad), ""))
                         End If
+                        ' En una venta exonerada todas las líneas van exentas (se revisa el cliente más abajo).
+                        Dim impuestoVigente As String = If(apartado IsNot Nothing, apartado(l.Codigo).Impuesto, Convert.ToString(p.Rows(0)("impuesto")))
+                        ' Con precios que incluyen el ISV, al exonerado se le cobra el precio sin ISV.
+                        If incluido AndAlso Not String.IsNullOrWhiteSpace(t.ExentoDocumento) Then
+                            precio = TotalesVenta.PrecioSinIsv(precio, impuestoVigente, tasaG, tasaE)
+                        End If
                         If precio <> If(l.PrecioLista > 0D, l.PrecioLista, l.Precio) Then
                             Throw New PrecioCambiadoException(l.Codigo, "El precio de """ & l.Descripcion & """ cambió: ahora es " &
                                 ImpresorTicket.Dinero(precio) & ". Quítelo y vuelva a agregarlo.")
                         End If
-                        ' En una venta exonerada todas las líneas van exentas (se revisa el cliente más abajo).
-                        Dim impuestoVigente As String = If(apartado IsNot Nothing, apartado(l.Codigo).Impuesto, Convert.ToString(p.Rows(0)("impuesto")))
                         If String.IsNullOrWhiteSpace(t.ExentoDocumento) AndAlso
                            Impuestos.Normalizar(impuestoVigente) <> Impuestos.Normalizar(l.Impuesto) Then
                             Throw New PrecioCambiadoException(l.Codigo, "El impuesto de """ & l.Descripcion & """ cambió. Quítelo y vuelva a agregarlo.")
@@ -302,9 +315,10 @@ Public Module Ventas
                     Using cmd As New MySqlCommand(
                         "INSERT INTO ventas (fecha, cliente_codigo, cliente_nombre, cliente_ruc, cajero, subtotal, descuento, impuesto, impuesto_porc, total, recibido, cambio, metodo_pago, estado, turno_id, uid, " &
                         "  impuesto_especial_porc, base_general, base_especial, base_exenta, isv_general, isv_especial, " &
-                        "  huella, descuento_porc, descuento_autorizado_por, cliente_documento, exento_documento) " &
+                        "  huella, descuento_porc, descuento_autorizado_por, cliente_documento, exento_documento, precios_con_isv) " &
                         "VALUES (@fecha, @ccod, @cnom, @cruc, @cajero, @sub, @desc, @imp, @porc, @total, @rec, @cambio, @metodo, 'Completada', @turno, @uid, " &
-                        "  @porce, @bg, @be, @bx, @ig, @ie, @huella, @dporc, @dpor, @cdoc, @exdoc)", cn, tx)
+                        "  @porce, @bg, @be, @bx, @ig, @ie, @huella, @dporc, @dpor, @cdoc, @exdoc, @conisv)", cn, tx)
+                        cmd.Parameters.AddWithValue("@conisv", If(t.PreciosConIsv.GetValueOrDefault(), 1, 0))
                         cmd.Parameters.AddWithValue("@exdoc", If(t.ExentoDocumento, "").Trim())
                         cmd.Parameters.AddWithValue("@huella", huella)
                         cmd.Parameters.AddWithValue("@dporc", t.DescuentoPorc)
@@ -442,7 +456,7 @@ Public Module Ventas
             Next
         End If
 
-        Dim calc As TotalesVenta = TotalesVenta.Calcular(t.Lineas, t.DescuentoPorc, general, especial)
+        Dim calc As TotalesVenta = TotalesVenta.Calcular(t.Lineas, t.DescuentoPorc, general, especial, t.PreciosConIsv.GetValueOrDefault())
         If calc.Subtotal <> t.Subtotal OrElse calc.Descuento <> t.Descuento OrElse calc.Impuesto <> t.Impuesto OrElse calc.Total <> t.Total Then
             Throw New InvalidOperationException("El total de la caja (" & ImpresorTicket.Dinero(t.Total) & ") no coincide con el calculado (" &
                                                 ImpresorTicket.Dinero(calc.Total) & "). Las tasas o el descuento cambiaron: vuelva a abrir Ventas.")
@@ -698,6 +712,7 @@ Public Module Ventas
         t.Estado = Convert.ToString(f("estado"))
         t.ImpuestoEspecialPorc = Convert.ToDecimal(f("impuesto_especial_porc"))
         If v.Columns.Contains("exento_documento") Then t.ExentoDocumento = Convert.ToString(f("exento_documento"))
+        If v.Columns.Contains("precios_con_isv") Then t.PreciosConIsv = Convert.ToBoolean(f("precios_con_isv"))
         If f.IsNull("base_general") Then
             ' Venta de antes del desglose por tipo de impuesto: todo era gravado con una sola tasa.
             t.BaseGeneral = t.Subtotal - t.Descuento

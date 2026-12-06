@@ -157,6 +157,11 @@ Public Class DatosTicket
     ''' Nothing = no se revisa (ventas armadas por código, como en las pruebas).
     ''' </summary>
     Public ModoFiscal As String = Nothing
+    ''' <summary>
+    ''' True si los precios de la venta traen el ISV incluido. La caja lo manda como lo calculó; si
+    ''' al guardar ya es otro modo, la venta se rechaza. Nothing = se usa el de la base (pruebas).
+    ''' </summary>
+    Public PreciosConIsv As Boolean? = Nothing
     ''' <summary>Veces que se imprimió el comprobante (desde la segunda sale como COPIA).</summary>
     Public Impresiones As Integer
     ''' <summary>True para imprimir como copia (reimpresión): el ticket lo dice arriba.</summary>
@@ -369,6 +374,7 @@ Public NotInheritable Class ImpresorTicket
         Next
         r.Add(New RenglonTicket(raya))
 
+        If t.PreciosConIsv.GetValueOrDefault() Then r.Add(New RenglonTicket("Precios con ISV incluido"))
         r.Add(New RenglonTicket(DosColumnas("Subtotal:", Dinero(t.Subtotal), c)))
         If t.Descuento > 0 Then r.Add(New RenglonTicket(DosColumnas("Descuento:", "-" & Dinero(t.Descuento), c)))
         Dim tasaG As String = t.ImpuestoPorc.ToString("0.##") & "%"

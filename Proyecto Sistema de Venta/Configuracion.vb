@@ -77,7 +77,7 @@ Public Class Configuracion
             ' Debajo, la báscula de etiquetas (vale para todas las cajas).
             Dim bascula As Panel = Ui.Tarjeta()
             bascula.SetBounds(derecha.Left, derecha.Top + pxN(166), derecha.Width, derecha.Height - pxN(166))
-            Dim tituloB As Label = Ui.Etiqueta("Báscula de etiquetas", False, 11.0F, True)
+            Dim tituloB As Label = Ui.Etiqueta("Báscula de etiquetas y precios", False, 11.0F, True)
             tituloB.SetBounds(pxN(28), pxN(18), derecha.Width - pxN(56), pxN(26))
             _estadoBascula = Ui.Etiqueta("", True, 9.5F)
             _estadoBascula.SetBounds(pxN(28), pxN(46), derecha.Width - pxN(56), pxN(40))
@@ -85,7 +85,11 @@ Public Class Configuracion
             Dim configurar As Button = Ui.Boton("Configurar báscula…", Ui.EstiloBoton.Secundario)
             configurar.SetBounds(pxN(28), pxN(92), pxN(200), pxN(36))
             AddHandler configurar.Click, Sub(s As Object, ev As EventArgs) ConfigurarBascula()
-            bascula.Controls.AddRange(New Control() {tituloB, _estadoBascula, configurar})
+            ' Al lado, precios con o sin ISV (también para todas las cajas).
+            Dim btnPrecios As Button = Ui.Boton("Precios con o sin ISV…", Ui.EstiloBoton.Secundario)
+            btnPrecios.SetBounds(pxN(240), pxN(92), pxN(220), pxN(36))
+            AddHandler btnPrecios.Click, Sub(s As Object, ev As EventArgs) CambiarPrecios()
+            bascula.Controls.AddRange(New Control() {tituloB, _estadoBascula, configurar, btnPrecios})
             gbNegocio.Parent.Controls.Add(bascula)
             Tema.Aplicar(bascula)
             MostrarBascula()
@@ -114,6 +118,33 @@ Public Class Configuracion
     ' ------------------------------------------------------------------
 
     Private _estadoBascula As Label
+    ''' <summary>Pasa todos los precios a "con ISV incluido" o de vuelta (solo administradores).</summary>
+    Private Sub CambiarPrecios()
+        Dim incluir As Boolean
+        Try
+            Fiscal.Recargar()
+            incluir = Not Fiscal.PreciosConIsv
+        Catch ex As Exception
+            Util.Advertir(BD.MensajeError(ex), "Precios")
+            Return
+        End Try
+        Dim pregunta As String = If(incluir,
+            "Hoy los precios se escriben sin ISV y el ISV se suma al cobrar." & vbCrLf & vbCrLf &
+            "¿Pasar todos los precios a ""ISV incluido""?" & vbCrLf & vbCrLf &
+            "Cada precio (y precio por mayor) de los productos con ISV se multiplica por 1 + su tasa: uno de 100.00 al 15 % pasa a 115.00. " &
+            "El cliente pagará lo mismo que antes; la diferencia es que la etiqueta ya dice el total.",
+            "Hoy los precios de los productos ya traen el ISV (el cliente paga lo que dice la etiqueta)." & vbCrLf & vbCrLf &
+            "¿Volver a escribir los precios sin ISV?" & vbCrLf & vbCrLf &
+            "Cada precio de los productos con ISV se divide entre 1 + su tasa: uno de 115.00 al 15 % pasa a 100.00, y el ISV se suma al cobrar.")
+        If MessageBox.Show(Me, pregunta & vbCrLf & vbCrLf & "Vale para todas las cajas: vuelvan a abrir Ventas después del cambio.", "Precios",
+                           MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) <> DialogResult.Yes Then Return
+        Try
+            Dim n As Integer = Fiscal.CambiarPreciosConIsv(incluir)
+            Util.Informar("Listo: se cambiaron los precios de " & n & " productos.", "Precios")
+        Catch ex As Exception
+            Util.Advertir(BD.MensajeError(ex), "Precios")
+        End Try
+    End Sub
 
     Private Sub MostrarBascula()
         Try

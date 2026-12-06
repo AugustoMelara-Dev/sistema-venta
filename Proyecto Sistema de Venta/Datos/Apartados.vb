@@ -41,11 +41,13 @@ Public Module Cotizaciones
                     Dim lv As List(Of LineaVenta) = Apartados.LineasActuales(cn, tx, lista, False)
                     Dim g, e As Decimal
                     Ventas.TasasEn(cn, tx, g, e)
-                    Dim tot As TotalesVenta = TotalesVenta.Calcular(lv, 0D, g, e)
+                    Dim conIsv As Boolean = Fiscal.PreciosConIsvEn(cn, tx)
+                    Dim tot As TotalesVenta = TotalesVenta.Calcular(lv, 0D, g, e, conIsv)
                     Dim id As Integer
                     Using cmd As New MySqlCommand(
-                        "INSERT INTO cotizaciones (fecha, vence, cliente_codigo, cliente_nombre, nota, subtotal, impuesto, total, tasa_general, tasa_especial, usuario) " &
-                        "VALUES (NOW(), DATE_ADD(CURDATE(), INTERVAL @d DAY), @cc, @cn, @n, @s, @i, @t, @g, @e, @u)", cn, tx)
+                        "INSERT INTO cotizaciones (fecha, vence, cliente_codigo, cliente_nombre, nota, subtotal, impuesto, total, tasa_general, tasa_especial, usuario, precios_con_isv) " &
+                        "VALUES (NOW(), DATE_ADD(CURDATE(), INTERVAL @d DAY), @cc, @cn, @n, @s, @i, @t, @g, @e, @u, @conisv)", cn, tx)
+                        cmd.Parameters.AddWithValue("@conisv", If(conIsv, 1, 0))
                         cmd.Parameters.AddWithValue("@d", dias)
                         cmd.Parameters.AddWithValue("@cc", If(clienteCodigo = "", CObj(DBNull.Value), CObj(clienteCodigo)))
                         cmd.Parameters.AddWithValue("@cn", nombre)
@@ -98,7 +100,8 @@ Public Module Cotizaciones
                 .Cantidad = Convert.ToDecimal(d("cantidad")), .Precio = Convert.ToDecimal(d("precio")), .Impuesto = Convert.ToString(d("impuesto"))})
         Next
         Dim g As Decimal = Convert.ToDecimal(f("tasa_general")), e As Decimal = Convert.ToDecimal(f("tasa_especial"))
-        c.Ticket.PonerTotales(TotalesVenta.Calcular(c.Ticket.Lineas, 0D, g, e), g, e)
+        c.Ticket.PreciosConIsv = Convert.ToBoolean(f("precios_con_isv"))
+        c.Ticket.PonerTotales(TotalesVenta.Calcular(c.Ticket.Lineas, 0D, g, e, c.Ticket.PreciosConIsv.Value), g, e)
         c.Ticket.Fecha = c.Fecha
         c.Ticket.Cajero = c.Usuario
         c.Ticket.ClienteNombre = If(c.ClienteNombre = "", "Consumidor final", c.ClienteNombre)
@@ -242,7 +245,8 @@ Public Module Apartados
                     Dim lv As List(Of LineaVenta) = LineasActuales(cn, tx, lista, True, controlan)
                     Dim g, e As Decimal
                     Ventas.TasasEn(cn, tx, g, e)
-                    Dim total As Decimal = TotalesVenta.Calcular(lv, 0D, g, e).Total
+                    Dim conIsv As Boolean = Fiscal.PreciosConIsvEn(cn, tx)
+                    Dim total As Decimal = TotalesVenta.Calcular(lv, 0D, g, e, conIsv).Total
                     If anticipo > total Then Throw New InvalidOperationException("El anticipo no puede pasar del total (" & ImpresorTicket.Dinero(total) & ").")
                     Dim turno As Integer = 0
                     If forma = "Efectivo" Then
@@ -251,8 +255,9 @@ Public Module Apartados
                     End If
                     Dim id As Integer
                     Using cmd As New MySqlCommand(
-                        "INSERT INTO apartados (fecha, vence, cliente_codigo, cliente_nombre, total, tasa_general, tasa_especial, estado, usuario) " &
-                        "VALUES (NOW(), DATE_ADD(CURDATE(), INTERVAL @d DAY), @c, @n, @t, @g, @e, @est, @u)", cn, tx)
+                        "INSERT INTO apartados (fecha, vence, cliente_codigo, cliente_nombre, total, tasa_general, tasa_especial, estado, usuario, precios_con_isv) " &
+                        "VALUES (NOW(), DATE_ADD(CURDATE(), INTERVAL @d DAY), @c, @n, @t, @g, @e, @est, @u, @conisv)", cn, tx)
+                        cmd.Parameters.AddWithValue("@conisv", If(conIsv, 1, 0))
                         cmd.Parameters.AddWithValue("@d", dias)
                         cmd.Parameters.AddWithValue("@c", clienteCodigo)
                         cmd.Parameters.AddWithValue("@n", nombre)
@@ -395,8 +400,9 @@ Public Module Apartados
         Dim g, e As Decimal
         Using cn As MySqlConnection = BD.Abrir()
             Ventas.TasasEn(cn, Nothing, g, e)
+            t.PreciosConIsv = Fiscal.PreciosConIsvEn(cn, Nothing)
         End Using
-        t.PonerTotales(TotalesVenta.Calcular(t.Lineas, 0D, g, e), g, e)
+        t.PonerTotales(TotalesVenta.Calcular(t.Lineas, 0D, g, e, t.PreciosConIsv.Value), g, e)
         t.Recibido = t.Total
         t.Pagos = New List(Of PagoVenta) From {New PagoVenta(Ventas.MetodoApartado, t.Total)}
         Ventas.Guardar(t, a.ClienteCodigo)
@@ -483,7 +489,8 @@ Public Module Apartados
                 .Cantidad = Convert.ToDecimal(d("cantidad")), .Precio = Convert.ToDecimal(d("precio")), .Impuesto = Convert.ToString(d("impuesto"))})
         Next
         Dim g As Decimal = Convert.ToDecimal(f("tasa_general")), e As Decimal = Convert.ToDecimal(f("tasa_especial"))
-        a.Ticket.PonerTotales(TotalesVenta.Calcular(a.Ticket.Lineas, 0D, g, e), g, e)
+        a.Ticket.PreciosConIsv = Convert.ToBoolean(f("precios_con_isv"))
+        a.Ticket.PonerTotales(TotalesVenta.Calcular(a.Ticket.Lineas, 0D, g, e, a.Ticket.PreciosConIsv.Value), g, e)
         a.Ticket.Fecha = a.Fecha
         a.Ticket.ClienteNombre = a.ClienteNombre
         Return a

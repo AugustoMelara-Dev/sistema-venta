@@ -2656,4 +2656,66 @@ Public Class PruebasBaseDeDatos
         Assert.ThrowsException(Of UnauthorizedAccessException)(Function() Catalogo.CrearVariantes(base, {"XL"}))
     End Sub
 
+    ' ------------------------------------------------------------------ precios con ISV incluido
+
+    <TestMethod>
+    Public Sub ConPreciosConIsv_ElClientePagaLaEtiqueta_YLasDevolucionesYLaUtilidadCuadran()
+        CajaNueva(0D)
+        Dim a As String = NuevoProducto(10, 100D)
+        Dim x As String = NuevoProducto(10, 50D)
+        BD.Ejecutar("UPDATE productos SET impuesto = 'exento' WHERE codigo = @c", "@c", x)
+        BD.Ejecutar("UPDATE productos SET precio_mayoreo = 90, mayoreo_desde = 5 WHERE codigo = @c", "@c", a)
+        ' Con un apartado pendiente no se cambia (se apartó con los precios de ahora).
+        Dim ap As Integer = Apartados.Crear(ClienteCredito(0D), Lineas(a, 1D), 10D, "Efectivo")
+        Assert.ThrowsException(Of InvalidOperationException)(Function() Fiscal.CambiarPreciosConIsv(True))
+        BD.Ejecutar("UPDATE apartados SET estado = 'Cancelado' WHERE estado = 'Pendiente'")
+        BD.Ejecutar("UPDATE productos SET stock = 10 WHERE codigo = @c", "@c", a)
+        Assert.IsTrue(Fiscal.CambiarPreciosConIsv(True) > 0)
+        Try
+            Assert.IsTrue(Fiscal.PreciosConIsv)
+            Assert.AreEqual(115D, Convert.ToDecimal(BD.Escalar("SELECT precio FROM productos WHERE codigo = @c", "@c", a)))
+            Assert.AreEqual(103.5D, Convert.ToDecimal(BD.Escalar("SELECT precio_mayoreo FROM productos WHERE codigo = @c", "@c", a)))
+            Assert.AreEqual(50D, Convert.ToDecimal(BD.Escalar("SELECT precio FROM productos WHERE codigo = @c", "@c", x)))
+            ' Una caja que calculó sin ISV incluido no cobra.
+            Dim vieja As DatosTicket = Venta(a, 2, 115D)
+            vieja.PreciosConIsv = False
+            Assert.ThrowsException(Of InvalidOperationException)(Function() Ventas.Guardar(vieja, ""))
+            ' 2 x 115 = 230: eso paga el cliente; la base es 200 y el ISV 30.
+            Dim t As DatosTicket = Venta(a, 2, 115D)
+            t.PonerTotales(TotalesVenta.Calcular(t.Lineas, 0D, 15D, 15D, True), 15D, 15D)
+            t.Recibido = t.Total
+            t.PreciosConIsv = True
+            Dim numero As Integer = Ventas.Guardar(t, "")
+            Assert.AreEqual(230D, Convert.ToDecimal(BD.Escalar("SELECT total FROM ventas WHERE id = @id", "@id", numero)))
+            Assert.AreEqual(200D, Convert.ToDecimal(BD.Escalar("SELECT base_general FROM ventas WHERE id = @id", "@id", numero)))
+            Assert.AreEqual(30D, Convert.ToDecimal(BD.Escalar("SELECT isv_general FROM ventas WHERE id = @id", "@id", numero)))
+            Assert.IsTrue(Ventas.Cargar(numero).PreciosConIsv.Value)
+            Assert.IsTrue(ImpresorTicket.Componer(Ventas.Cargar(numero)).Any(Function(rg) rg.Texto.Contains("ISV incluido")))
+            ' Se devuelve uno: vuelven 115.
+            Dim r As ResultadoDevolucion = Devoluciones.Registrar(numero, {New LineaDevolucion() With {.DetalleId = Linea(numero, a), .Cantidad = 1}}, "Prueba")
+            Assert.AreEqual(115D, r.Total)
+            ' Un cliente exonerado paga el precio sin ISV.
+            BD.Ejecutar("INSERT IGNORE INTO clientes (codigo, nombre, direccion, ruc, dni, celular, mail, exento, fecha_registro, fecha) " &
+                        "VALUES ('CL901', 'Embajada', '', '', '', '', '', 1, CURDATE(), CURDATE())")
+            Dim ex As DatosTicket = Venta(a, 1, 100D)
+            ex.ExentoDocumento = "OCE-2026-002"
+            ex.Lineas(0).Impuesto = Impuestos.Exento
+            ex.PonerTotales(TotalesVenta.Calcular(ex.Lineas, 0D, 15D, 15D, True), 15D, 15D)
+            ex.Recibido = ex.Total
+            ex.PreciosConIsv = True
+            Assert.AreEqual(100D, Convert.ToDecimal(BD.Escalar("SELECT total FROM ventas WHERE id = @id", "@id", Ventas.Guardar(ex, "CL901"))))
+            ' La utilidad cuenta las ventas sin ISV: 100 de la que quedó y 100 de la exonerada.
+            Dim fila As DataRow = Reportes.Utilidad(Date.Today, Date.Today).Rows.Cast(Of DataRow)().First(Function(f) Convert.ToString(f("Código")) = a)
+            Assert.AreEqual(200D, Convert.ToDecimal(fila("Ventas")))
+        Finally
+            Fiscal.CambiarPreciosConIsv(False)
+        End Try
+        Assert.IsFalse(Fiscal.PreciosConIsv)
+        Assert.AreEqual(100D, Convert.ToDecimal(BD.Escalar("SELECT precio FROM productos WHERE codigo = @c", "@c", a)))
+        Assert.AreEqual(90D, Convert.ToDecimal(BD.Escalar("SELECT precio_mayoreo FROM productos WHERE codigo = @c", "@c", a)))
+        ' Un cajero no lo cambia.
+        Seguridad.UsuarioActual = "cajero" : Seguridad.TipoActual = Roles.Cajero
+        Assert.ThrowsException(Of UnauthorizedAccessException)(Function() Fiscal.CambiarPreciosConIsv(True))
+    End Sub
+
 End Class
