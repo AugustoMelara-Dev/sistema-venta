@@ -8,7 +8,7 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 
 ### Servidor de datos
 
-- Las pruebas en GitHub corren en MariaDB 10.6. Con MySQL 8 fallaban todas al conectar: la conexión que usa el programa (MySql.Data 6.10) no entiende las intercalaciones de MySQL 8 ni las de MariaDB 10.10 o más nueva. El programa sirve con MariaDB 10.3 a 10.9 (XAMPP trae la 10.4) o MySQL 5.7; lo demás queda para cuando se cambie la conexión.
+- Las pruebas en GitHub corren en MariaDB 10.4, la que trae XAMPP. Con MySQL 8 fallaban todas al conectar: la conexión que usa el programa (MySql.Data 6.10) no entiende las intercalaciones de MySQL 8 ni el juego `utf8mb3` de MariaDB 10.6 o más nueva. El programa sirve con MariaDB 10.3 a 10.5 o MySQL 5.7; lo demás queda para cuando se cambie la conexión.
 - En MySQL, el usuario propio `pos_app` se crea con `mysql_native_password`.
 
 ### Instalador y actualización automática
