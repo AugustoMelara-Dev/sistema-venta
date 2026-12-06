@@ -345,6 +345,53 @@ Public Module BD
         MigrarVersion12(cn, nombreBd)
         MigrarVersion13(cn, nombreBd)
         MigrarVersion14(cn, nombreBd)
+        MigrarVersion15(cn, nombreBd)
+    End Sub
+
+    ''' <summary>
+    ''' Versión 15: restaurante. Mesas, la cuenta (comanda) abierta de cada mesa con lo que se
+    ''' pidió y cuánto ya se mandó a preparar, y la estación (cocina o bar) de cada categoría.
+    ''' </summary>
+    Private Sub MigrarVersion15(cn As MySqlConnection, nombreBd As String)
+        For Each sql As String In {
+            "CREATE TABLE IF NOT EXISTS mesas (" &
+            "  id INT AUTO_INCREMENT PRIMARY KEY," &
+            "  nombre VARCHAR(40) NOT NULL," &
+            "  area VARCHAR(40) NOT NULL DEFAULT ''," &
+            "  orden INT NOT NULL DEFAULT 0," &
+            "  activo TINYINT(1) NOT NULL DEFAULT 1" &
+            ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            "CREATE TABLE IF NOT EXISTS comandas (" &
+            "  id INT AUTO_INCREMENT PRIMARY KEY," &
+            "  mesa_id INT NOT NULL," &
+            "  estado VARCHAR(12) NOT NULL DEFAULT 'Abierta'," &
+            "  abierta DATETIME NOT NULL," &
+            "  mesero VARCHAR(80) NOT NULL DEFAULT ''," &
+            "  personas INT NOT NULL DEFAULT 0," &
+            "  venta_id INT NULL," &
+            "  cerrada DATETIME NULL," &
+            "  motivo VARCHAR(200) NOT NULL DEFAULT ''," &
+            "  KEY ix_comandas_mesa (mesa_id, estado)," &
+            "  KEY ix_comandas_venta (venta_id)" &
+            ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            "CREATE TABLE IF NOT EXISTS detalle_comanda (" &
+            "  id INT AUTO_INCREMENT PRIMARY KEY," &
+            "  comanda_id INT NOT NULL," &
+            "  producto_codigo VARCHAR(30) NOT NULL," &
+            "  descripcion VARCHAR(255) NOT NULL DEFAULT ''," &
+            "  cantidad DECIMAL(12,3) NOT NULL," &
+            "  enviado DECIMAL(12,3) NOT NULL DEFAULT 0," &
+            "  nota VARCHAR(120) NOT NULL DEFAULT ''," &
+            "  estacion VARCHAR(20) NOT NULL DEFAULT ''," &
+            "  agregado DATETIME NOT NULL," &
+            "  usuario VARCHAR(80) NOT NULL DEFAULT ''," &
+            "  KEY ix_detalle_comanda (comanda_id)" &
+            ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"}
+            Using cmd As New MySqlCommand(sql, cn)
+                cmd.ExecuteNonQuery()
+            End Using
+        Next
+        AsegurarColumna(cn, nombreBd, "genero", "estacion", "VARCHAR(20) NOT NULL DEFAULT ''")
     End Sub
 
     ''' <summary>
@@ -868,7 +915,7 @@ Public Module BD
     ''' Versión de las reglas de la base. Sube cuando un cambio hace que un programa más viejo
     ''' guarde datos mal (por ejemplo, ventas sin revisar en el servidor).
     ''' </summary>
-    Public Const VersionEsquema As Integer = 14
+    Public Const VersionEsquema As Integer = 15
 
     Private Const MensajeVersionVieja As String =
         "Este programa es más viejo que la base de datos (otra computadora ya se actualizó). Instale la versión nueva en esta computadora."

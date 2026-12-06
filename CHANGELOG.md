@@ -4,6 +4,14 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 
 ## [Sin publicar]
 
+### Mesas y comandas (restaurante)
+
+- **Configuración → Restaurante: mesas y comandas** muestra el menú **Mesas**: cada mesa con su cuenta abierta (total, minutos, mesero y si hay algo sin mandar), pedido por código, nombre o **botones rápidos** por categoría, notas para la cocina, **Mandar a preparar** (un papel por estación con la mesa, el mesero y la hora; lo que se baja después sale como "YA NO"), pre-cuenta, pasar a otra mesa, cancelar con motivo y **Cobrar**, que pasa la cuenta a Ventas. La venta cierra la cuenta en la misma transacción: dos cajas no cobran la misma mesa. El ticket dice la mesa.
+- **Cocina y bar…**: dónde se prepara cada categoría y la impresora de la cocina y del bar en cada computadora.
+- Bajar o cancelar lo que ya está en la cocina pide el permiso de anular o la autorización de un supervisor y queda en la bitácora.
+- Versión de la base 15: `mesas`, `comandas`, `detalle_comanda` y `genero.estacion` (van en las copias).
+- 2 pruebas nuevas (224 en total).
+
 ### Números de serie e IMEI
 
 - **Productos → Más opciones… → Lleva número de serie o IMEI** y sus meses de garantía. Compras y las entradas de Inventario piden el número de cada unidad; al cobrar se elige o escanea el de cada unidad vendida y el ticket lo imprime. Anular la venta los libera; en una devolución se elige cuáles vuelven (los dañados quedan de baja). **Inventario → Series / IMEI…** busca un número y dice de qué producto es, a quién se vendió y si sigue en garantía. Versión de la base 14: tabla `series`, `productos.usa_series` y `productos.garantia_meses` (van en las copias).

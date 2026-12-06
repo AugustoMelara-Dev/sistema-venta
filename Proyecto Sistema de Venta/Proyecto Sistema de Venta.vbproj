@@ -102,6 +102,7 @@
     <Compile Include="Datos\Combos.vb" />
     <Compile Include="Datos\ListasPrecio.vb" />
     <Compile Include="Datos\Series.vb" />
+    <Compile Include="Datos\Comandas.vb" />
     <Compile Include="Datos\Caja.vb" />
     <Compile Include="Datos\Fiscal.vb" />
     <Compile Include="Datos\Inventario.vb" />
@@ -191,6 +192,9 @@
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="PantallaCaja.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="PantallaMesas.vb">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="PantallaInventario.vb">

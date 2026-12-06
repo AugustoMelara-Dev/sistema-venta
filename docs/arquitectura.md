@@ -54,6 +54,7 @@ Proyecto Sistema de Venta.sln
 │  │  ├─ Respaldo.vb                Copias de seguridad: crear, restaurar, conservar las últimas N
 │  │  ├─ Totales.vb                 Cálculo de subtotal, descuento, impuesto por tipo y cambio; montos en letras
 │  │  ├─ Fiscal.vb                  Facturación fiscal: ajustes, CAI, emisión, anulación e IProveedorFiscal
+│  │  ├─ Comandas.vb                Restaurante: mesas, cuentas abiertas, lo que se manda a la cocina y al bar
 │  │  ├─ esquema.sql                Tablas (recurso incrustado)
 │  │  └─ datos_iniciales.sql        Datos de demostración (recurso incrustado)
 │  ├─ Impresion/Ticket.vb           Armado del ticket, ESC/POS, vista previa, etiquetas y códigos
@@ -68,7 +69,7 @@ Proyecto Sistema de Venta.sln
 │  ├─ Login.vb                      Prepara la base y valida el usuario
 │  ├─ VentanaPrincipal.vb           Menú lateral, área de trabajo y barra de estado
 │  ├─ PuntoDeVenta.vb               Ventas
-│  ├─ PantallaInicio/Caja/Inventario/Respaldos/Fiscal.vb   Pantallas armadas por código (sin diseñador)
+│  ├─ PantallaInicio/Caja/Inventario/Respaldos/Fiscal/Mesas.vb   Pantallas armadas por código (sin diseñador)
 │  └─ Productos, Clientes, Categorias, Usuarios, ReporteVentas, Configuracion, LectorCelular, SelectorProducto
 ├─ Pruebas/                         MSTest (119 pruebas)
 └─ .github/workflows/build.yml      Compila y prueba con MySQL 8.0 en cada push a main

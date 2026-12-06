@@ -990,7 +990,42 @@ Public Class PuntoDeVenta
         Return True
     End Function
 
+    ''' <summary>Cuenta de mesa que se está cobrando (0 = venta normal) y el nombre de la mesa.</summary>
+    Private _comandaId As Integer
+    Private _mesa As String = ""
+
+    ''' <summary>
+    ''' Pasa al carrito la cuenta de una mesa (desde Mesas → Cobrar). Al guardar la venta, la
+    ''' cuenta se cierra en la misma transacción.
+    ''' </summary>
+    Public Sub CargarComanda(comandaId As Integer)
+        Try
+            Dim c As Comanda = Comandas.Cargar(comandaId)
+            If c Is Nothing OrElse c.Estado <> Comandas.Abierta Then
+                Avisar("Esa cuenta ya no está abierta.", False)
+                Return
+            End If
+            LimpiarVenta()
+            Dim problemas As New List(Of String)()
+            For Each l In Comandas.ParaCobrar(c)
+                Dim r As ResultadoLectura = AgregarProducto(l.Key, l.Value)
+                If Not r.Ok Then problemas.Add(r.Mensaje)
+            Next
+            _comandaId = c.Id
+            _mesa = c.Mesa
+            If problemas.Count > 0 Then
+                MessageBox.Show("Se pasó la cuenta, pero:" & vbCrLf & String.Join(vbCrLf, problemas), c.Mesa, MessageBoxButtons.OK, MessageBoxIcon.Warning)
+            End If
+            Avisar("Cuenta de " & c.Mesa & ": revise y cobre. Si no la cobra, la mesa sigue abierta.", problemas.Count = 0)
+        Catch ex As Exception
+            Avisar(BD.MensajeError(ex), False)
+        End Try
+        TxtCodigoP.Focus()
+    End Sub
+
     Private Sub LimpiarVenta()
+        _comandaId = 0
+        _mesa = ""
         _ventaUid = Guid.NewGuid().ToString()
         _verificarCobro = False
         _autorizacionDescuento = Nothing
@@ -1233,6 +1268,8 @@ Public Class PuntoDeVenta
         t.ClienteRuc = TxtRucDC.Text.Trim()
         t.ClienteDocumento = TxtDniDC.Text.Trim()
         t.ExentoDocumento = _exentoDocumento
+        t.ComandaId = _comandaId
+        t.Mesa = _mesa
         t.Lineas.AddRange(LineasDelCarrito())
         t.DescuentoPorc = If(CheckBox1.Checked, _descuentoPorc, 0D)
         t.AutorizacionDescuento = _autorizacionDescuento

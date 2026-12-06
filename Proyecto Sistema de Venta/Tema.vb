@@ -99,6 +99,8 @@ Public NotInheritable Class Tema
     Public Const IcoAnular As Integer = &HE711
     Public Const IcoCandado As Integer = &HE72E
     Public Const IcoCompras As Integer = &HE719
+    ''' <summary>Mosaico (las mesas del restaurante).</summary>
+    Public Const IcoMesas As Integer = &HE80A
 
     Private Shared ReadOnly _preparados As New HashSet(Of Control)()
 

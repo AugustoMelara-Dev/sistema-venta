@@ -10,20 +10,21 @@ Para instalarlo, vea la [guía de instalación](instalacion.md).
 3. [El día de trabajo, paso a paso](#el-día-de-trabajo-paso-a-paso)
 4. [Inicio](#inicio)
 5. [Ventas](#ventas)
-6. [Caja](#caja)
-7. [Productos](#productos)
-8. [Inventario](#inventario)
-9. [Compras](#compras)
-10. [Clientes](#clientes)
-11. [Categorías](#categorías)
-12. [Lector con celular](#lector-con-celular)
-13. [Historial de ventas](#historial-de-ventas)
-14. [Usuarios](#usuarios)
-15. [Copias de seguridad](#copias-de-seguridad)
-16. [Facturación](#facturación)
-17. [Configuración](#configuración)
-18. [Qué puede hacer cada rol](#qué-puede-hacer-cada-rol)
-19. [Preguntas frecuentes](#preguntas-frecuentes)
+6. [Mesas (restaurante)](#mesas-restaurante)
+7. [Caja](#caja)
+8. [Productos](#productos)
+9. [Inventario](#inventario)
+10. [Compras](#compras)
+11. [Clientes](#clientes)
+12. [Categorías](#categorías)
+13. [Lector con celular](#lector-con-celular)
+14. [Historial de ventas](#historial-de-ventas)
+15. [Usuarios](#usuarios)
+16. [Copias de seguridad](#copias-de-seguridad)
+17. [Facturación](#facturación)
+18. [Configuración](#configuración)
+19. [Qué puede hacer cada rol](#qué-puede-hacer-cada-rol)
+20. [Preguntas frecuentes](#preguntas-frecuentes)
 
 ---
 
@@ -148,6 +149,18 @@ Si sale de Ventas, cierra sesión o cierra el programa con productos sin cobrar,
 | F10 | Cotizar o apartar (menú) |
 | F12 | Cobrar |
 | Supr | Quitar el producto seleccionado |
+
+## Mesas (restaurante)
+
+Aparece en el menú si un administrador marca **Configuración → Restaurante: mesas y comandas** (y se vuelve a iniciar sesión). La pueden usar quienes venden.
+
+- **Las mesas:** cada cuadro es una mesa. Blanca = libre; azul = con cuenta abierta (dice cuánto va, hace cuántos minutos se abrió y quién la abrió); naranja = tiene algo **sin mandar a preparar**. Quien maneja el inventario crea las mesas con **Nueva mesa…** (nombre y, si quiere, el área o salón: las mesas se agrupan por área), les cambia el nombre o las quita. La pantalla se actualiza sola cada 20 segundos, así ve lo que toman los otros meseros.
+- **Tomar el pedido:** elija la mesa. Al agregar el primer producto se abre la cuenta (pregunta cuántas personas hay). Agregue con el código o el nombre (también `2*código`) o con los **botones rápidos** de abajo, filtrados por categoría. **+1** y **−1** cambian la cantidad del renglón elegido; **Nota…** agrega uno con una indicación para la cocina ("sin cebolla", "término medio").
+- **Mandar a preparar:** imprime lo nuevo en la cocina y lo del bar en el bar, cada uno con la mesa, el mesero y la hora (y las notas). Lo que ya se mandó no se repite; si se baja la cantidad de algo que ya se mandó, el siguiente papel dice **YA NO: 1 x …** para avisar. Bajar lo que ya está en la cocina necesita el permiso de anular o la autorización de un supervisor, y queda en la bitácora. Si una impresora falla, lo de esa estación queda pendiente y se vuelve a mandar.
+- **Cocina y bar…** (quien maneja el inventario): con doble clic en cada categoría se elige dónde se prepara (**Cocina**, **Bar** o en ninguna parte, por ejemplo las bebidas en lata). Abajo se elige la impresora de la cocina y la del bar **de esta computadora** (si no se elige, sale en la de tickets; sin impresora, se muestra en pantalla).
+- **Cuenta:** imprime la pre-cuenta para la mesa (lo pedido, ISV y total; no es factura).
+- **Otra mesa…** pasa la cuenta a una mesa libre. **Cancelar…** cierra la cuenta sin cobrar, con el motivo (si algo ya se mandó a preparar, con el permiso de anular o la autorización de un supervisor); queda en la bitácora.
+- **Cobrar:** manda lo que falte a preparar y pasa la cuenta a **Ventas**, donde se cobra como cualquier venta (cliente, descuento, factura, formas de pago). Al guardar la venta la mesa queda libre; si otra caja ya la cobró, la venta no se guarda. Si sale de Ventas sin cobrar, la cuenta sigue abierta en la mesa. El ticket dice la mesa.
 
 ## Caja
 
@@ -346,6 +359,7 @@ Solo administradores.
 - **Impresora de tickets:** elija la impresora, el tipo (**Impresora de tickets** para térmicas de 58 u 80 mm, o **Impresora normal de Windows** para cualquier otra o para guardar en PDF) y el ancho del papel. Opciones: cortar el papel al terminar y abrir el cajón de dinero al cobrar. **Imprimir prueba**, **Ver en pantalla** y **Abrir cajón** sirven para probar.
 - **Conexión con el servidor:** solo se cambia al instalar o si el servidor cambia de lugar. Vea la [guía de instalación](instalacion.md#conexión-con-el-servidor-de-datos).
 - **Precios con o sin ISV…** (vale para todas las cajas): de fábrica, los precios se escriben sin ISV y el ISV se suma al cobrar. Si en la tienda las etiquetas ya dicen el precio final, pase a **ISV incluido**: el sistema multiplica una sola vez cada precio (y precio por mayor) de los productos con ISV por 1.15 o 1.18 (uno de 100.00 pasa a 115.00; los exentos no cambian) y desde entonces el cliente paga exactamente lo que dice la etiqueta. El ticket dice "Precios con ISV incluido" y el desglose (subtotal sin ISV, ISV y total) sale de adentro hacia afuera. Un cliente exonerado paga el precio sin ISV. Se puede volver atrás de la misma forma. No se cambia con apartados pendientes; después del cambio, vuelva a abrir Ventas en todas las cajas (una caja con el modo viejo no cobra hasta que se vuelve a abrir).
+- **Restaurante: mesas y comandas** (vale para todas las cajas): muestra el botón **Mesas** en el menú de quienes venden, al volver a iniciar sesión. Vea [Mesas](#mesas-restaurante).
 - **Báscula de etiquetas** (vale para todas las cajas): para las etiquetas con código de barras que imprime una báscula (carnicería, verdulería, granel). Elija si la etiqueta trae **el peso** o **el precio** y cuántas cifras del código son el producto (5 es lo más común). La caja de **Probar una etiqueta** muestra qué entiende el sistema al escanear una. El producto tiene que estar marcado **por peso o medida** y tener en el sistema el mismo código que en la báscula (con o sin los ceros de adelante). Al escanear la etiqueta en Ventas, el producto entra con el peso de la etiqueta; si la etiqueta trae el precio, la cantidad es ese precio entre el precio por kilo (con 3 decimales: si el precio por kilo es alto, el importe puede diferir de la etiqueta en unos centavos; en ese caso conviene que la báscula imprima el peso).
 
 ## Qué puede hacer cada rol

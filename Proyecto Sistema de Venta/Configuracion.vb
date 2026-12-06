@@ -77,7 +77,7 @@ Public Class Configuracion
             ' Debajo, la báscula de etiquetas (vale para todas las cajas).
             Dim bascula As Panel = Ui.Tarjeta()
             bascula.SetBounds(derecha.Left, derecha.Top + pxN(166), derecha.Width, derecha.Height - pxN(166))
-            Dim tituloB As Label = Ui.Etiqueta("Báscula de etiquetas y precios", False, 11.0F, True)
+            Dim tituloB As Label = Ui.Etiqueta("Báscula, precios y restaurante", False, 11.0F, True)
             tituloB.SetBounds(pxN(28), pxN(18), derecha.Width - pxN(56), pxN(26))
             _estadoBascula = Ui.Etiqueta("", True, 9.5F)
             _estadoBascula.SetBounds(pxN(28), pxN(46), derecha.Width - pxN(56), pxN(40))
@@ -89,7 +89,24 @@ Public Class Configuracion
             Dim btnPrecios As Button = Ui.Boton("Precios con o sin ISV…", Ui.EstiloBoton.Secundario)
             btnPrecios.SetBounds(pxN(240), pxN(92), pxN(220), pxN(36))
             AddHandler btnPrecios.Click, Sub(s As Object, ev As EventArgs) CambiarPrecios()
-            bascula.Controls.AddRange(New Control() {tituloB, _estadoBascula, configurar, btnPrecios})
+            ' Abajo, el restaurante: mesas y comandas (para todas las cajas).
+            Dim chkMesas As New CheckBox() With {.Text = "Restaurante: mesas y comandas (cocina y bar)", .AutoSize = True,
+                                                 .Font = New Font("Segoe UI", 9.5F), .Location = New Point(pxN(28), pxN(142))}
+            Try
+                chkMesas.Checked = Comandas.Activo()
+            Catch ex As Exception
+                BD.Registrar(ex)
+            End Try
+            AddHandler chkMesas.CheckedChanged, Sub(s As Object, ev As EventArgs)
+                                                    Try
+                                                        Comandas.Activar(chkMesas.Checked)
+                                                        Util.Informar(If(chkMesas.Checked, "El botón Mesas aparece en el menú al volver a iniciar sesión.",
+                                                                         "El botón Mesas deja de verse al volver a iniciar sesión."), "Restaurante")
+                                                    Catch ex As Exception
+                                                        Util.Advertir(BD.MensajeError(ex), "Restaurante")
+                                                    End Try
+                                                End Sub
+            bascula.Controls.AddRange(New Control() {tituloB, _estadoBascula, configurar, btnPrecios, chkMesas})
             gbNegocio.Parent.Controls.Add(bascula)
             Tema.Aplicar(bascula)
             MostrarBascula()
