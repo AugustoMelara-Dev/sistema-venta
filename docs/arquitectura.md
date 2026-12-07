@@ -75,9 +75,10 @@ Proyecto Sistema de Venta.sln
 │  └─ Productos, Clientes, Categorias, Usuarios, ReporteVentas, Configuracion, LectorCelular, SelectorProducto
 ├─ Pruebas/                         MSTest (229 pruebas)
 ├─ installer/SistemaDeVenta.iss     Instalador (Inno Setup 6)
+├─ installer/publicar.ps1          Arma el instalador y lo sube como borrador al repositorio de descargas
 └─ .github/workflows/
    ├─ build.yml                     Compila y prueba en MariaDB 10.4 y 11.4 y MySQL 8.0 y 8.4 en cada push a main
-   └─ release.yml                   Al subir una etiqueta v*: prueba, arma el instalador y lo deja en un borrador de Releases
+   └─ release.yml                   Al subir una etiqueta v*: prueba, arma el instalador y lo deja en un borrador del repositorio de descargas
 ```
 
 ## Arranque
@@ -250,11 +251,13 @@ Queda `installer/Output/SistemaDeVenta-Setup-x.y.z.exe`; la versión sale de `As
 Para sacar una versión:
 
 1. Suba `AssemblyVersion` y `AssemblyFileVersion` (por ejemplo a `1.3.0.0`) y pase lo de **[Sin publicar]** del `CHANGELOG.md` a `## [1.3.0] — fecha`.
-2. Cree y suba la etiqueta: `git tag v1.3.0` y `git push origin v1.3.0`.
-3. `release.yml` compila, corre las pruebas, revisa que la etiqueta y la versión coincidan, arma el instalador y su `.sha256` y los deja en un **borrador** de la versión con las notas de esa sección del CHANGELOG.
-4. Revise el borrador en GitHub y publíquelo. Desde ese momento las cajas lo ven en **Buscar actualizaciones…** (los borradores y las versiones marcadas como de prueba no se ofrecen).
+2. Corra las pruebas y, en PowerShell, `.\installer\publicar.ps1 -Publicar`. El guion compila en una carpeta temporal, arma el instalador y su `.sha256` y los deja en un **borrador** de la versión en el repositorio de descargas, con las notas de esa sección del CHANGELOG. Sin `-Publicar` solo arma el instalador.
+3. Revise el borrador en GitHub y publíquelo. Desde ese momento las cajas lo ven en **Buscar actualizaciones…** (los borradores y las versiones marcadas como de prueba no se ofrecen).
+4. Cree y suba la etiqueta en el código: `git tag v1.3.0` y `git push origin v1.3.0`.
 
-La búsqueda de versiones pregunta a GitHub sin cuenta, así que necesita que el repositorio sea **público** (lo es desde el 06/12/2026). Si algún día se vuelve privado, GitHub responde 404, el programa dice que no pudo preguntar y el instalador hay que bajarlo a mano desde Releases.
+**Dos repositorios (desde el 06/12/2026).** El código está en `AugustoMelara-Dev/sistema-venta`, que es **privado**. Los instaladores se publican en `AugustoMelara-Dev/sistema-venta-pos`, que es **público** y solo tiene un README, la licencia, `privacidad.txt` y las versiones (Releases). El programa pregunta ahí sin cuenta. El repositorio de descargas conserva el nombre que antes tenía el código, así que las cajas con la 1.3.0 o la 1.4.0 siguen recibiendo versiones nuevas sin cambiar nada.
+
+`release.yml` hace lo mismo que el guion al subir una etiqueta `v*`, si GitHub Actions corre en el repositorio privado y existe el secreto `DESCARGAS_TOKEN` (un token con permiso *Contents: read and write* solo sobre `sistema-venta-pos`). Si no corre, se usa el guion.
 
 La actualización (`Datos/Actualizaciones.vb`) solo descarga por https de GitHub, exige la suma SHA-256 publicada junto al instalador y lo corre con `/SILENT /CLOSEAPPLICATIONS /DIR=<carpeta actual>`. Al abrir, `BuscarAlIniciar` no pregunta si `actualizaciones.buscar=0` en `config.ini` o si al instalar se desmarcó la casilla de actualizaciones (el instalador deja `buscar=0` en `instalacion.ini`, junto al programa). Qué se conecta a internet está en [privacidad.txt](privacidad.txt), que el instalador muestra antes de instalar.
 

@@ -105,7 +105,7 @@ Los permisos de cada rol se cambian en **Usuarios → Permisos por rol**.
 
 ## Descargar y probar
 
-1. Descargue el instalador `SistemaDeVenta-Setup-x.y.z.exe` de la última versión en **[Releases](../../releases)** y ábralo (se puede instalar sin permisos de administrador).
+1. Descargue el instalador `SistemaDeVenta-Setup-x.y.z.exe` de la última versión en **[Releases](https://github.com/AugustoMelara-Dev/sistema-venta-pos/releases)** y ábralo (se puede instalar sin permisos de administrador).
 2. Encienda MySQL (en XAMPP, botón **Start** de MySQL).
 3. Abra **Sistema de Venta** desde el menú Inicio. El programa **crea la base `sistema_venta` y sus tablas** automáticamente.
    Si MySQL no usa `root` sin clave en `localhost:3306`, el inicio de sesión muestra el botón **Configurar conexión** (solo aparece cuando no hay conexión). Con el sistema funcionando, un administrador la cambia en **Configuración → Cambiar conexión**.

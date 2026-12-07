@@ -25,6 +25,8 @@ End Class
 ''' </summary>
 Public Module Actualizaciones
 
+    ' Repositorio público solo de instaladores (el código está en otro, privado). Las versiones 1.3.0
+    ' y 1.4.0 ya instaladas también buscan aquí: no cambiar este nombre.
     Public Const Repositorio As String = "AugustoMelara-Dev/sistema-venta-pos"
     Private Const AgenteHttp As String = "SistemaDeVenta-actualizador"
 
