@@ -1,14 +1,19 @@
 name: Instalador
 
 # Solo corre al subir una etiqueta de versión (v1.3.0, v1.3.1…). Compila, prueba, arma el
-# instalador con Inno Setup y lo sube junto con su suma SHA-256 a un BORRADOR de la versión en
-# GitHub (Releases). Nadie recibe la actualización hasta que alguien revisa el borrador y lo publica.
+# instalador con Inno Setup y lo sube junto con su suma SHA-256 a un BORRADOR de la versión en el
+# repositorio público de descargas (AugustoMelara-Dev/sistema-venta-pos), que es donde el programa
+# busca las versiones nuevas. Este repositorio (el código) es privado.
+# Nadie recibe la actualización hasta que alguien revisa el borrador y lo publica.
+# Para subir al otro repositorio hace falta el secreto DESCARGAS_TOKEN: un token de GitHub con
+# permiso "Contents: read and write" solo sobre sistema-venta-pos.
+# Si GitHub Actions no corre en el repositorio privado, use installer/publicar.ps1 en su computadora.
 on:
   push:
     tags: ["v*"]
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   instalador:
@@ -16,6 +21,7 @@ jobs:
     env:
       # "true" solo si el repositorio tiene los dos secretos de la firma de código.
       FIRMAR: ${{ secrets.CODESIGN_CERT != '' && secrets.CODESIGN_PASSWORD != '' }}
+      DESCARGAS: AugustoMelara-Dev/sistema-venta-pos
     steps:
       - uses: actions/checkout@v4
 
@@ -129,11 +135,12 @@ jobs:
           $suma = (Get-FileHash "installer\Output\$nombre" -Algorithm SHA256).Hash.ToLowerInvariant()
           "$suma  $nombre" | Out-File -FilePath "installer\Output\$nombre.sha256" -Encoding ascii -NoNewline
 
-      - name: Subir al borrador de la versión
+      - name: Subir al borrador de la versión (repositorio de descargas)
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.DESCARGAS_TOKEN }}
         shell: pwsh
         run: |
+          if (-not $env:GH_TOKEN) { throw "Falta el secreto DESCARGAS_TOKEN (token con permiso de escribir en $env:DESCARGAS)." }
           $tag = "${{ github.ref_name }}"
           $archivos = Get-ChildItem installer\Output\* | ForEach-Object { $_.FullName }
           # Notas: la sección "## [x.y.z]" del CHANGELOG (es lo que el programa muestra antes de actualizar).
@@ -145,11 +152,11 @@ jobs:
           }
           if ($seccion.Count -eq 0) { $seccion.Add("Ver CHANGELOG.md.") }
           $seccion.Add("")
-          $seccion.Add("[Privacidad](https://github.com/${{ github.repository }}/blob/main/docs/privacidad.txt)")
+          $seccion.Add("[Privacidad](https://github.com/$env:DESCARGAS/blob/main/privacidad.txt)")
           ($seccion -join "`n").Trim() | Out-File notas.md -Encoding utf8
-          gh release view $tag 2>$null | Out-Null
+          gh release view $tag -R $env:DESCARGAS 2>$null | Out-Null
           if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag @archivos --clobber
+            gh release upload $tag @archivos --clobber -R $env:DESCARGAS
           } else {
-            gh release create $tag @archivos --draft --title "Sistema de Venta $env:VERSION" --notes-file notas.md
+            gh release create $tag @archivos -R $env:DESCARGAS --target main --draft --title "Sistema de Venta $env:VERSION" --notes-file notas.md
           }

@@ -7,6 +7,7 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 ### Licencia y nombre
 
 - El programa deja de ser de código abierto: la licencia MIT se reemplaza por una propietaria (Copyright (c) 2026 Augusto Melara. Todos los derechos reservados.). Las versiones publicadas antes (1.0.0 a 1.4.0) siguen bajo la licencia MIT con la que salieron.
+- El código pasó al repositorio privado `sistema-venta`. Los instaladores se publican en el repositorio público `sistema-venta-pos`, solo de descargas, donde el programa ya buscaba las versiones nuevas: las cajas instaladas siguen actualizándose sin cambios. Nuevo guion `installer/publicar.ps1` para armar y subir una versión desde la computadora.
 - El nombre del producto es **Sistema de Venta** en el programa (título y producto del ensamblado) y en el instalador. El archivo del programa sigue llamándose `Proyecto Sistema de Venta.exe` para no romper accesos directos ni la actualización.
 
 ### Privacidad y firma de código

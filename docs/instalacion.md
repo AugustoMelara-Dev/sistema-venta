@@ -16,7 +16,7 @@ Para compilarlo desde el código, vea la [documentación técnica](arquitectura.
 ## Instalación en una sola computadora
 
 1. Instale XAMPP y, en su panel, presione **Start** en MySQL. Para que arranque solo con Windows, marque el servicio de MySQL en el panel de XAMPP.
-2. Descargue el instalador `SistemaDeVenta-Setup-x.y.z.exe` de la última versión desde la página **Releases** del repositorio y ábralo. Puede instalar **solo para usted** (no pide permisos de administrador; queda en `%LocalAppData%\Programs\Sistema de Venta`) o **para todos los usuarios** (en Archivos de programa; pide permisos). Si a la computadora le falta .NET Framework 4.8.1, el instalador lo avisa y no sigue.
+2. Descargue el instalador `SistemaDeVenta-Setup-x.y.z.exe` de la última versión desde la página **[Releases](https://github.com/AugustoMelara-Dev/sistema-venta-pos/releases)** del repositorio de descargas y ábralo. Puede instalar **solo para usted** (no pide permisos de administrador; queda en `%LocalAppData%\Programs\Sistema de Venta`) o **para todos los usuarios** (en Archivos de programa; pide permisos). Si a la computadora le falta .NET Framework 4.8.1, el instalador lo avisa y no sigue.
 3. Abra **Sistema de Venta** desde el menú Inicio o desde el acceso directo del escritorio.
 4. La primera vez, el programa:
    - crea la base de datos `sistema_venta` con todas sus tablas;
@@ -149,7 +149,7 @@ Al abrir el programa, si entró un administrador, se pregunta en segundo plano a
 4. El programa se cierra (si hay una venta a medias, primero lo pregunta), el instalador corre solo sobre la misma carpeta y vuelve a abrir el programa. Si el programa está en Archivos de programa, Windows pide permiso de administrador.
 5. Al abrir, la base se actualiza sola: crea las tablas que falten y agrega columnas nuevas, sin borrar datos. Actualice **todas las cajas** a la misma versión.
 
-También se puede bajar el instalador a mano desde **Releases** y abrirlo con el programa cerrado: reconoce la instalación anterior y la reemplaza.
+También se puede bajar el instalador a mano desde **[Releases](https://github.com/AugustoMelara-Dev/sistema-venta-pos/releases)** y abrirlo con el programa cerrado: reconoce la instalación anterior y la reemplaza.
 
 La configuración (`config.ini`), la base de datos y las copias no se tocan al actualizar ni al desinstalar. Para que no pregunte por versiones nuevas al abrir, desmarque **Buscar versiones nuevas al abrir el programa** al instalar o ponga `actualizaciones.buscar=0` en `config.ini`. Qué se conecta a internet: [política de privacidad](privacidad.txt).
 
