@@ -11,6 +11,78 @@ Public Class Configuracion
     ''' <summary>Cuando se abre desde el inicio de sesión solo se muestra la conexión a MySQL.</summary>
     Public Property SoloConexion As Boolean = False
 
+    Private _logoVista As PictureBox
+    Private _logoQuitar As Button
+
+    ''' <summary>
+    ''' Logo del negocio, al lado de Moneda/Impuesto/Descuento. Se guarda en la base en el momento
+    ''' (vale para todas las cajas) y sale en tickets, facturas, cortes, cotizaciones, apartados y PDF.
+    ''' </summary>
+    Private Sub PonerLogo(px As Func(Of Integer, Integer))
+        Dim x As Integer = txtMoneda.Right + px(28)
+        Dim ancho As Integer = txtNegocio.Right - x
+        Dim titulo As Label = Ui.Etiqueta("Logo (tickets y PDF)", True, 9.0F)
+        titulo.SetBounds(x, txtMoneda.Top - px(2), ancho, px(20))
+        _logoVista = New PictureBox() With {.SizeMode = PictureBoxSizeMode.Zoom, .BorderStyle = BorderStyle.FixedSingle,
+                                            .BackColor = Color.White, .AccessibleName = "Logo del negocio"}
+        _logoVista.SetBounds(x, titulo.Bottom + px(2), px(110), txtDescuento.Bottom - titulo.Bottom - px(2))
+        ' Los botones van en la fila de Impuesto y en la de Descuento, y el Tab los visita en ese orden.
+        Dim elegir As Button = Ui.Boton("Elegir logo…", Ui.EstiloBoton.Secundario)
+        elegir.SetBounds(_logoVista.Right + px(8), txtImpuesto.Top, ancho - _logoVista.Width - px(8), txtImpuesto.Height)
+        _logoQuitar = Ui.Boton("Quitar logo", Ui.EstiloBoton.Secundario)
+        _logoQuitar.SetBounds(elegir.Left, txtDescuento.Top, elegir.Width, txtDescuento.Height)
+        For Each c As Control In gbNegocio.Controls
+            If c.TabIndex > txtImpuesto.TabIndex Then c.TabIndex += 2
+        Next
+        elegir.TabIndex = txtImpuesto.TabIndex + 1
+        txtDescuento.TabIndex = txtImpuesto.TabIndex + 2
+        For Each c As Control In gbNegocio.Controls
+            If c IsNot txtDescuento AndAlso c IsNot elegir AndAlso c.TabIndex > txtDescuento.TabIndex Then c.TabIndex += 1
+        Next
+        _logoQuitar.TabIndex = txtDescuento.TabIndex + 1
+        AddHandler elegir.Click, Sub(s As Object, ev As EventArgs) ElegirLogo()
+        AddHandler _logoQuitar.Click, Sub(s As Object, ev As EventArgs)
+                                          If Ui.Mensaje(Me, "¿Quitar el logo de los tickets y los PDF de todas las cajas?", "Logo",
+                                                        MessageBoxButtons.YesNo, MessageBoxIcon.Question) <> DialogResult.Yes Then Return
+                                          Try
+                                              Logo.Quitar()
+                                              MostrarLogo()
+                                          Catch ex As Exception
+                                              Util.Advertir(BD.MensajeError(ex), "Logo")
+                                          End Try
+                                      End Sub
+        gbNegocio.Controls.AddRange(New Control() {titulo, _logoVista, elegir, _logoQuitar})
+        MostrarLogo()
+    End Sub
+
+    Private Sub MostrarLogo()
+        If _logoVista Is Nothing Then Return
+        Dim anterior As Image = _logoVista.Image
+        Try
+            Logo.Olvidar()
+            _logoVista.Image = Logo.Imagen()
+        Catch ex As Exception
+            BD.Registrar(ex)
+            _logoVista.Image = Nothing
+        End Try
+        If anterior IsNot Nothing Then anterior.Dispose()
+        _logoQuitar.Enabled = _logoVista.Image IsNot Nothing
+    End Sub
+
+    Private Sub ElegirLogo()
+        Using d As New OpenFileDialog()
+            d.Title = "Elegir el logo del negocio"
+            d.Filter = "Imágenes (*.png; *.jpg; *.jpeg; *.bmp; *.gif)|*.png;*.jpg;*.jpeg;*.bmp;*.gif"
+            If Ui.MostrarModal(d, Me) <> DialogResult.OK Then Return
+            Try
+                Logo.GuardarArchivo(d.FileName)
+                MostrarLogo()
+            Catch ex As Exception
+                Util.Advertir(If(TypeOf ex Is InvalidOperationException, ex.Message, BD.MensajeError(ex)), "Logo")
+            End Try
+        End Using
+    End Sub
+
     Private Sub Configuracion_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         Tema.Aplicar(Me)
         btnCerrar.Visible = SoloConexion
@@ -106,6 +178,8 @@ Public Class Configuracion
                                                         Util.Advertir(BD.MensajeError(ex), "Restaurante")
                                                     End Try
                                                 End Sub
+            PonerLogo(pxN)
+
             bascula.Controls.AddRange(New Control() {tituloB, _estadoBascula, configurar, btnPrecios, chkMesas})
             gbNegocio.Parent.Controls.Add(bascula)
             Tema.Aplicar(bascula)

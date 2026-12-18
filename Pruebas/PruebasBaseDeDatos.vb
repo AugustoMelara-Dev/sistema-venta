@@ -127,6 +127,61 @@ Public Class PruebasBaseDeDatos
     ' ------------------------------------------------------------------ esquema
 
     <TestMethod>
+    Public Sub ElLogo_SeGuardaEnLaBase_SeReemplazaYSeQuita()
+        Dim png As Byte()
+        Using b As New Drawing.Bitmap(900, 300)
+            Using g As Drawing.Graphics = Drawing.Graphics.FromImage(b)
+                g.Clear(Drawing.Color.Navy)
+            End Using
+            Dim archivo As String = IO.Path.Combine(IO.Path.GetTempPath(), "logo_prueba_" & Guid.NewGuid().ToString("N") & ".png")
+            b.Save(archivo, Drawing.Imaging.ImageFormat.Png)
+            Try
+                Logo.GuardarArchivo(archivo)
+            Finally
+                IO.File.Delete(archivo)
+            End Try
+        End Using
+        Logo.Olvidar()
+        png = Logo.Bytes()
+        Assert.IsNotNull(png, "el logo se lee de la base")
+        Using img As Drawing.Image = Logo.Imagen()
+            Assert.AreEqual(600, img.Width, "se guarda achicado a 600 px")
+            Assert.AreEqual(200, img.Height)
+        End Using
+        ' Otra imagen reemplaza a la anterior: siempre hay un solo logo.
+        Using b As New Drawing.Bitmap(100, 100)
+            Logo.GuardarImagen(b)
+        End Using
+        Assert.AreEqual(1L, Contar("SELECT COUNT(*) FROM logo_negocio"))
+        Using img As Drawing.Image = Logo.Imagen()
+            Assert.AreEqual(100, img.Width)
+        End Using
+        Logo.Quitar()
+        Assert.IsFalse(Logo.Existe)
+        Assert.AreEqual(0L, Contar("SELECT COUNT(*) FROM logo_negocio"))
+    End Sub
+
+    <TestMethod>
+    Public Sub UnArchivoQueNoEsImagen_NoSeAceptaComoLogo()
+        Dim archivo As String = IO.Path.Combine(IO.Path.GetTempPath(), "no_es_logo_" & Guid.NewGuid().ToString("N") & ".png")
+        IO.File.WriteAllText(archivo, "esto no es una imagen")
+        Try
+            Dim ex As InvalidOperationException = Assert.ThrowsException(Of InvalidOperationException)(Sub() Logo.GuardarArchivo(archivo))
+            StringAssert.Contains(ex.Message, "no es una imagen")
+        Finally
+            IO.File.Delete(archivo)
+        End Try
+        Assert.AreEqual(0L, Contar("SELECT COUNT(*) FROM logo_negocio"))
+    End Sub
+
+    <TestMethod>
+    Public Sub LaBaseQuedaEnLaVersion16()
+        Assert.AreEqual(16, BD.VersionEsquema)
+        Assert.AreEqual("16", Convert.ToString(BD.Escalar("SELECT valor FROM ajustes WHERE clave = 'esquema.version'")))
+        Assert.AreEqual(1L, Contar("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = @b AND TABLE_NAME = 'logo_negocio'", "@b", BasePruebas))
+    End Sub
+
+    <TestMethod>
     Public Sub ElEsquemaSePuedeAplicarDosVeces()
         BD.AsegurarEsquema()
         Assert.AreEqual(1L, Contar("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = @b AND TABLE_NAME = 'usuarios' AND COLUMN_NAME = 'bloqueado_hasta'", "@b", BasePruebas))

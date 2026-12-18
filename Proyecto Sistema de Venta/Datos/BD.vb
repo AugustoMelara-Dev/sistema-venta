@@ -871,6 +871,11 @@ Public Module BD
             "  ultimo_error VARCHAR(255) NOT NULL DEFAULT ''," &
             "  impreso DATETIME NULL," &
             "  KEY ix_cola_pendiente (equipo, impreso)" &
+            ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+            "CREATE TABLE IF NOT EXISTS logo_negocio (" &
+            "  id TINYINT NOT NULL PRIMARY KEY," &
+            "  imagen MEDIUMBLOB NOT NULL," &
+            "  actualizado DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP" &
             ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"}
             Using cmd As New MySqlCommand(sql, cn)
                 cmd.ExecuteNonQuery()
@@ -918,7 +923,7 @@ Public Module BD
     ''' Versión de las reglas de la base. Sube cuando un cambio hace que un programa más viejo
     ''' guarde datos mal (por ejemplo, ventas sin revisar en el servidor).
     ''' </summary>
-    Public Const VersionEsquema As Integer = 15
+    Public Const VersionEsquema As Integer = 16
 
     Private Const MensajeVersionVieja As String =
         "Este programa es más viejo que la base de datos (otra computadora ya se actualizó). Instale la versión nueva en esta computadora."

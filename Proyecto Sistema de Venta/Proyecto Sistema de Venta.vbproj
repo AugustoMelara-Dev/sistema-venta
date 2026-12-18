@@ -100,6 +100,8 @@
     <Compile Include="Datos\Series.vb" />
     <Compile Include="Datos\Comandas.vb" />
     <Compile Include="Datos\Pdf.vb" />
+    <Compile Include="Datos\Logo.vb" />
+    <Compile Include="Impresion\Documentos.vb" />
     <Compile Include="Datos\Actualizaciones.vb" />
     <Compile Include="Datos\Caja.vb" />
     <Compile Include="Datos\Fiscal.vb" />

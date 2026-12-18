@@ -201,6 +201,8 @@ Public Class RenglonTicket
     Public Doble As Boolean
     ''' <summary>Si tiene valor, el renglón es un código de barras CODE128.</summary>
     Public CodigoBarras As String = Nothing
+    ''' <summary>El renglón es el logo del negocio (Logo.vb); el texto no se usa.</summary>
+    Public EsLogo As Boolean
 
     Public Sub New(texto As String, Optional negrita As Boolean = False, Optional doble As Boolean = False)
         Me.Texto = texto
@@ -278,6 +280,7 @@ Public NotInheritable Class ImpresorTicket
     ' ------------------------------------------------------------------
 
     Friend Shared Sub AgregarEncabezado(r As List(Of RenglonTicket), c As Integer)
+        If Logo.Existe Then r.Add(New RenglonTicket("") With {.EsLogo = True})
         AgregarCentrado(r, AppConfig.NegocioNombre, c, True, True)
         AgregarCentrado(r, AppConfig.NegocioDireccion, c)
         If AppConfig.NegocioTelefono <> "" Then AgregarCentrado(r, "Tel: " & AppConfig.NegocioTelefono, c)
@@ -321,7 +324,8 @@ Public NotInheritable Class ImpresorTicket
         If f Is Nothing Then
             AgregarEncabezado(r, c)
         Else
-            ' La factura muestra los datos del emisor tal como se guardaron al emitirla.
+            ' La factura muestra los datos del emisor tal como se guardaron al emitirla (el logo es el actual).
+            If Logo.Existe Then r.Add(New RenglonTicket("") With {.EsLogo = True})
             AgregarCentrado(r, f.EmisorNombre, c, True, True)
             AgregarCentrado(r, AppConfig.NegocioDireccion, c)
             If AppConfig.NegocioTelefono <> "" Then AgregarCentrado(r, "Tel: " & AppConfig.NegocioTelefono, c)
@@ -509,7 +513,9 @@ Public NotInheritable Class ImpresorTicket
         If abrirCajon Then Escribir(b, &H1B, &H70, 0, 25, 250) ' ESC p  pulso al cajón de dinero
 
         For Each r As RenglonTicket In renglones
-            If r.CodigoBarras IsNot Nothing Then
+            If r.EsLogo Then
+                EscribirLogo(b)
+            ElseIf r.CodigoBarras IsNot Nothing Then
                 Dim codigo As String = LimpiarCodigo(r.CodigoBarras)
                 If codigo.Length = 0 OrElse codigo.Length > 40 Then Continue For
                 Dim datos() As Byte = Encoding.ASCII.GetBytes("{B" & codigo)
@@ -534,6 +540,30 @@ Public NotInheritable Class ImpresorTicket
         If cortar Then Escribir(b, &H1D, &H56, 66, 0)   ' GS V  corte parcial
         Return b.ToArray()
     End Function
+
+    ''' <summary>Ancho del logo en puntos de la térmica (múltiplo de 8): 60 % del papel, sin pasar de 200 puntos de alto.</summary>
+    Friend Shared Function AnchoLogoPuntos(img As Image) As Integer
+        Dim ancho As Integer = If(AppConfig.PapelMm = 58, 384, 576) * 6 \ 10
+        Dim alto As Double = img.Height * ancho / CDbl(img.Width)
+        If alto > 200 Then ancho = CInt(ancho * 200 / alto)
+        Return Math.Max(8, ancho - ancho Mod 8)
+    End Function
+
+    ''' <summary>El logo como imagen de bits (GS v 0), centrado.</summary>
+    Private Shared Sub EscribirLogo(b As List(Of Byte))
+        Using img As Bitmap = Logo.Imagen()
+            If img Is Nothing Then Return
+            Dim ancho As Integer = AnchoLogoPuntos(img)
+            Dim alto As Integer
+            Dim datos As Byte() = Logo.Monocromo(img, ancho, alto)
+            Dim porFila As Integer = ancho \ 8
+            Escribir(b, &H1B, &H61, 1)                  ' ESC a 1  centrar
+            Escribir(b, &H1D, &H76, &H30, 0, CByte(porFila Mod 256), CByte(porFila \ 256), CByte(alto Mod 256), CByte(alto \ 256)) ' GS v 0
+            b.AddRange(datos)
+            Escribir(b, &HA)
+            Escribir(b, &H1B, &H61, 0)                  ' ESC a 0  alinear a la izquierda
+        End Using
+    End Sub
 
     ' ------------------------------------------------------------------
     ' Dibujo (vista previa e impresión con controlador de Windows)
@@ -564,6 +594,26 @@ Public NotInheritable Class ImpresorTicket
             siguiente = renglones.Count
             For i As Integer = desde To renglones.Count - 1
                 Dim r As RenglonTicket = renglones(i)
+                If r.EsLogo Then
+                    ' Igual que en la térmica: 60 % del ancho, sin pasar de 200/576 del ancho de alto.
+                    Using logoImg As Bitmap = Logo.Imagen()
+                        If logoImg Is Nothing Then Continue For
+                        Dim logoAncho As Single = ancho * 0.6F
+                        Dim logoAlto As Single = logoImg.Height * logoAncho / logoImg.Width
+                        Dim tope As Single = ancho * 200.0F / 576.0F
+                        If logoAlto > tope Then
+                            logoAncho *= tope / logoAlto
+                            logoAlto = tope
+                        End If
+                        If y + logoAlto + alto * 0.5F > altoMaximo AndAlso i > desde Then
+                            siguiente = i
+                            Exit For
+                        End If
+                        g.DrawImage(logoImg, x + (ancho - logoAncho) / 2.0F, y, logoAncho, logoAlto)
+                        y += logoAlto + alto * 0.5F
+                    End Using
+                    Continue For
+                End If
                 Dim necesario As Single = If(r.CodigoBarras IsNot Nothing, alto * 5.0F, If(r.Doble, doble.GetHeight(g), alto))
                 If y + necesario > altoMaximo AndAlso i > desde Then
                     siguiente = i
@@ -708,10 +758,26 @@ Public NotInheritable Class ImpresorTicket
                     End Try
                 End Sub
 
+            ' El mismo documento en PDF, en Documentos\Sistema de Venta\<tipo>\<año>-<mes>.
+            Dim pdf As Button = Ui.Boton("Guardar en PDF", Ui.EstiloBoton.Secundario, 0, 0)
+            pdf.Dock = DockStyle.Bottom
+            pdf.Height = 38
+            AddHandler pdf.Click,
+                Sub(sender As Object, e As EventArgs)
+                    Try
+                        Dim ruta As String = Documentos.GuardarPdf(renglones)
+                        Ui.Mensaje(f, "Se guardó el PDF en:" & vbCrLf & ruta, "PDF", MessageBoxButtons.OK, MessageBoxIcon.Information)
+                    Catch ex As Exception
+                        BD.Registrar(ex)
+                        Ui.Mensaje(f, "No se pudo guardar el PDF: " & ex.Message, "PDF", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                    End Try
+                End Sub
+
             f.Controls.Add(panel)
+            f.Controls.Add(pdf)
             f.Controls.Add(boton)
             Dim altoPantalla As Integer = Screen.FromControl(f).WorkingArea.Height - 80
-            f.ClientSize = New Size(imagen.Width + 44, Math.Min(imagen.Height + 24 + boton.Height, altoPantalla))
+            f.ClientSize = New Size(Math.Max(imagen.Width + 44, 300), Math.Min(imagen.Height + 24 + boton.Height + pdf.Height, altoPantalla))
             Tema.Aplicar(f)
             Ui.MostrarModal(f, propietario)
             imagen.Dispose()
