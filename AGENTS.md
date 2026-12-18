@@ -22,12 +22,12 @@
 - Las pruebas nunca usan el `config.ini` real: `Pruebas/Entorno.vb` pone `SISTEMAVENTA_CONFIG` en una carpeta temporal. Cualquier prueba nueva que toque `AppConfig` depende de eso.
 - Muchos diálogos se arman por código dentro de un módulo (`Using f As New Form()` … `ShowDialog`), no en un `.Designer.vb`.
 - En la interfaz se trata al usuario de usted ("Pulse F12"), aunque los documentos internos estén en voseo.
-- GitHub Actions en el repo privado suele terminar en `startup_failure` sin correr: es de la cuenta. La verdad es `verificar.ps1` local.
+- GitHub Actions, cuando el repo era privado, terminaba en `startup_failure` sin correr: es de la cuenta. La verdad es `verificar.ps1` local.
 - En la carpeta del programa hay un `.pfx` ignorado por git: no se lee, no se mueve, no se sube.
 
 # Decisiones que no están en el código
 
-- Solo Honduras. Código cerrado. El archivo sigue siendo `Proyecto Sistema de Venta.exe`.
+- Solo Honduras. Código abierto (licencia MIT). El archivo sigue siendo `Proyecto Sistema de Venta.exe`.
 - `Actualizaciones.Repositorio` apunta a `sistema-venta-pos` (público, solo descargas) y no se cambia: las cajas instaladas dependen de ese nombre.
 - Las versiones se publican con `installer/publicar.ps1 -Publicar` (lo corre solo el dueño).
-- Trabajo de la consolidación 1.5.0: `docs/consolidacion/` (misión, estado, tareas, decisiones, hallazgos, informe).
+- El trabajo de la consolidación 1.5.0 (misión, tareas, hallazgos, informe) está en el historial de git, en `docs/consolidacion/` hasta la 1.5.1.

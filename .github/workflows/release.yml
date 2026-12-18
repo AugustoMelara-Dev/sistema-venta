@@ -3,11 +3,11 @@ name: Instalador
 # Solo corre al subir una etiqueta de versión (v1.3.0, v1.3.1…). Compila, prueba, arma el
 # instalador con Inno Setup y lo sube junto con su suma SHA-256 a un BORRADOR de la versión en el
 # repositorio público de descargas (AugustoMelara-Dev/sistema-venta-pos), que es donde el programa
-# busca las versiones nuevas. Este repositorio (el código) es privado.
+# busca las versiones nuevas. Este repositorio tiene el código (público, licencia MIT).
 # Nadie recibe la actualización hasta que alguien revisa el borrador y lo publica.
 # Para subir al otro repositorio hace falta el secreto DESCARGAS_TOKEN: un token de GitHub con
 # permiso "Contents: read and write" solo sobre sistema-venta-pos.
-# Si GitHub Actions no corre en el repositorio privado, use installer/publicar.ps1 en su computadora.
+# Si GitHub Actions no corre, use installer/publicar.ps1 en su computadora.
 on:
   push:
     tags: ["v*"]
