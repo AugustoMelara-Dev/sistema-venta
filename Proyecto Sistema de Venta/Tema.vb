@@ -162,6 +162,17 @@ Public NotInheritable Class Tema
     Public Shared Sub Aplicar(raiz As Control)
         If TypeOf raiz Is Form AndAlso IconoApp IsNot Nothing Then DirectCast(raiz, Form).Icon = IconoApp
         If AltoContraste AndAlso TypeOf raiz Is Form Then ColoresDelSistema(raiz)
+        ' Al mostrarse, la ventana ya tiene su tamaño y escala finales: se nombran los campos que quedaron sin nombre.
+        If TypeOf raiz Is Form Then
+            Dim f As Form = DirectCast(raiz, Form)
+            RemoveHandler f.Shown, AddressOf NombrarAlMostrar
+            AddHandler f.Shown, AddressOf NombrarAlMostrar
+            ' Las pantallas van dentro de la ventana principal (sin Shown) y se reacomodan al cambiar de tamaño.
+            RemoveHandler f.VisibleChanged, AddressOf NombrarAlMostrar
+            AddHandler f.VisibleChanged, AddressOf NombrarAlMostrar
+            RemoveHandler f.SizeChanged, AddressOf NombrarAlMostrar
+            AddHandler f.SizeChanged, AddressOf NombrarAlMostrar
+        End If
         For Each c As Control In raiz.Controls
             If AltoContraste Then ColoresDelSistema(c)
             If TypeOf c Is Button Then
@@ -178,6 +189,58 @@ Public NotInheritable Class Tema
 
     ' ------------------------------------------------------------------ Accesibilidad
 
+    Private Shared Sub NombrarAlMostrar(sender As Object, e As EventArgs)
+        Dim c As Control = DirectCast(sender, Control)
+        If c.Visible Then NombrarTodo(c)
+    End Sub
+
+    Private Shared Sub NombrarTodo(raiz As Control)
+        OrdenarTabulacion(raiz)
+        For Each c As Control In raiz.Controls
+            NombrarAccesible(c)
+            If c.HasChildren Then NombrarTodo(c)
+        Next
+    End Sub
+
+    Private Shared Function Enfocable(c As Control) As Boolean
+        If Not c.Visible OrElse Not c.Enabled OrElse Not c.TabStop Then Return False
+        Return TypeOf c Is ButtonBase OrElse TypeOf c Is TextBoxBase OrElse TypeOf c Is ComboBox OrElse TypeOf c Is NumericUpDown OrElse
+               TypeOf c Is DateTimePicker OrElse TypeOf c Is DataGridView OrElse TypeOf c Is ListBox
+    End Function
+
+    ''' <summary>
+    ''' Si en un contenedor el Tab salta hacia arriba (porque el código movió controles después del diseñador),
+    ''' le da el orden de lectura: de arriba abajo y, en la misma fila, de izquierda a derecha. Los contenedores
+    ''' que ya van en orden no se tocan, y los que se acomodan solos (Flow/TableLayoutPanel) tampoco.
+    ''' </summary>
+    Friend Shared Sub OrdenarTabulacion(contenedor As Control)
+        If TypeOf contenedor Is FlowLayoutPanel OrElse TypeOf contenedor Is TableLayoutPanel Then Return
+        Dim enOrden As List(Of Control) = contenedor.Controls.Cast(Of Control)().Where(AddressOf Enfocable).OrderBy(Function(x) x.TabIndex).ToList()
+        Dim sube As Boolean = False
+        For i As Integer = 1 To enOrden.Count - 1
+            If enOrden(i).Bottom <= enOrden(i - 1).Top Then sube = True
+        Next
+        If Not sube Then Return
+        ' Filas: un control entra en la fila actual si empieza antes de que esta termine.
+        Dim porArriba As List(Of Control) = enOrden.OrderBy(Function(x) x.Top).ThenBy(Function(x) x.Left).ToList()
+        Dim lectura As New List(Of Control)()
+        Dim fila As New List(Of Control)()
+        Dim finFila As Integer = Integer.MinValue
+        For Each c As Control In porArriba
+            If fila.Count > 0 AndAlso c.Top >= finFila Then
+                lectura.AddRange(fila.OrderBy(Function(x) x.Left))
+                fila.Clear()
+            End If
+            fila.Add(c)
+            finFila = If(fila.Count = 1, c.Bottom, Math.Max(finFila, c.Bottom))
+        Next
+        lectura.AddRange(fila.OrderBy(Function(x) x.Left))
+        ' Se reparten los mismos números de TabIndex que ya tenían, en el nuevo orden.
+        Dim numeros As List(Of Integer) = enOrden.Select(Function(x) x.TabIndex).ToList()
+        For i As Integer = 0 To lectura.Count - 1
+            lectura(i).TabIndex = numeros(i)
+        Next
+    End Sub
     ''' <summary>
     ''' Da a cada campo y tabla el nombre de la etiqueta que lo acompaña, para que un lector de pantalla
     ''' (Narrador, NVDA) diga "Contraseña, editar" en lugar de solo "editar".
@@ -185,10 +248,35 @@ Public NotInheritable Class Tema
     Private Shared Sub NombrarAccesible(c As Control)
         If Not String.IsNullOrEmpty(c.AccessibleName) Then Return
         If Not (TypeOf c Is TextBoxBase OrElse TypeOf c Is ComboBox OrElse TypeOf c Is NumericUpDown OrElse
-                TypeOf c Is DateTimePicker OrElse TypeOf c Is DataGridView) Then Return
+                TypeOf c Is DateTimePicker OrElse TypeOf c Is DataGridView OrElse TypeOf c Is ListBox) Then Return
         Dim etiqueta As Label = EtiquetaCercana(c)
-        If etiqueta IsNot Nothing Then c.AccessibleName = etiqueta.Text.Replace("&", "").Replace(vbCrLf, " ").TrimEnd(":"c, " "c)
+        If etiqueta IsNot Nothing Then
+            c.AccessibleName = etiqueta.Text.Replace("&", "").Replace(vbCrLf, " ").TrimEnd(":"c, " "c)
+        ElseIf TypeOf c Is DataGridView OrElse TypeOf c Is ListBox Then
+            ' Una tabla casi nunca tiene etiqueta: se nombra por el título que tiene encima o por la pantalla.
+            Dim titulo As String = TituloCercano(c)
+            c.AccessibleName = "Tabla" & If(titulo = "", "", " de " & titulo)
+        End If
     End Sub
+
+    ''' <summary>El título en negrita más cercano encima del control (subiendo hasta tres contenedores) o el de la ventana.</summary>
+    Private Shared Function TituloCercano(c As Control) As String
+        Dim actual As Control = c
+        For nivel As Integer = 1 To 3
+            Dim padre As Control = actual.Parent
+            If padre Is Nothing Then Exit For
+            Dim mejor As Label = Nothing
+            For Each otro As Control In padre.Controls
+                Dim lbl As Label = TryCast(otro, Label)
+                If lbl Is Nothing OrElse lbl.Text.Trim() = "" OrElse Not lbl.Font.Bold Then Continue For
+                If lbl.Bottom <= actual.Top + 2 AndAlso (mejor Is Nothing OrElse lbl.Bottom > mejor.Bottom) Then mejor = lbl
+            Next
+            If mejor IsNot Nothing Then Return mejor.Text.Replace("&", "").Replace(vbCrLf, " ").Trim().TrimEnd(":"c)
+            actual = padre
+        Next
+        Dim f As Form = c.FindForm()
+        Return If(f Is Nothing, "", f.Text.Trim())
+    End Function
 
     ''' <summary>La etiqueta del mismo contenedor que está justo encima o justo a la izquierda del control.</summary>
     Private Shared Function EtiquetaCercana(c As Control) As Label
@@ -201,15 +289,16 @@ Public NotInheritable Class Tema
             If lbl Is Nothing OrElse lbl.Text.Trim() = "" OrElse Not lbl.Visible AndAlso c.Visible Then Continue For
             Dim distancia As Double = Double.MaxValue
             ' Encima, alineada más o menos con el borde izquierdo (o el control ocupa todo el ancho).
-            If lbl.Bottom <= c.Top + 2 AndAlso c.Top - lbl.Bottom <= 44 * esc AndAlso
+            If lbl.Top < c.Top AndAlso lbl.Bottom <= c.Top + 6 * esc AndAlso c.Top - lbl.Bottom <= 44 * esc AndAlso
                (Math.Abs(lbl.Left - c.Left) <= 28 * esc OrElse c.Dock = DockStyle.Fill) Then
-                distancia = c.Top - lbl.Bottom
+                distancia = Math.Max(0, c.Top - lbl.Bottom)
             End If
             ' A la izquierda, en la misma fila.
             Dim centro As Integer = c.Top + c.Height \ 2
-            If lbl.Right <= c.Left + 2 AndAlso c.Left - lbl.Right <= 240 * esc AndAlso
+            ' (Al 125 % o más una etiqueta AutoSize puede pasarse unos píxeles encima del campo: cuenta igual.)
+            If lbl.Left < c.Left AndAlso lbl.Right <= c.Left + Math.Min(c.Width \ 2, CInt(40 * esc)) AndAlso c.Left - lbl.Right <= 240 * esc AndAlso
                centro >= lbl.Top - 8 * esc AndAlso centro <= lbl.Bottom + 8 * esc Then
-                distancia = Math.Min(distancia, c.Left - lbl.Right)
+                distancia = Math.Min(distancia, Math.Max(0, c.Left - lbl.Right))
             End If
             If distancia < mejorDistancia Then
                 mejorDistancia = distancia

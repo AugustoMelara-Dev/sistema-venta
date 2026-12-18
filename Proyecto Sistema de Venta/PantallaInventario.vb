@@ -130,6 +130,7 @@ Public Class PantallaInventario
 
     ''' <summary>Texto gris de ayuda dentro de la caja de búsqueda.</summary>
     Private Shared Sub SetCue(t As TextBox, texto As String)
+        t.AccessibleName = texto
         AddHandler t.HandleCreated, Sub(s As Object, e As EventArgs) SendMessage(t.Handle, &H1501, New IntPtr(1), texto)
     End Sub
 
