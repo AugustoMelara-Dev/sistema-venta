@@ -41,6 +41,11 @@ jobs:
           mysql-version: ${{ matrix.servidor.version }}
 
       # SISTEMAVENTA_PRUEBAS_EXIGIR=1: aquí, si no hay MySQL, las pruebas fallan en lugar de omitirse.
+      # La máquina viene con pantalla de 1024x768; las pruebas abren ventanas de hasta 1920x1080.
+      - name: Pantalla de 1920x1080
+        shell: pwsh
+        run: ./.github/pantalla.ps1
+
       - name: Pruebas
         env:
           SISTEMAVENTA_PRUEBAS_EXIGIR: "1"
