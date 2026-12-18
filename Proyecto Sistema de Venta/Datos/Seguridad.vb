@@ -529,7 +529,8 @@ Public Module Seguridad
         Catch ex As FormatException
             Return False
         End Try
-        If sal.Length = 0 OrElse esperado.Length = 0 Then Return False
+        ' PBKDF2 exige una sal de 8 bytes o más: una más corta es un hash dañado, no un error del sistema.
+        If sal.Length < 8 OrElse esperado.Length = 0 Then Return False
         Using k As New Rfc2898DeriveBytes(clave, sal, n, HashAlgorithmName.SHA256)
             Dim calculado() As Byte = k.GetBytes(esperado.Length)
             Dim diferencia As Integer = 0

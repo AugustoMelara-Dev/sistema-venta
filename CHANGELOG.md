@@ -4,6 +4,21 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 
 ## [Sin publicar]
 
+### Pantallas
+
+- Ninguna pantalla tiene textos cortados, controles encimados ni títulos de columna incompletos en 1024x768, 1366x768 y 1920x1080 (la revisión automática pasó de 53 problemas a 0, y ahora también mide títulos de tablas y botones).
+- Ventas en 1024x768: la ayuda de atajos muestra lo que cabe (todo, al pasar el mouse), el descuento dice «Descuento 15 %» y el nombre del cliente ya no queda tapado por el RTN.
+- Productos deja lugar a la descripción: el código de barras, el modelo y la categoría se ven cuando la tabla tiene espacio.
+- En las tablas angostas ninguna columna queda más chica que su título: se desplazan a lo ancho.
+- Historial, Configuración, Login, Clientes, Compras, Apartados, Autorización y Conexión: textos y tarjetas acomodados para que entren completos.
+
+### Rapidez
+
+- Cambiar de pantalla no espera a liberar la anterior, y Ventas, Inventario, Inicio y Caja arman sus tablas de una vez. Con el equipo tranquilo, todas abren en menos de 300 ms (mediana de cinco aperturas).
+
+### Correcciones
+
+- «Más vendidos del mes» en Inicio mostraba un producto renombrado dos veces (o su código): ahora una fila por producto, con su nombre actual.
 ## [1.5.0] — 2026-12-18
 
 ### Logo del negocio y PDF
