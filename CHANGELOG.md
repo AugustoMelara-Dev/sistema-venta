@@ -2,7 +2,7 @@
 
 Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones, [Versionado Semántico](https://semver.org/lang/es/).
 
-## [Sin publicar]
+## [1.5.1] — 2026-12-18
 
 ### Pantallas
 
@@ -10,6 +10,7 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 - Ventas en 1024x768: la ayuda de atajos muestra lo que cabe (todo, al pasar el mouse), el descuento dice «Descuento 15 %» y el nombre del cliente ya no queda tapado por el RTN.
 - Productos deja lugar a la descripción: el código de barras, el modelo y la categoría se ven cuando la tabla tiene espacio.
 - En las tablas angostas ninguna columna queda más chica que su título: se desplazan a lo ancho.
+- Al achicar la ventana y volver a agrandarla, el resumen de Historial y el aviso del inicio de sesión recuperan su tamaño.
 - Historial, Configuración, Login, Clientes, Compras, Apartados, Autorización y Conexión: textos y tarjetas acomodados para que entren completos.
 
 ### Rapidez
