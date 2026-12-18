@@ -12,7 +12,7 @@ Imports System.Runtime.InteropServices
 <Assembly: AssemblyDescription("")> 
 <Assembly: AssemblyCompany("")> 
 <Assembly: AssemblyProduct("Sistema de Venta")> 
-<Assembly: AssemblyCopyright("Copyright (c) 2026 Augusto Melara. Todos los derechos reservados.")> 
+<Assembly: AssemblyCopyright("Copyright (c) 2026 Augusto Melara. Licencia MIT.")> 
 <Assembly: AssemblyTrademark("")> 
 
 <Assembly: ComVisible(False)>

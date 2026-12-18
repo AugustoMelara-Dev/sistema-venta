@@ -255,9 +255,9 @@ Para sacar una versión:
 3. Revise el borrador en GitHub y publíquelo. Desde ese momento las cajas lo ven en **Buscar actualizaciones…** (los borradores y las versiones marcadas como de prueba no se ofrecen).
 4. Cree y suba la etiqueta en el código: `git tag v1.3.0` y `git push origin v1.3.0`.
 
-**Dos repositorios (desde el 06/12/2026).** El código está en `AugustoMelara-Dev/sistema-venta`, que es **privado**. Los instaladores se publican en `AugustoMelara-Dev/sistema-venta-pos`, que es **público** y solo tiene un README, la licencia, `privacidad.txt` y las versiones (Releases). El programa pregunta ahí sin cuenta. El repositorio de descargas conserva el nombre que antes tenía el código, así que las cajas con la 1.3.0 o la 1.4.0 siguen recibiendo versiones nuevas sin cambiar nada.
+**Dos repositorios.** El código está en `AugustoMelara-Dev/sistema-venta`, que es **público** con licencia MIT (fue privado del 06/12/2026 al 18/12/2026). Los instaladores se publican en `AugustoMelara-Dev/sistema-venta-pos`, que es **público** y solo tiene un README, la licencia, `privacidad.txt` y las versiones (Releases). El programa pregunta ahí sin cuenta. El repositorio de descargas conserva el nombre que antes tenía el código, así que las cajas con la 1.3.0 o la 1.4.0 siguen recibiendo versiones nuevas sin cambiar nada.
 
-`release.yml` hace lo mismo que el guion al subir una etiqueta `v*`, si GitHub Actions corre en el repositorio privado y existe el secreto `DESCARGAS_TOKEN` (un token con permiso *Contents: read and write* solo sobre `sistema-venta-pos`). Si no corre, se usa el guion.
+`release.yml` hace lo mismo que el guion al subir una etiqueta `v*`, si GitHub Actions corre y existe el secreto `DESCARGAS_TOKEN` (un token con permiso *Contents: read and write* solo sobre `sistema-venta-pos`). Si no corre, se usa el guion.
 
 La actualización (`Datos/Actualizaciones.vb`) solo descarga por https de GitHub, exige la suma SHA-256 publicada junto al instalador y lo corre con `/SILENT /CLOSEAPPLICATIONS /DIR=<carpeta actual>`. Al abrir, `BuscarAlIniciar` no pregunta si `actualizaciones.buscar=0` en `config.ini` o si al instalar se desmarcó la casilla de actualizaciones (el instalador deja `buscar=0` en `instalacion.ini`, junto al programa). Qué se conecta a internet está en [privacidad.txt](privacidad.txt), que el instalador muestra antes de instalar.
 

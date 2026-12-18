@@ -41,7 +41,7 @@ Windows 10/11, .NET Framework 4.8.1, WinForms, MySQL/MariaDB (XAMPP en la tienda
 ## Decisiones
 
 - Solo Honduras: ISV, SAR, lempiras. Nada de otros países.
-- Código cerrado, licencia propietaria. El producto se llama "Sistema de Venta".
+- Código abierto, licencia MIT. El producto se llama "Sistema de Venta".
 - `Actualizaciones.Repositorio` apunta a `sistema-venta-pos` y no se cambia nunca.
 - Los permisos se revisan en la base, no solo en pantalla.
 

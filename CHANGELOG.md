@@ -2,6 +2,12 @@
 
 Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones, [Versionado Semántico](https://semver.org/lang/es/).
 
+## [Sin publicar]
+
+### Cambiado
+
+- El código vuelve a ser abierto, con licencia MIT (como hasta la 1.4.0). El instalador muestra la licencia nueva.
+
 ## [1.5.1] — 2026-12-18
 
 ### Pantallas

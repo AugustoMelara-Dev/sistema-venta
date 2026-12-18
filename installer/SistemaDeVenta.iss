@@ -12,7 +12,7 @@
 ; Desinstalar el programa no borra ventas ni ajustes.
 
 #define AppName "Sistema de Venta"
-#define AppCopyright "Copyright (c) 2026 Augusto Melara. Todos los derechos reservados."
+#define AppCopyright "Copyright (c) 2026 Augusto Melara. Licencia MIT."
 #define AppExe "Proyecto Sistema de Venta.exe"
 
 #ifndef SourceDir
