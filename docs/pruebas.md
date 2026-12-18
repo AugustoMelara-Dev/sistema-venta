@@ -1,6 +1,6 @@
 # Pruebas
 
-El proyecto [`Pruebas/`](../Pruebas) usa MSTest y tiene **798 pruebas** en quince archivos. Corren en cada `push` a `main` en GitHub Actions, contra cuatro servidores reales: MariaDB 10.4 (la que trae XAMPP) y 11.4, y MySQL 8.0 y 8.4.
+El proyecto [`Pruebas/`](../Pruebas) usa MSTest y tiene **808 pruebas** en dieciséis archivos. Corren en cada `push` a `main` en GitHub Actions, contra cuatro servidores reales: MariaDB 10.4 (la que trae XAMPP) y 11.4, y MySQL 8.0 y 8.4.
 
 ## Cómo correrlas
 
@@ -249,6 +249,12 @@ Las pruebas de base de datos usan un MySQL real:
 | `LaRespuestaDeGitHub_DaVersionInstaladorYSuma` | de la respuesta de GitHub salen la versión, las notas, el instalador `…Setup….exe` y su archivo `.sha256` (o `SHA256SUMS.txt`); los borradores y las versiones de prueba no se ofrecen |
 | `LaSumaSeLeeYSeCompara` | la suma SHA-256 se lee sola o de una lista "suma  archivo", y la de un archivo conocido da el valor correcto |
 | `ElInstaladorPuedeApagarLaBusqueda` | si al instalar se desmarcó la casilla de actualizaciones (`instalacion.ini` con `buscar=0`), el programa no pregunta a GitHub al abrir; sin el archivo, sí |
+
+### Marca — `PruebasMarca.vb`
+
+- El menú usa el negro de la marca y el acento es un cian que se lee con texto blanco (4,5:1 o más).
+- El logo se dibuja con su escáner cian y fondo transparente.
+- La pantalla de entrada muestra el logo sobre el negro de la marca, sin tapar el nombre del negocio.
 
 ## Qué no cubren las pruebas automáticas
 
