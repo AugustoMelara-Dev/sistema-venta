@@ -77,7 +77,18 @@ Friend NotInheritable Class Informe
             sb.AppendLine("- " & g.Key & ": " & g.Count())
         Next
         sb.AppendLine()
-        sb.AppendLine("## Tiempo de apertura (el menor de los tamaños)")
+        sb.AppendLine("## Tiempo de apertura en 1366x768 con datos (ms)")
+        sb.AppendLine()
+        sb.AppendLine("Mediana de cinco aperturas seguidas; la primera incluye compilar el código de la pantalla. " &
+                      "Uso del procesador de todo el equipo: " & If(PruebasPantallas.CargaEquipo = "", "no se pudo medir", PruebasPantallas.CargaEquipo) & ".")
+        sb.AppendLine()
+        sb.AppendLine("| Pantalla | Mediana | Primera vez | Todas |")
+        sb.AppendLine("| --- | ---: | ---: | --- |")
+        For Each t In PruebasPantallas.Tiempos.OrderByDescending(Function(x) PruebasPantallas.Mediana(x.Value))
+            sb.AppendLine("| " & t.Key & " | " & PruebasPantallas.Mediana(t.Value) & " | " & t.Value(0) & " | " & String.Join(" ", t.Value) & " |")
+        Next
+        sb.AppendLine()
+        sb.AppendLine("## Tiempo de apertura en el recorrido (una vez, el menor de los tamaños)")
         sb.AppendLine()
         sb.AppendLine("| Pantalla | Estado | ms |")
         sb.AppendLine("| --- | --- | ---: |")

@@ -54,6 +54,19 @@ Public Class PuntoDeVenta
     ' ------------------------------------------------------------------
 
     Private Sub PuntoDeVenta_Load(sender As Object, e As EventArgs) Handles MyBase.Load
+        ' Todo lo que se arma aquí se acomoda una sola vez, al final.
+        SuspendLayout()
+        PanelTotales.SuspendLayout()
+        Try
+            ArmarVenta()
+        Finally
+            PanelTotales.ResumeLayout(False)
+            ResumeLayout(True)
+        End Try
+        TxtCodigoP.Select()
+    End Sub
+
+    Private Sub ArmarVenta()
         ' Del ancho de su texto: en 1024x768 las etiquetas ancladas a la derecha (RTN, Cantidad) se acercan y no deben taparlas.
         Label4.AutoSize = True
         Label12.AutoSize = True
@@ -98,7 +111,6 @@ Public Class PuntoDeVenta
         ActualizarEstadoLector()
         MostrarNumeroFactura()
         Recalcular()
-        TxtCodigoP.Select()
     End Sub
 
     Private Sub AcomodarNombreCliente()
@@ -414,7 +426,11 @@ Public Class PuntoDeVenta
         _carrito.Columns.Add("Series", GetType(String))
 
         DataGridView1.AutoGenerateColumns = True
-        DataGridView1.DataSource = _carrito
+        ' Las columnas se configuran con la tabla quieta y se miden una sola vez al final.
+        Tema.CargarGrilla(DataGridView1, _carrito, Sub() ConfigurarColumnasCarrito())
+    End Sub
+
+    Private Sub ConfigurarColumnasCarrito()
         DataGridView1.Columns("Stock").Visible = False
         For Each oculta As String In {"PrecioNormal", "PrecioMayoreo", "MayoreoDesde", "ControlaStock", "PrecioLista", "Fraccionable", "Unidad", "PrecioBase", "ConSerie", "Series"}
             DataGridView1.Columns(oculta).Visible = False
@@ -438,6 +454,10 @@ Public Class PuntoDeVenta
         DataGridView1.Columns("Importe").DefaultCellStyle.Format = "N2"
         DataGridView1.Columns("Cantidad").DefaultCellStyle.Format = "#,##0.###"
         DataGridView1.Columns("Cantidad").DefaultCellStyle.BackColor = Color.FromArgb(254, 252, 232)
+        PrepararCeldasCarrito()
+    End Sub
+
+    Private Sub PrepararCeldasCarrito()
         ' Un precio rebajado se ve distinto y dice cuál era el de lista.
         Dim negrita As New Font(DataGridView1.Font, FontStyle.Bold)
         AddHandler DataGridView1.Disposed, Sub(s As Object, ev As EventArgs) negrita.Dispose()
@@ -529,7 +549,11 @@ Public Class PuntoDeVenta
             PanelTotales.Controls.Add(b)
             _botonesPago(i) = b
         Next
-        Tema.Aplicar(PanelTotales)
+        ' Solo lo nuevo: volver a recorrer todo el panel de totales tardaba hasta 60 ms al abrir Ventas.
+        Tema.Aplicar(titulo)
+        For Each b As Button In _botonesPago
+            Tema.Aplicar(b)
+        Next
         ElegirPago("Efectivo")
     End Sub
 
@@ -572,7 +596,9 @@ Public Class PuntoDeVenta
             PanelTotales.Controls.Add(b)
             _billetes(i) = b
         Next
-        Tema.Aplicar(PanelTotales)
+        For Each b As Button In _billetes
+            Tema.Aplicar(b)
+        Next
     End Sub
 
     Private Sub ActualizarBilletes()

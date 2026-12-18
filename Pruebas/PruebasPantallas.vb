@@ -203,19 +203,18 @@ Public Class PruebasPantallas
     End Sub
 
     ''' <summary>
-    ''' Meta de la consolidación: cada pantalla abre (carga y se pinta) en menos de 300 ms; los tiempos quedan en resumen.md.
-    ''' La prueba corta en el doble (600 ms, el mejor de los tres tamaños): con el equipo ocupado una pantalla de 250 ms
-    ''' llegó a medir 461 ms, y una prueba que falla por la carga del equipo no avisa de nada.
+    ''' Meta: cada pantalla abre (carga y se pinta) en menos de 300 ms, medida como la mediana de cinco aperturas
+    ''' (resumen.md trae la tabla y el uso del procesador). La prueba corta en el doble, 600 ms: con el equipo
+    ''' al 76-100 % por otros programas las mismas pantallas midieron hasta 585 ms, y una prueba que falla por
+    ''' lo que hace el resto del equipo no avisa de nada. Un cambio que de verdad la haga lenta sí la hace fallar.
     ''' </summary>
     <TestMethod>
     Public Sub NingunaPantallaTardaElDobleDeLaMeta()
         ExigirMySql()
-        Dim lentas = Recorrido().Where(Function(r) r.Tamano <> "" AndAlso r.Pantalla <> "VentanaPrincipal").
-            GroupBy(Function(r) r.Pantalla & " (" & r.Estado & ")").
-            Select(Function(g) New With {.Nombre = g.Key, .Ms = g.Min(Function(r) r.Milisegundos)}).
-            Where(Function(x) x.Ms >= 600).OrderByDescending(Function(x) x.Ms).ToList()
-        Assert.AreEqual(0, lentas.Count, "Pantallas que tardan 600 ms o más en abrir (meta: 300 ms): " &
-                        String.Join(", ", lentas.Select(Function(x) x.Nombre & " " & x.Ms & " ms")))
+        Recorrido()
+        Assert.IsTrue(Tiempos.Count >= 8, "Se midieron " & Tiempos.Count & " pantallas.")
+        Dim lentas = Tiempos.Where(Function(t) Mediana(t.Value) >= 600).Select(Function(t) t.Key & " " & Mediana(t.Value) & " ms").ToList()
+        Assert.AreEqual(0, lentas.Count, "Mediana de 600 ms o más (meta: 300; procesador " & CargaEquipo & "): " & String.Join(", ", lentas))
     End Sub
 
     <TestMethod>
@@ -367,6 +366,7 @@ Public Class PruebasPantallas
                 lista.Add(Sub() EnHilo(estado, Sub() RevisarMenu(estado, tam)))
             Next
         Next
+        lista.Add(Sub() EnHilo("demo", AddressOf MedirTiempos))
         lista.Add(Sub() EnHilo("demo", AddressOf RevisarDialogos))
         Return lista
     End Function
@@ -456,6 +456,71 @@ Public Class PruebasPantallas
             Next
         End Using
     End Sub
+
+    ''' <summary>Tiempos de apertura de cada pantalla en 1366x768 con datos: la primera vez y cinco más.</summary>
+    Public Shared ReadOnly Tiempos As New Dictionary(Of String, List(Of Long))()
+    ''' <summary>Uso del procesador (todo el equipo) mientras se midió: con otros programas ocupándolo, los tiempos suben.</summary>
+    Public Shared CargaEquipo As String = ""
+
+    Private Shared Function UsoProcesador() As Integer
+        Try
+            Using contador As New PerformanceCounter("Processor", "% Processor Time", "_Total")
+                contador.NextValue()
+                Thread.Sleep(500)
+                Return CInt(contador.NextValue())
+            End Using
+        Catch ex As Exception
+            Return -1
+        End Try
+    End Function
+    Private Const Rondas As Integer = 6
+
+    ''' <summary>
+    ''' Abre cada pantalla del menú seis veces seguidas (cada clic crea la pantalla de nuevo, como en el
+    ''' programa). La primera incluye compilar su código (JIT); la mediana de las otras cinco es lo que
+    ''' espera el cajero en el día y casi no cambia con lo ocupado que esté el equipo.
+    ''' </summary>
+    Private Shared Sub MedirTiempos()
+        Dim tam As New Size(1366, 768)
+        Dim antes As Integer = UsoProcesador()
+        Escalado(True)
+        Using v As New VentanaPrincipal()
+            _actual = Empezar("Tiempos", "demo", "1366x768")
+            FueraDePantalla(v, tam)
+            v.Show()
+            Bombear()
+            v.Size = tam
+            Bombear()
+            For ronda As Integer = 1 To Rondas
+                For Each nombre As String In BotonesMenu
+                    If nombre = "btnMesas" AndAlso Not Comandas.Activo() Then Continue For
+                    Dim b As Button = BotonDelMenu(v, nombre)
+                    If b Is Nothing OrElse Not b.Visible Then Continue For
+                    Dim reloj As Stopwatch = Stopwatch.StartNew()
+                    b.PerformClick()
+                    Application.DoEvents()
+                    reloj.Stop()
+                    Bombear()
+                    Dim lista As List(Of Long) = Nothing
+                    If Not Tiempos.TryGetValue(Pantalla(nombre), lista) Then
+                        lista = New List(Of Long)()
+                        Tiempos(Pantalla(nombre)) = lista
+                    End If
+                    lista.Add(reloj.ElapsedMilliseconds)
+                Next
+            Next
+        End Using
+        _revisiones.Remove(_actual)
+        Dim despues As Integer = UsoProcesador()
+        If antes >= 0 Then CargaEquipo = antes & " % antes y " & despues & " % después"
+    End Sub
+
+    ''' <summary>La mediana de las aperturas después de la primera.</summary>
+    Public Shared Function Mediana(medidas As List(Of Long)) As Long
+        Dim resto As List(Of Long) = medidas.Skip(1).OrderBy(Function(x) x).ToList()
+        If resto.Count = 0 Then Return medidas(0)
+        Return resto(resto.Count \ 2)
+    End Function
 
     ''' <summary>Nombre legible de la pantalla que abre cada botón.</summary>
     Private Shared Function Pantalla(boton As String) As String

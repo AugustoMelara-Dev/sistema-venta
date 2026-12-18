@@ -197,14 +197,15 @@ Public Class PantallaInventario
                 donde & "ORDER BY descripcion LIMIT " & (Ui.FilasMaximas + 1), "@f", f)
             Dim hayMas As Boolean = t.Rows.Count > Ui.FilasMaximas
             If hayMas Then t.Rows.RemoveAt(t.Rows.Count - 1)
-            _gProductos.DataSource = t
-            Ui.ColumnasDinero(_gProductos, "Precio", "Valor")
-            Ui.ColumnasNumero(_gProductos, "Stock", "Mínimo")
-            _gProductos.Columns("Código").FillWeight = 95
-            _gProductos.Columns("Descripción").FillWeight = 220
-            _gProductos.Columns("Categoría").FillWeight = 125
-            _gProductos.Columns("Estado").FillWeight = 124
-            _gProductos.Columns("Mínimo").FillWeight = 76
+            Tema.CargarGrilla(_gProductos, t, Sub()
+                                                  Ui.ColumnasDinero(_gProductos, "Precio", "Valor")
+                                                  Ui.ColumnasNumero(_gProductos, "Stock", "Mínimo")
+                                                  _gProductos.Columns("Código").FillWeight = 95
+                                                  _gProductos.Columns("Descripción").FillWeight = 220
+                                                  _gProductos.Columns("Categoría").FillWeight = 125
+                                                  _gProductos.Columns("Estado").FillWeight = 124
+                                                  _gProductos.Columns("Mínimo").FillWeight = 76
+                                              End Sub)
 
             Dim suma As DataRow = BD.Consultar("SELECT COUNT(*) AS n, COALESCE(SUM(stock), 0) AS u, COALESCE(SUM(precio * stock), 0) AS v FROM productos " & donde, "@f", f).Rows(0)
             Dim cuantos As Long = Convert.ToInt64(suma("n"))
@@ -241,17 +242,19 @@ Public Class PantallaInventario
         End If
         _tituloKardex.Text = "Movimientos · " & Convert.ToString(_gProductos.CurrentRow.Cells("Descripción").Value)
         Try
-            _gKardex.DataSource = BD.Consultar(
+            Dim movimientos As DataTable = BD.Consultar(
                 "SELECT fecha AS 'Fecha', tipo AS 'Tipo', cantidad AS 'Cant.', stock_resultante AS 'Saldo', referencia AS 'Referencia', usuario AS 'Usuario' " &
                 "FROM movimientos_inventario WHERE producto_codigo = @c ORDER BY id DESC LIMIT 300", "@c", codigo)
-            _gKardex.Columns("Fecha").DefaultCellStyle.Format = "dd/MM HH:mm"
-            _gKardex.Columns("Fecha").FillWeight = 92
-            _gKardex.Columns("Tipo").FillWeight = 74
-            _gKardex.Columns("Cant.").FillWeight = 48
-            _gKardex.Columns("Saldo").FillWeight = 50
-            _gKardex.Columns("Referencia").FillWeight = 130
-            _gKardex.Columns("Usuario").FillWeight = 66
-            Ui.ColumnasNumero(_gKardex, "Cant.", "Saldo")
+            Tema.CargarGrilla(_gKardex, movimientos, Sub()
+                                                         _gKardex.Columns("Fecha").DefaultCellStyle.Format = "dd/MM HH:mm"
+                                                         _gKardex.Columns("Fecha").FillWeight = 92
+                                                         _gKardex.Columns("Tipo").FillWeight = 74
+                                                         _gKardex.Columns("Cant.").FillWeight = 48
+                                                         _gKardex.Columns("Saldo").FillWeight = 50
+                                                         _gKardex.Columns("Referencia").FillWeight = 130
+                                                         _gKardex.Columns("Usuario").FillWeight = 66
+                                                         Ui.ColumnasNumero(_gKardex, "Cant.", "Saldo")
+                                                     End Sub)
         Catch ex As Exception
             _gKardex.DataSource = Nothing
         End Try

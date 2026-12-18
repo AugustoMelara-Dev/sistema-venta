@@ -219,16 +219,18 @@ Public Class PantallaCaja
             End If
             PonerFilas(datos)
 
-            _gTurnos.DataSource = BD.Consultar(
+            Dim turnos As DataTable = BD.Consultar(
                 "SELECT id AS 'Turno', abierto AS 'Apertura', cerrado AS 'Cierre', usuario_apertura AS 'Abrió', monto_inicial AS 'Fondo', " &
                 "efectivo_esperado AS 'Esperado', efectivo_contado AS 'Contado', diferencia AS 'Diferencia' " &
                 "FROM turnos_caja WHERE cerrado IS NOT NULL ORDER BY id DESC LIMIT 100")
-            _gTurnos.Columns("Apertura").DefaultCellStyle.Format = "dd/MM/yy HH:mm"
-            _gTurnos.Columns("Cierre").DefaultCellStyle.Format = "dd/MM/yy HH:mm"
-            _gTurnos.Columns("Turno").FillWeight = 50
-            Ui.ColumnasDinero(_gTurnos, "Fondo", "Esperado", "Contado", "Diferencia")
-            _gTurnos.Columns("Esperado").Visible = Not ciego
-            _gTurnos.Columns("Diferencia").Visible = Not ciego
+            Tema.CargarGrilla(_gTurnos, turnos, Sub()
+                                                    _gTurnos.Columns("Apertura").DefaultCellStyle.Format = "dd/MM/yy HH:mm"
+                                                    _gTurnos.Columns("Cierre").DefaultCellStyle.Format = "dd/MM/yy HH:mm"
+                                                    _gTurnos.Columns("Turno").FillWeight = 50
+                                                    Ui.ColumnasDinero(_gTurnos, "Fondo", "Esperado", "Contado", "Diferencia")
+                                                    _gTurnos.Columns("Esperado").Visible = Not ciego
+                                                    _gTurnos.Columns("Diferencia").Visible = Not ciego
+                                                End Sub)
             _btnReimprimir.Enabled = _gTurnos.Rows.Count > 0
         Catch ex As Exception
             Util.Advertir(BD.MensajeError(ex), "Caja")

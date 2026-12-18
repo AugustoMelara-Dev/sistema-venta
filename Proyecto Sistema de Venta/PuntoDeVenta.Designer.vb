@@ -433,6 +433,7 @@ Partial Class PuntoDeVenta
         Me.TxtSubTotal.Font = New System.Drawing.Font("Segoe UI", 10!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
         Me.TxtSubTotal.ReadOnly = True
         Me.TxtSubTotal.BackColor = System.Drawing.Color.FromArgb(CType(CType(249, Byte), Integer), CType(CType(250, Byte), Integer), CType(CType(251, Byte), Integer))
+        Me.TxtSubTotal.BorderStyle = System.Windows.Forms.BorderStyle.None
         Me.TxtSubTotal.TabStop = False
         Me.TxtSubTotal.TextAlign = System.Windows.Forms.HorizontalAlignment.Right
         Me.TxtSubTotal.Location = New System.Drawing.Point(150, 21)
@@ -455,6 +456,7 @@ Partial Class PuntoDeVenta
         Me.TxtDescuento.Font = New System.Drawing.Font("Segoe UI", 10!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
         Me.TxtDescuento.ReadOnly = True
         Me.TxtDescuento.BackColor = System.Drawing.Color.FromArgb(CType(CType(249, Byte), Integer), CType(CType(250, Byte), Integer), CType(CType(251, Byte), Integer))
+        Me.TxtDescuento.BorderStyle = System.Windows.Forms.BorderStyle.None
         Me.TxtDescuento.TabStop = False
         Me.TxtDescuento.TextAlign = System.Windows.Forms.HorizontalAlignment.Right
         Me.TxtDescuento.Location = New System.Drawing.Point(150, 54)
@@ -476,6 +478,7 @@ Partial Class PuntoDeVenta
         Me.TxtImpuesto.Font = New System.Drawing.Font("Segoe UI", 10!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
         Me.TxtImpuesto.ReadOnly = True
         Me.TxtImpuesto.BackColor = System.Drawing.Color.FromArgb(CType(CType(249, Byte), Integer), CType(CType(250, Byte), Integer), CType(CType(251, Byte), Integer))
+        Me.TxtImpuesto.BorderStyle = System.Windows.Forms.BorderStyle.None
         Me.TxtImpuesto.TabStop = False
         Me.TxtImpuesto.TextAlign = System.Windows.Forms.HorizontalAlignment.Right
         Me.TxtImpuesto.Location = New System.Drawing.Point(150, 87)
@@ -558,6 +561,7 @@ Partial Class PuntoDeVenta
         Me.txtcambio.Font = New System.Drawing.Font("Segoe UI", 10!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
         Me.txtcambio.ReadOnly = True
         Me.txtcambio.BackColor = System.Drawing.Color.FromArgb(CType(CType(249, Byte), Integer), CType(CType(250, Byte), Integer), CType(CType(251, Byte), Integer))
+        Me.txtcambio.BorderStyle = System.Windows.Forms.BorderStyle.None
         Me.txtcambio.TabStop = False
         Me.txtcambio.Font = New System.Drawing.Font("Segoe UI Semibold", 11.0!)
         Me.txtcambio.TextAlign = System.Windows.Forms.HorizontalAlignment.Right
