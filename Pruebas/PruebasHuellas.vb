@@ -56,6 +56,8 @@ Public Class PruebasHuellas
     <DataRow("PBKDF2$1$AQIDBAUGBwgJCgsMDQ4PEA==$QUJD")>
     <DataRow("pbkdf2$-5$AQIDBAUGBwgJCgsMDQ4PEA==$QUJD")>
     <DataRow("pbkdf2$1$$QUJD")>
+    <DataRow("pbkdf2$1$QUJD$QUJD")>
+    <DataRow("pbkdf2$1$AQIDBAUGBw==$QUJD")>
     <DataRow("pbkdf2$1$AQIDBAUGBwgJCgsMDQ4PEA==$")>
     <DataRow("pbkdf2$1$AQIDBAUGBwgJCgsMDQ4PEA==$QUJD$extra")>
     <DataRow("pbkdf2$1$AQIDBAUGBwgJCgsMDQ4PEA==$QUJD")>
