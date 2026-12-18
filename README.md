@@ -26,6 +26,13 @@ Pensado para una tienda pequeña: se vende con lector de código de barras, se i
 | **Inventario con filtros y movimientos** | **Historial de ventas con anulación** |
 | ![Inventario](docs/capturas/inventario.png) | ![Historial de ventas](docs/capturas/historial.png) |
 
+<details>
+<summary>Ver un ticket con el logo del negocio</summary>
+
+![Ticket de 80 mm con el logo del negocio](docs/capturas/ticket-con-logo.png)
+
+</details>
+
 > Las capturas usan los datos de demostración que trae el programa (productos y clientes ficticios).
 
 ## Funciones
@@ -41,7 +48,8 @@ Pensado para una tienda pequeña: se vende con lector de código de barras, se i
 | **Historial de ventas** | Ventas por rango de fechas con detalle, totales por forma de pago, reimpresión, exportación a Excel (CSV), **devoluciones parciales** (vuelven al stock o salen dañadas; el efectivo sale de la caja) y **anulación de ventas** (devuelve el stock y queda registrada). |
 | **Facturación** | **Facturas y notas de crédito con CAI del SAR (Honduras)**, cada una con su rango: número de 16 dígitos sin saltos ni repetidos aunque cobren varias cajas, desglose de ISV 15 % y 18 %, importe exento y exonerado (clientes exentos), total en letras, avisos de CAI por vencer o por agotarse y **libro de ventas en Excel** (libro, resumen del ISV por mes y control de numeración). Preparado para agregar otros países. |
 | **Usuarios** | Roles **Administrador, Supervisor, Cajero, Inventario y Contador** con permisos que se pueden cambiar; **PIN de autorización** para supervisores; claves cifradas con PBKDF2 y cambio de clave obligatorio en el primer ingreso. Cada rol ve solo lo que puede usar. |
-| **Configuración** | Datos del negocio, moneda, impuesto, descuento, impresora de tickets, papel de 58/80 mm, conexión MySQL y lector con celular. |
+| **Configuración** | Datos del negocio, **logo**, moneda, impuesto, descuento, impresora de tickets, papel de 58/80 mm, conexión MySQL y lector con celular. |
+| **Comprobantes y PDF** | El **logo del negocio** sale en tickets, facturas con CAI, notas de crédito, cortes de caja, cotizaciones, apartados y pre-cuentas (térmicas de 58 y 80 mm o impresora normal). Cualquier comprobante se guarda en **PDF** desde la vista previa, ordenado en `Documentos\Sistema de Venta\<tipo>\<año>-<mes>\` y sin pisar uno anterior. |
 
 ## Seguridad
 
@@ -76,6 +84,7 @@ Los permisos de cada rol se cambian en **Usuarios → Permisos por rol**.
 - **Lectores de pantalla** (Narrador, NVDA): cada campo y tabla toma el nombre de su etiqueta, el botón elegido se anuncia como "Seleccionado" o "Pantalla actual" y el gráfico de ventas tiene una descripción con el monto de cada día.
 - **Teclado**: anillo de foco visible en todos los botones (también en el menú oscuro), orden de tabulación de arriba hacia abajo y atajos de teclado en Ventas.
 - **Contraste**: textos secundarios y verdes con al menos 4,5:1 (WCAG AA). El estado del stock también se escribe ("Agotado", "Bajo mínimo"), no solo se colorea.
+- **Revisado en tres tamaños**: las pruebas abren cada pantalla y diálogo a 1024x768, 1366x768 y 1920x1080 (al 125 %) y buscan textos cortados, controles encimados, campos sin nombre, Tab fuera de orden y bajo contraste. Cada pantalla abre en menos de 300 ms.
 - **Alto contraste de Windows**: el programa usa los colores del sistema y marca la opción elegida con "✓". Para probarlo sin cambiar Windows: variable de entorno `SISTEMAVENTA_ALTO_CONTRASTE=1`.
 
 <details>
