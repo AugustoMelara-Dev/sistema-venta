@@ -1,9 +1,33 @@
-# Sistema de Venta (POS) — PcPlanet
+<div align="center">
 
-Punto de venta de escritorio para Windows hecho en **VB.NET (WinForms, .NET Framework 4.8.1)** con base de datos **MySQL / MariaDB**.
-Pensado para una tienda pequeña: se vende con lector de código de barras, se imprime el ticket en impresora térmica y se controla la caja y el inventario.
+# Sistema de Venta
 
-![Panel de inicio](docs/capturas/inicio.png)
+**Punto de venta de escritorio para tiendas de Honduras.**<br>
+Vende con lector de código de barras, factura con CAI del SAR y cuadra la caja al centavo.
+
+[![Última versión](https://img.shields.io/github/v/release/AugustoMelara-Dev/sistema-venta-pos?label=versi%C3%B3n&color=2563eb)](https://github.com/AugustoMelara-Dev/sistema-venta-pos/releases/latest)
+[![Licencia MIT](https://img.shields.io/badge/licencia-MIT-16a34a)](LICENSE)
+[![Pruebas](https://img.shields.io/badge/pruebas-798%20en%20verde-16a34a)](docs/pruebas.md)
+![Windows 10 y 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6)
+![.NET Framework 4.8.1](https://img.shields.io/badge/.NET%20Framework-4.8.1-512BD4)
+![MySQL y MariaDB](https://img.shields.io/badge/MySQL%20%7C%20MariaDB-base%20de%20datos-4479A1)
+
+[**Descargar**](https://github.com/AugustoMelara-Dev/sistema-venta-pos/releases/latest) · [Manual de usuario](docs/manual-de-usuario.md) · [Instalación](docs/instalacion.md) · [Documentación técnica](docs/arquitectura.md) · [Contribuir](CONTRIBUTING.md)
+
+![Panel de inicio del Sistema de Venta](docs/capturas/inicio.png)
+
+</div>
+
+## Por qué este sistema
+
+- **Rápido en la caja.** Escanee, cobre con `F12` y el ticket sale en la impresora térmica con el logo del negocio. Todo se maneja con el teclado.
+- **Facturas del SAR sin errores.** CAI con su rango, número de 16 dígitos sin huecos ni repetidos aunque cobren varias cajas, ISV 15 % y 18 %, exentos y exonerados, y libro de ventas en Excel.
+- **La caja cuadra.** Un turno por caja, entradas y salidas de efectivo y cierre contando billetes y monedas, con sobrante o faltante.
+- **Nada se pierde.** Cada cambio de stock queda en el kardex, una venta no se duplica aunque se corte la red y actualizar la versión no borra datos.
+- **Seguro por diseño.** Permisos revisados en la base de datos, PIN de supervisor para descuentos y anulaciones, y una bitácora que delata cambios hechos a escondidas.
+- **Probado de verdad.** 798 pruebas automáticas contra MySQL y MariaDB reales, y cada pantalla revisada en tres tamaños de monitor.
+
+Hecho en **VB.NET** (WinForms, .NET Framework 4.8.1) con **MySQL o MariaDB**. Gratis y de código abierto.
 
 ## Documentación
 
@@ -15,7 +39,7 @@ Pensado para una tienda pequeña: se vende con lector de código de barras, se i
 | [Base de datos](docs/base-de-datos.md) | Diagrama, tablas y migraciones |
 | [Seguridad](docs/seguridad.md) | Permisos, contraseñas y modelo de amenazas |
 | [Facturación con CAI](docs/facturacion.md) | Facturas del SAR (Honduras): CAI, numeración, ISV 15/18 % y exentos |
-| [Pruebas](docs/pruebas.md) | Las 230 pruebas automáticas y cómo correrlas |
+| [Pruebas](docs/pruebas.md) | Las 798 pruebas automáticas y cómo correrlas |
 | [Cambios](CHANGELOG.md) | Qué cambió en cada versión |
 
 ## Capturas
@@ -27,13 +51,8 @@ Pensado para una tienda pequeña: se vende con lector de código de barras, se i
 | ![Inventario](docs/capturas/inventario.png) | ![Historial de ventas](docs/capturas/historial.png) |
 | **Configuración: el logo sale en todos los comprobantes** | **Productos con costo, margen y stock** |
 | ![Configuración con el logo del negocio](docs/capturas/configuracion.png) | ![Productos](docs/capturas/productos.png) |
-
-<details>
-<summary>Ver un ticket con el logo del negocio</summary>
-
-![Ticket de 80 mm con el logo del negocio](docs/capturas/ticket-con-logo.png)
-
-</details>
+| **Facturación con CAI del SAR** | **Ticket de 80 mm con el logo del negocio** |
+| ![Facturación con CAI](docs/capturas/facturacion.png) | ![Ticket de 80 mm con el logo del negocio](docs/capturas/ticket-con-logo.png) |
 
 > Las capturas usan los datos de demostración que trae el programa (productos y clientes ficticios).
 
@@ -48,7 +67,7 @@ Pensado para una tienda pequeña: se vende con lector de código de barras, se i
 | **Inventario** | Existencias con filtros (con stock, bajo mínimo, agotados), valor del inventario, **entrada de mercadería**, **ajuste por conteo físico** y **movimientos** (kardex) por producto. |
 | **Clientes / Categorías** | Mantenimiento de clientes y categorías. |
 | **Historial de ventas** | Ventas por rango de fechas con detalle, totales por forma de pago, reimpresión, exportación a Excel (CSV), **devoluciones parciales** (vuelven al stock o salen dañadas; el efectivo sale de la caja) y **anulación de ventas** (devuelve el stock y queda registrada). |
-| **Facturación** | **Facturas y notas de crédito con CAI del SAR (Honduras)**, cada una con su rango: número de 16 dígitos sin saltos ni repetidos aunque cobren varias cajas, desglose de ISV 15 % y 18 %, importe exento y exonerado (clientes exentos), total en letras, avisos de CAI por vencer o por agotarse y **libro de ventas en Excel** (libro, resumen del ISV por mes y control de numeración). Preparado para agregar otros países. |
+| **Facturación** | **Facturas y notas de crédito con CAI del SAR (Honduras)**, cada una con su rango: número de 16 dígitos sin saltos ni repetidos aunque cobren varias cajas, desglose de ISV 15 % y 18 %, importe exento y exonerado (clientes exentos), total en letras, avisos de CAI por vencer o por agotarse y **libro de ventas en Excel** (libro, resumen del ISV por mes y control de numeración). |
 | **Usuarios** | Roles **Administrador, Supervisor, Cajero, Inventario y Contador** con permisos que se pueden cambiar; **PIN de autorización** para supervisores; claves cifradas con PBKDF2 y cambio de clave obligatorio en el primer ingreso. Cada rol ve solo lo que puede usar. |
 | **Configuración** | Datos del negocio, **logo**, moneda, impuesto, descuento, impresora de tickets, papel de 58/80 mm, conexión MySQL y lector con celular. |
 | **Comprobantes y PDF** | El **logo del negocio** sale en tickets, facturas con CAI, notas de crédito, cortes de caja, cotizaciones, apartados y pre-cuentas (térmicas de 58 y 80 mm o impresora normal). Cualquier comprobante se guarda en **PDF** desde la vista previa, ordenado en `Documentos\Sistema de Venta\<tipo>\<año>-<mes>\` y sin pisar uno anterior. |
@@ -142,7 +161,7 @@ El programa queda en `Proyecto Sistema de Venta/bin/Release/`. El flujo de GitHu
 
 ### Pruebas automáticas
 
-El proyecto `Pruebas/` (MSTest) tiene 230 pruebas:
+El proyecto `Pruebas/` (MSTest) tiene 798 pruebas:
 
 | Qué se prueba | Ejemplos |
 | --- | --- |
@@ -158,6 +177,9 @@ El proyecto `Pruebas/` (MSTest) tiene 230 pruebas:
 | **Actualización** | solo se baja de GitHub por https, se lee la versión y el instalador de la respuesta, no se ofrecen borradores y la suma SHA-256 se comprueba |
 | **Facturación** | números seguidos sin huecos con 12 cajas a la vez, una venta fallida no gasta número, CAI vencido o agotado rechaza la venta, anular marca la factura, restaurar una copia vieja no repite números, la factura cabe en 58 mm |
 | **Copias** | copiar y restaurar deja los datos iguales; un archivo ajeno se rechaza; se conservan solo las últimas N |
+| **Cálculos y textos** | redondeo de .005, bases con ISV incluido, cantidades y básculas, montos en letras, textos de la interfaz con usted |
+| **Comprobantes** | el logo sale en tickets, facturas, notas de crédito, cortes, cotizaciones y apartados; los PDF se guardan ordenados sin pisar otros |
+| **Pantallas** | cada pantalla y diálogo se abre fuera de la vista en 1024x768, 1366x768 y 1920x1080 y se revisa que no haya textos cortados, controles encimados ni campos sin nombre; se mide cuánto tarda en abrir |
 
 ```bash
 dotnet test Pruebas/Pruebas.vbproj
@@ -191,6 +213,10 @@ Proyecto Sistema de Venta/
 
 La base de datos se actualiza sola: al iniciar, `BD.AsegurarEsquema` crea las tablas que falten y agrega columnas nuevas a bases de versiones anteriores, sin borrar datos.
 
+## Contribuir
+
+Los reportes de errores, ideas y pull requests son bienvenidos. Lea [CONTRIBUTING.md](CONTRIBUTING.md) para preparar el entorno y las reglas del código (cada arreglo llega con su prueba). Los problemas de seguridad se reportan en privado: vea [SECURITY.md](SECURITY.md). Este proyecto sigue un [código de conducta](CODE_OF_CONDUCT.md).
+
 ## Licencia
 
-Software propietario. Copyright (c) 2026 Augusto Melara. Todos los derechos reservados. Vea [LICENSE](LICENSE).
+Código abierto con licencia MIT. Copyright (c) 2026 Augusto Melara. Vea [LICENSE](LICENSE).

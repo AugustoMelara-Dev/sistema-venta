@@ -1,6 +1,6 @@
 # Pruebas
 
-El proyecto [`Pruebas/`](../Pruebas) usa MSTest y tiene **230 pruebas** en seis archivos. Corren en cada `push` a `main` en GitHub Actions, contra cuatro servidores reales: MariaDB 10.4 (la que trae XAMPP) y 11.4, y MySQL 8.0 y 8.4.
+El proyecto [`Pruebas/`](../Pruebas) usa MSTest y tiene **798 pruebas** en quince archivos. Corren en cada `push` a `main` en GitHub Actions, contra cuatro servidores reales: MariaDB 10.4 (la que trae XAMPP) y 11.4, y MySQL 8.0 y 8.4.
 
 ## Cómo correrlas
 

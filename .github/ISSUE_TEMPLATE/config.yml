@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Manual de usuario
+    url: https://github.com/AugustoMelara-Dev/sistema-venta/blob/main/docs/manual-de-usuario.md
+    about: Cómo usar cada pantalla, paso a paso.
+  - name: Reportar una vulnerabilidad
+    url: https://github.com/AugustoMelara-Dev/sistema-venta/security/advisories/new
+    about: Los problemas de seguridad se reportan en privado.
