@@ -37,7 +37,7 @@ Public Module AcercaDe
             texto.Multiline = True
             texto.ReadOnly = True
             texto.ScrollBars = ScrollBars.Vertical
-            texto.BackColor = Color.FromArgb(248, 249, 251)
+            texto.BackColor = Color.FromArgb(250, 250, 250)
             texto.BorderStyle = BorderStyle.FixedSingle
             texto.Font = New Font("Consolas", 9.5F)
             texto.Text = resumen.TrimEnd()

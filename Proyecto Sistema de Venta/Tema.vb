@@ -15,7 +15,7 @@ Public NotInheritable Class Tema
     ' ------------------------------------------------------------------ Colores
     Public Shared ReadOnly Property Fondo As Color
         Get
-            Return If(AltoContraste, SystemColors.Window, Color.FromArgb(243, 244, 246))
+            Return If(AltoContraste, SystemColors.Window, Color.FromArgb(244, 244, 245))
         End Get
     End Property
     Public Shared ReadOnly Property Tarjeta As Color
@@ -25,22 +25,22 @@ Public NotInheritable Class Tema
     End Property
     Public Shared ReadOnly Property Texto As Color
         Get
-            Return If(AltoContraste, SystemColors.WindowText, Color.FromArgb(17, 24, 39))
+            Return If(AltoContraste, SystemColors.WindowText, Color.FromArgb(24, 24, 27))
         End Get
     End Property
     Public Shared ReadOnly Property Tenue As Color       ' 5,6:1 sobre el fondo (WCAG AA)
         Get
-            Return If(AltoContraste, SystemColors.WindowText, Color.FromArgb(90, 98, 112))
+            Return If(AltoContraste, SystemColors.WindowText, Color.FromArgb(82, 82, 91))
         End Get
     End Property
     Public Shared ReadOnly Property Borde As Color
         Get
-            Return If(AltoContraste, SystemColors.WindowFrame, Color.FromArgb(229, 231, 235))
+            Return If(AltoContraste, SystemColors.WindowFrame, Color.FromArgb(228, 228, 231))
         End Get
     End Property
     Public Shared ReadOnly Property Acento As Color
         Get
-            Return If(AltoContraste, SystemColors.Highlight, Color.FromArgb(37, 99, 235))
+            Return If(AltoContraste, SystemColors.Highlight, Color.FromArgb(14, 116, 144))
         End Get
     End Property
     Public Shared ReadOnly Property Exito As Color       ' 5:1 sobre blanco, también como texto
@@ -55,7 +55,7 @@ Public NotInheritable Class Tema
     End Property
     Public Shared ReadOnly Property Lateral As Color
         Get
-            Return If(AltoContraste, SystemColors.Window, Color.FromArgb(17, 24, 39))
+            Return If(AltoContraste, SystemColors.Window, Color.FromArgb(11, 11, 13))   ' negro de la marca
         End Get
     End Property
     Public Shared ReadOnly Property FilaAgotada As Color
@@ -68,6 +68,44 @@ Public NotInheritable Class Tema
             Return If(AltoContraste, SystemColors.Window, Color.FromArgb(254, 243, 199))
         End Get
     End Property
+
+    ' ------------------------------------------------------------------ Logo (marca/icono.svg)
+
+    ' Cuadros de 5 unidades sobre una cuadrícula de 6, en un icono de 128 (columna, fila desde el 25).
+    Private Const LogoEsquinas As String = "0,0 0,1 0,2 0,10 0,11 0,12 1,0 1,12 2,0 2,12 10,0 10,12 11,0 11,12 12,0 12,1 12,2 12,10 12,11 12,12"
+    Private Const LogoBarras As String = "2,3 2,4 2,5 2,6 2,7 2,8 2,9 3,3 3,4 3,5 3,6 3,7 3,8 3,9 5,3 5,4 5,8 5,9 7,3 7,4 7,8 7,9 9,3 9,4 9,5 9,6 9,7 9,8 9,9 10,3 10,4 10,5 10,6 10,7 10,8 10,9"
+    Private Const LogoEscaner As String = "5,5 5,7 6,6 7,5 7,7"
+
+    ''' <summary>El logo de Sistema de Venta (el lector con la equis cian) en un cuadrado de <paramref name="lado"/> px.</summary>
+    Public Shared Function Logo(lado As Integer) As Bitmap
+        Dim bmp As New Bitmap(lado, lado, Imaging.PixelFormat.Format32bppArgb)
+        Dim k As Single = lado / 128.0F
+        Using g As Graphics = Graphics.FromImage(bmp)
+            g.Clear(Color.Transparent)
+            g.SmoothingMode = SmoothingMode.AntiAlias
+            Using ruta As GraphicsPath = Redondeado(New RectangleF(1 * k, 1 * k, 126 * k, 126 * k), 28 * k)
+                Using br As New SolidBrush(Color.FromArgb(11, 11, 13))
+                    g.FillPath(br, ruta)
+                End Using
+                Using pl As New Pen(Color.FromArgb(39, 39, 42), Math.Max(1.0F, 1.5F * k))
+                    g.DrawPath(pl, ruta)
+                End Using
+            End Using
+            g.SmoothingMode = SmoothingMode.None
+            g.PixelOffsetMode = PixelOffsetMode.Half
+            For Each capa As (Cuadros As String, Tinta As Color) In {(LogoEsquinas, Color.FromArgb(82, 82, 91)),
+                                                                      (LogoBarras, Color.FromArgb(212, 212, 216)),
+                                                                      (LogoEscaner, Color.FromArgb(30, 200, 240))}
+                Using br As New SolidBrush(capa.Tinta)
+                    For Each par As String In capa.Cuadros.Split(" "c)
+                        Dim xy() As String = par.Split(","c)
+                        g.FillRectangle(br, (25 + 6 * CInt(xy(0))) * k, (25 + 6 * CInt(xy(1))) * k, 5 * k, 5 * k)
+                    Next
+                End Using
+            Next
+        End Using
+        Return bmp
+    End Function
 
     ' ------------------------------------------------------------------ Iconos (fuente de iconos de Windows)
     Public Const IcoVentas As Integer = &HE7BF
@@ -615,8 +653,8 @@ Public NotInheritable Class Tema
         g.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
 
         Dim cab As DataGridViewCellStyle = g.ColumnHeadersDefaultCellStyle
-        cab.BackColor = If(AltoContraste, SystemColors.Control, Color.FromArgb(249, 250, 251))
-        cab.ForeColor = If(AltoContraste, SystemColors.ControlText, Color.FromArgb(75, 85, 99))
+        cab.BackColor = If(AltoContraste, SystemColors.Control, Color.FromArgb(250, 250, 250))
+        cab.ForeColor = If(AltoContraste, SystemColors.ControlText, Color.FromArgb(82, 82, 91))
         cab.SelectionBackColor = cab.BackColor
         cab.SelectionForeColor = cab.ForeColor
         cab.Font = New Font("Segoe UI Semibold", 9.0F)
@@ -626,7 +664,7 @@ Public NotInheritable Class Tema
         fila.BackColor = Tarjeta
         fila.ForeColor = Texto
         fila.Font = New Font("Segoe UI", 9.5F)
-        fila.SelectionBackColor = If(AltoContraste, SystemColors.Highlight, Color.FromArgb(219, 234, 254))
+        fila.SelectionBackColor = If(AltoContraste, SystemColors.Highlight, Color.FromArgb(207, 250, 254))
         fila.SelectionForeColor = If(AltoContraste, SystemColors.HighlightText, Texto)
         fila.Padding = New Padding(6, 0, 6, 0)
         AddHandler g.Paint, AddressOf PintarVacia

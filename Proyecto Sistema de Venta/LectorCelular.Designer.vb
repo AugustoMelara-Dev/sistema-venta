@@ -46,7 +46,7 @@ Partial Class LectorCelular
         'label8
         '
         Me.label8.Font = New System.Drawing.Font("Segoe UI Semibold", 16!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.label8.ForeColor = System.Drawing.Color.FromArgb(CType(CType(17, Byte), Integer), CType(CType(24, Byte), Integer), CType(CType(39, Byte), Integer))
+        Me.label8.ForeColor = System.Drawing.Color.FromArgb(CType(CType(24, Byte), Integer), CType(CType(24, Byte), Integer), CType(CType(27, Byte), Integer))
         Me.label8.Location = New System.Drawing.Point(24, 16)
         Me.label8.Name = "label8"
         Me.label8.Size = New System.Drawing.Size(400, 34)
@@ -74,7 +74,7 @@ Partial Class LectorCelular
         'lblEstado
         '
         Me.lblEstado.Font = New System.Drawing.Font("Segoe UI Semibold", 10.5!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.lblEstado.ForeColor = System.Drawing.Color.FromArgb(CType(CType(17, Byte), Integer), CType(CType(24, Byte), Integer), CType(CType(39, Byte), Integer))
+        Me.lblEstado.ForeColor = System.Drawing.Color.FromArgb(CType(CType(24, Byte), Integer), CType(CType(24, Byte), Integer), CType(CType(27, Byte), Integer))
         Me.lblEstado.Location = New System.Drawing.Point(20, 16)
         Me.lblEstado.Name = "lblEstado"
         Me.lblEstado.Size = New System.Drawing.Size(360, 24)
@@ -101,8 +101,8 @@ Partial Class LectorCelular
         Me.btnDetener.Font = New System.Drawing.Font("Segoe UI Semibold", 9.5!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
         Me.btnDetener.UseVisualStyleBackColor = False
         Me.btnDetener.BackColor = System.Drawing.Color.White
-        Me.btnDetener.ForeColor = System.Drawing.Color.FromArgb(CType(CType(31, Byte), Integer), CType(CType(41, Byte), Integer), CType(CType(55, Byte), Integer))
-        Me.btnDetener.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(CType(CType(209, Byte), Integer), CType(CType(213, Byte), Integer), CType(CType(219, Byte), Integer))
+        Me.btnDetener.ForeColor = System.Drawing.Color.FromArgb(CType(CType(39, Byte), Integer), CType(CType(39, Byte), Integer), CType(CType(42, Byte), Integer))
+        Me.btnDetener.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(CType(CType(212, Byte), Integer), CType(CType(212, Byte), Integer), CType(CType(216, Byte), Integer))
         Me.btnDetener.Location = New System.Drawing.Point(204, 50)
         Me.btnDetener.Name = "btnDetener"
         Me.btnDetener.Size = New System.Drawing.Size(176, 40)
@@ -111,7 +111,7 @@ Partial Class LectorCelular
         '
         'lblIp
         '
-        Me.lblIp.ForeColor = System.Drawing.Color.FromArgb(CType(CType(75, Byte), Integer), CType(CType(85, Byte), Integer), CType(CType(99, Byte), Integer))
+        Me.lblIp.ForeColor = System.Drawing.Color.FromArgb(CType(CType(82, Byte), Integer), CType(CType(82, Byte), Integer), CType(CType(91, Byte), Integer))
         Me.lblIp.Location = New System.Drawing.Point(20, 104)
         Me.lblIp.Name = "lblIp"
         Me.lblIp.Size = New System.Drawing.Size(360, 18)
@@ -130,9 +130,9 @@ Partial Class LectorCelular
         '
         'lblQr
         '
-        Me.lblQr.ForeColor = System.Drawing.Color.FromArgb(CType(CType(90, Byte), Integer), CType(CType(98, Byte), Integer), CType(CType(112, Byte), Integer))
+        Me.lblQr.ForeColor = System.Drawing.Color.FromArgb(CType(CType(82, Byte), Integer), CType(CType(82, Byte), Integer), CType(CType(91, Byte), Integer))
         Me.lblQr.TextAlign = System.Drawing.ContentAlignment.MiddleCenter
-        Me.lblQr.BackColor = System.Drawing.Color.FromArgb(CType(CType(249, Byte), Integer), CType(CType(250, Byte), Integer), CType(CType(251, Byte), Integer))
+        Me.lblQr.BackColor = System.Drawing.Color.FromArgb(CType(CType(250, Byte), Integer), CType(CType(250, Byte), Integer), CType(CType(250, Byte), Integer))
         Me.lblQr.Location = New System.Drawing.Point(60, 164)
         Me.lblQr.Name = "lblQr"
         Me.lblQr.Size = New System.Drawing.Size(280, 280)
@@ -153,7 +153,7 @@ Partial Class LectorCelular
         '
         Me.txtUrl.Font = New System.Drawing.Font("Segoe UI", 10!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
         Me.txtUrl.ReadOnly = True
-        Me.txtUrl.BackColor = System.Drawing.Color.FromArgb(CType(CType(249, Byte), Integer), CType(CType(250, Byte), Integer), CType(CType(251, Byte), Integer))
+        Me.txtUrl.BackColor = System.Drawing.Color.FromArgb(CType(CType(250, Byte), Integer), CType(CType(250, Byte), Integer), CType(CType(250, Byte), Integer))
         Me.txtUrl.TabStop = False
         Me.txtUrl.Location = New System.Drawing.Point(20, 458)
         Me.txtUrl.Name = "txtUrl"
@@ -166,8 +166,8 @@ Partial Class LectorCelular
         Me.btnCopiar.Font = New System.Drawing.Font("Segoe UI Semibold", 9.5!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
         Me.btnCopiar.UseVisualStyleBackColor = False
         Me.btnCopiar.BackColor = System.Drawing.Color.White
-        Me.btnCopiar.ForeColor = System.Drawing.Color.FromArgb(CType(CType(31, Byte), Integer), CType(CType(41, Byte), Integer), CType(CType(55, Byte), Integer))
-        Me.btnCopiar.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(CType(CType(209, Byte), Integer), CType(CType(213, Byte), Integer), CType(CType(219, Byte), Integer))
+        Me.btnCopiar.ForeColor = System.Drawing.Color.FromArgb(CType(CType(39, Byte), Integer), CType(CType(39, Byte), Integer), CType(CType(42, Byte), Integer))
+        Me.btnCopiar.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(CType(CType(212, Byte), Integer), CType(CType(212, Byte), Integer), CType(CType(216, Byte), Integer))
         Me.btnCopiar.Location = New System.Drawing.Point(20, 492)
         Me.btnCopiar.Name = "btnCopiar"
         Me.btnCopiar.Size = New System.Drawing.Size(360, 34)
@@ -191,7 +191,7 @@ Partial Class LectorCelular
         'lblPasosTitulo
         '
         Me.lblPasosTitulo.Font = New System.Drawing.Font("Segoe UI Semibold", 10.5!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.lblPasosTitulo.ForeColor = System.Drawing.Color.FromArgb(CType(CType(17, Byte), Integer), CType(CType(24, Byte), Integer), CType(CType(39, Byte), Integer))
+        Me.lblPasosTitulo.ForeColor = System.Drawing.Color.FromArgb(CType(CType(24, Byte), Integer), CType(CType(24, Byte), Integer), CType(CType(27, Byte), Integer))
         Me.lblPasosTitulo.Location = New System.Drawing.Point(20, 16)
         Me.lblPasosTitulo.Name = "lblPasosTitulo"
         Me.lblPasosTitulo.Size = New System.Drawing.Size(600, 22)
@@ -201,7 +201,7 @@ Partial Class LectorCelular
         'lblPasos
         '
         Me.lblPasos.Anchor = CType(((System.Windows.Forms.AnchorStyles.Top Or System.Windows.Forms.AnchorStyles.Left) Or System.Windows.Forms.AnchorStyles.Right), System.Windows.Forms.AnchorStyles)
-        Me.lblPasos.ForeColor = System.Drawing.Color.FromArgb(CType(CType(75, Byte), Integer), CType(CType(85, Byte), Integer), CType(CType(99, Byte), Integer))
+        Me.lblPasos.ForeColor = System.Drawing.Color.FromArgb(CType(CType(82, Byte), Integer), CType(CType(82, Byte), Integer), CType(CType(91, Byte), Integer))
         Me.lblPasos.Location = New System.Drawing.Point(20, 46)
         Me.lblPasos.Name = "lblPasos"
         Me.lblPasos.Size = New System.Drawing.Size(616, 230)
@@ -211,7 +211,7 @@ Partial Class LectorCelular
         'lblRegistro
         '
         Me.lblRegistro.Font = New System.Drawing.Font("Segoe UI Semibold", 10.5!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.lblRegistro.ForeColor = System.Drawing.Color.FromArgb(CType(CType(17, Byte), Integer), CType(CType(24, Byte), Integer), CType(CType(39, Byte), Integer))
+        Me.lblRegistro.ForeColor = System.Drawing.Color.FromArgb(CType(CType(24, Byte), Integer), CType(CType(24, Byte), Integer), CType(CType(27, Byte), Integer))
         Me.lblRegistro.Location = New System.Drawing.Point(20, 286)
         Me.lblRegistro.Name = "lblRegistro"
         Me.lblRegistro.Size = New System.Drawing.Size(300, 22)
@@ -234,13 +234,13 @@ Partial Class LectorCelular
         '
         Me.AutoScaleDimensions = New System.Drawing.SizeF(96.0!, 96.0!)
         Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi
-        Me.BackColor = System.Drawing.Color.FromArgb(CType(CType(243, Byte), Integer), CType(CType(244, Byte), Integer), CType(CType(246, Byte), Integer))
+        Me.BackColor = System.Drawing.Color.FromArgb(CType(CType(244, Byte), Integer), CType(CType(244, Byte), Integer), CType(CType(245, Byte), Integer))
         Me.ClientSize = New System.Drawing.Size(1120, 650)
         Me.Controls.Add(Me.label8)
         Me.Controls.Add(Me.PanelIzq)
         Me.Controls.Add(Me.PanelDer)
         Me.Font = New System.Drawing.Font("Segoe UI", 9!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.ForeColor = System.Drawing.Color.FromArgb(CType(CType(17, Byte), Integer), CType(CType(24, Byte), Integer), CType(CType(39, Byte), Integer))
+        Me.ForeColor = System.Drawing.Color.FromArgb(CType(CType(24, Byte), Integer), CType(CType(24, Byte), Integer), CType(CType(27, Byte), Integer))
         Me.Name = "LectorCelular"
         Me.Text = "Lector con celular"
         Me.PanelIzq.ResumeLayout(False)

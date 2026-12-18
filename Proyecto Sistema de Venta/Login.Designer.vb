@@ -41,7 +41,7 @@ Partial Class Login
         '
         Me.PanelMarca.Controls.Add(Me.lblMarca)
         Me.PanelMarca.Controls.Add(Me.lblLema)
-        Me.PanelMarca.BackColor = System.Drawing.Color.FromArgb(CType(CType(37, Byte), Integer), CType(CType(99, Byte), Integer), CType(CType(235, Byte), Integer))
+        Me.PanelMarca.BackColor = System.Drawing.Color.FromArgb(CType(CType(14, Byte), Integer), CType(CType(116, Byte), Integer), CType(CType(144, Byte), Integer))
         Me.PanelMarca.Location = New System.Drawing.Point(0, 0)
         Me.PanelMarca.Name = "PanelMarca"
         Me.PanelMarca.Size = New System.Drawing.Size(320, 440)
@@ -70,7 +70,7 @@ Partial Class Login
         'lblTitulo
         '
         Me.lblTitulo.Font = New System.Drawing.Font("Segoe UI Semibold", 16!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.lblTitulo.ForeColor = System.Drawing.Color.FromArgb(CType(CType(17, Byte), Integer), CType(CType(24, Byte), Integer), CType(CType(39, Byte), Integer))
+        Me.lblTitulo.ForeColor = System.Drawing.Color.FromArgb(CType(CType(24, Byte), Integer), CType(CType(24, Byte), Integer), CType(CType(27, Byte), Integer))
         Me.lblTitulo.Location = New System.Drawing.Point(372, 62)
         Me.lblTitulo.Name = "lblTitulo"
         Me.lblTitulo.Size = New System.Drawing.Size(340, 36)
@@ -79,7 +79,7 @@ Partial Class Login
         '
         'lblSub
         '
-        Me.lblSub.ForeColor = System.Drawing.Color.FromArgb(CType(CType(90, Byte), Integer), CType(CType(98, Byte), Integer), CType(CType(112, Byte), Integer))
+        Me.lblSub.ForeColor = System.Drawing.Color.FromArgb(CType(CType(82, Byte), Integer), CType(CType(82, Byte), Integer), CType(CType(91, Byte), Integer))
         Me.lblSub.Location = New System.Drawing.Point(374, 100)
         Me.lblSub.Name = "lblSub"
         Me.lblSub.Size = New System.Drawing.Size(340, 20)
@@ -88,7 +88,7 @@ Partial Class Login
         '
         'Label2
         '
-        Me.Label2.ForeColor = System.Drawing.Color.FromArgb(CType(CType(75, Byte), Integer), CType(CType(85, Byte), Integer), CType(CType(99, Byte), Integer))
+        Me.Label2.ForeColor = System.Drawing.Color.FromArgb(CType(CType(82, Byte), Integer), CType(CType(82, Byte), Integer), CType(CType(91, Byte), Integer))
         Me.Label2.Location = New System.Drawing.Point(374, 146)
         Me.Label2.Name = "Label2"
         Me.Label2.Size = New System.Drawing.Size(200, 18)
@@ -106,7 +106,7 @@ Partial Class Login
         '
         'Label3
         '
-        Me.Label3.ForeColor = System.Drawing.Color.FromArgb(CType(CType(75, Byte), Integer), CType(CType(85, Byte), Integer), CType(CType(99, Byte), Integer))
+        Me.Label3.ForeColor = System.Drawing.Color.FromArgb(CType(CType(82, Byte), Integer), CType(CType(82, Byte), Integer), CType(CType(91, Byte), Integer))
         Me.Label3.Location = New System.Drawing.Point(374, 214)
         Me.Label3.Name = "Label3"
         Me.Label3.Size = New System.Drawing.Size(200, 18)
@@ -128,7 +128,7 @@ Partial Class Login
         Me.BtnIngresar.FlatStyle = System.Windows.Forms.FlatStyle.Flat
         Me.BtnIngresar.Font = New System.Drawing.Font("Segoe UI Semibold", 9.5!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
         Me.BtnIngresar.UseVisualStyleBackColor = False
-        Me.BtnIngresar.BackColor = System.Drawing.Color.FromArgb(CType(CType(37, Byte), Integer), CType(CType(99, Byte), Integer), CType(CType(235, Byte), Integer))
+        Me.BtnIngresar.BackColor = System.Drawing.Color.FromArgb(CType(CType(14, Byte), Integer), CType(CType(116, Byte), Integer), CType(CType(144, Byte), Integer))
         Me.BtnIngresar.ForeColor = System.Drawing.Color.White
         Me.BtnIngresar.FlatAppearance.BorderSize = 0
         Me.BtnIngresar.Location = New System.Drawing.Point(374, 292)
@@ -151,8 +151,8 @@ Partial Class Login
         Me.btnConexion.Font = New System.Drawing.Font("Segoe UI Semibold", 9.5!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
         Me.btnConexion.UseVisualStyleBackColor = False
         Me.btnConexion.BackColor = System.Drawing.Color.White
-        Me.btnConexion.ForeColor = System.Drawing.Color.FromArgb(CType(CType(31, Byte), Integer), CType(CType(41, Byte), Integer), CType(CType(55, Byte), Integer))
-        Me.btnConexion.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(CType(CType(209, Byte), Integer), CType(CType(213, Byte), Integer), CType(CType(219, Byte), Integer))
+        Me.btnConexion.ForeColor = System.Drawing.Color.FromArgb(CType(CType(39, Byte), Integer), CType(CType(39, Byte), Integer), CType(CType(42, Byte), Integer))
+        Me.btnConexion.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(CType(CType(212, Byte), Integer), CType(CType(212, Byte), Integer), CType(CType(216, Byte), Integer))
         Me.btnConexion.Location = New System.Drawing.Point(374, 390)
         Me.btnConexion.Name = "btnConexion"
         Me.btnConexion.Size = New System.Drawing.Size(170, 30)
@@ -163,7 +163,7 @@ Partial Class Login
         '
         Me.AutoScaleDimensions = New System.Drawing.SizeF(96.0!, 96.0!)
         Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi
-        Me.BackColor = System.Drawing.Color.FromArgb(CType(CType(243, Byte), Integer), CType(CType(244, Byte), Integer), CType(CType(246, Byte), Integer))
+        Me.BackColor = System.Drawing.Color.FromArgb(CType(CType(244, Byte), Integer), CType(CType(244, Byte), Integer), CType(CType(245, Byte), Integer))
         Me.ClientSize = New System.Drawing.Size(760, 440)
         Me.Controls.Add(Me.PanelMarca)
         Me.Controls.Add(Me.lblTitulo)
@@ -176,7 +176,7 @@ Partial Class Login
         Me.Controls.Add(Me.lblEstado)
         Me.Controls.Add(Me.btnConexion)
         Me.Font = New System.Drawing.Font("Segoe UI", 9!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.ForeColor = System.Drawing.Color.FromArgb(CType(CType(17, Byte), Integer), CType(CType(24, Byte), Integer), CType(CType(39, Byte), Integer))
+        Me.ForeColor = System.Drawing.Color.FromArgb(CType(CType(24, Byte), Integer), CType(CType(24, Byte), Integer), CType(CType(27, Byte), Integer))
         Me.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedSingle
         Me.MaximizeBox = False
         Me.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen

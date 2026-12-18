@@ -257,7 +257,7 @@ Public Class PantallaMesas
             Dim minutos As Integer = CInt(Math.Max(0, (DateTime.Now - Convert.ToDateTime(f("abierta"))).TotalMinutes))
             texto &= vbCrLf & ImpresorTicket.Dinero(Convert.ToDecimal(f("total"))) & vbCrLf & minutos & " min · " & Convert.ToString(f("mesero"))
             If Convert.ToInt32(f("sin_enviar")) > 0 Then texto &= vbCrLf & "Sin mandar a preparar"
-            b.BackColor = If(Convert.ToInt32(f("sin_enviar")) > 0, Color.FromArgb(255, 237, 213), Color.FromArgb(219, 234, 254))
+            b.BackColor = If(Convert.ToInt32(f("sin_enviar")) > 0, Color.FromArgb(255, 237, 213), Color.FromArgb(207, 250, 254))
             b.ForeColor = Tema.Texto
             b.FlatAppearance.BorderColor = Tema.Acento
         Else

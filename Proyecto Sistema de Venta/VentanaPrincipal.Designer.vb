@@ -48,7 +48,7 @@ Partial Class VentanaPrincipal
         '
         'PanelContenedor
         '
-        Me.PanelContenedor.BackColor = System.Drawing.Color.FromArgb(CType(CType(243, Byte), Integer), CType(CType(244, Byte), Integer), CType(CType(246, Byte), Integer))
+        Me.PanelContenedor.BackColor = System.Drawing.Color.FromArgb(CType(CType(244, Byte), Integer), CType(CType(244, Byte), Integer), CType(CType(245, Byte), Integer))
         Me.PanelContenedor.Dock = System.Windows.Forms.DockStyle.Fill
         Me.PanelContenedor.Location = New System.Drawing.Point(220, 0)
         Me.PanelContenedor.Name = "PanelContenedor"
@@ -67,7 +67,7 @@ Partial Class VentanaPrincipal
         '
         'lblEstado
         '
-        Me.lblEstado.ForeColor = System.Drawing.Color.FromArgb(CType(CType(90, Byte), Integer), CType(CType(98, Byte), Integer), CType(CType(112, Byte), Integer))
+        Me.lblEstado.ForeColor = System.Drawing.Color.FromArgb(CType(CType(82, Byte), Integer), CType(CType(82, Byte), Integer), CType(CType(91, Byte), Integer))
         Me.lblEstado.Dock = System.Windows.Forms.DockStyle.Fill
         Me.lblEstado.TextAlign = System.Drawing.ContentAlignment.MiddleLeft
         Me.lblEstado.Padding = New System.Windows.Forms.Padding(16, 0, 0, 0)
@@ -93,7 +93,7 @@ Partial Class VentanaPrincipal
         Me.PanelMenu.Controls.Add(Me.lblUsuario)
         Me.PanelMenu.Controls.Add(Me.lblRol)
         Me.PanelMenu.Controls.Add(Me.btnCerrarSesion)
-        Me.PanelMenu.BackColor = System.Drawing.Color.FromArgb(CType(CType(17, Byte), Integer), CType(CType(24, Byte), Integer), CType(CType(39, Byte), Integer))
+        Me.PanelMenu.BackColor = System.Drawing.Color.FromArgb(CType(CType(11, Byte), Integer), CType(CType(11, Byte), Integer), CType(CType(13, Byte), Integer))
         Me.PanelMenu.Dock = System.Windows.Forms.DockStyle.Left
         Me.PanelMenu.Location = New System.Drawing.Point(0, 0)
         Me.PanelMenu.Name = "PanelMenu"
@@ -112,7 +112,7 @@ Partial Class VentanaPrincipal
         '
         'lblSub
         '
-        Me.lblSub.ForeColor = System.Drawing.Color.FromArgb(CType(CType(156, Byte), Integer), CType(CType(163, Byte), Integer), CType(CType(175, Byte), Integer))
+        Me.lblSub.ForeColor = System.Drawing.Color.FromArgb(CType(CType(161, Byte), Integer), CType(CType(161, Byte), Integer), CType(CType(170, Byte), Integer))
         Me.lblSub.Location = New System.Drawing.Point(21, 52)
         Me.lblSub.Name = "lblSub"
         Me.lblSub.Size = New System.Drawing.Size(190, 18)
@@ -124,8 +124,8 @@ Partial Class VentanaPrincipal
         Me.btnVentas.FlatStyle = System.Windows.Forms.FlatStyle.Flat
         Me.btnVentas.Font = New System.Drawing.Font("Segoe UI", 10!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
         Me.btnVentas.UseVisualStyleBackColor = False
-        Me.btnVentas.BackColor = System.Drawing.Color.FromArgb(CType(CType(17, Byte), Integer), CType(CType(24, Byte), Integer), CType(CType(39, Byte), Integer))
-        Me.btnVentas.ForeColor = System.Drawing.Color.FromArgb(CType(CType(209, Byte), Integer), CType(CType(213, Byte), Integer), CType(CType(219, Byte), Integer))
+        Me.btnVentas.BackColor = System.Drawing.Color.FromArgb(CType(CType(11, Byte), Integer), CType(CType(11, Byte), Integer), CType(CType(13, Byte), Integer))
+        Me.btnVentas.ForeColor = System.Drawing.Color.FromArgb(CType(CType(212, Byte), Integer), CType(CType(212, Byte), Integer), CType(CType(216, Byte), Integer))
         Me.btnVentas.FlatAppearance.BorderSize = 0
         Me.btnVentas.TextAlign = System.Drawing.ContentAlignment.MiddleLeft
         Me.btnVentas.Padding = New System.Windows.Forms.Padding(14, 0, 0, 0)
@@ -140,8 +140,8 @@ Partial Class VentanaPrincipal
         Me.btnProductos.FlatStyle = System.Windows.Forms.FlatStyle.Flat
         Me.btnProductos.Font = New System.Drawing.Font("Segoe UI", 10!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
         Me.btnProductos.UseVisualStyleBackColor = False
-        Me.btnProductos.BackColor = System.Drawing.Color.FromArgb(CType(CType(17, Byte), Integer), CType(CType(24, Byte), Integer), CType(CType(39, Byte), Integer))
-        Me.btnProductos.ForeColor = System.Drawing.Color.FromArgb(CType(CType(209, Byte), Integer), CType(CType(213, Byte), Integer), CType(CType(219, Byte), Integer))
+        Me.btnProductos.BackColor = System.Drawing.Color.FromArgb(CType(CType(11, Byte), Integer), CType(CType(11, Byte), Integer), CType(CType(13, Byte), Integer))
+        Me.btnProductos.ForeColor = System.Drawing.Color.FromArgb(CType(CType(212, Byte), Integer), CType(CType(212, Byte), Integer), CType(CType(216, Byte), Integer))
         Me.btnProductos.FlatAppearance.BorderSize = 0
         Me.btnProductos.TextAlign = System.Drawing.ContentAlignment.MiddleLeft
         Me.btnProductos.Padding = New System.Windows.Forms.Padding(14, 0, 0, 0)
@@ -156,8 +156,8 @@ Partial Class VentanaPrincipal
         Me.btnClientes.FlatStyle = System.Windows.Forms.FlatStyle.Flat
         Me.btnClientes.Font = New System.Drawing.Font("Segoe UI", 10!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
         Me.btnClientes.UseVisualStyleBackColor = False
-        Me.btnClientes.BackColor = System.Drawing.Color.FromArgb(CType(CType(17, Byte), Integer), CType(CType(24, Byte), Integer), CType(CType(39, Byte), Integer))
-        Me.btnClientes.ForeColor = System.Drawing.Color.FromArgb(CType(CType(209, Byte), Integer), CType(CType(213, Byte), Integer), CType(CType(219, Byte), Integer))
+        Me.btnClientes.BackColor = System.Drawing.Color.FromArgb(CType(CType(11, Byte), Integer), CType(CType(11, Byte), Integer), CType(CType(13, Byte), Integer))
+        Me.btnClientes.ForeColor = System.Drawing.Color.FromArgb(CType(CType(212, Byte), Integer), CType(CType(212, Byte), Integer), CType(CType(216, Byte), Integer))
         Me.btnClientes.FlatAppearance.BorderSize = 0
         Me.btnClientes.TextAlign = System.Drawing.ContentAlignment.MiddleLeft
         Me.btnClientes.Padding = New System.Windows.Forms.Padding(14, 0, 0, 0)
@@ -172,8 +172,8 @@ Partial Class VentanaPrincipal
         Me.btnCategorias.FlatStyle = System.Windows.Forms.FlatStyle.Flat
         Me.btnCategorias.Font = New System.Drawing.Font("Segoe UI", 10!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
         Me.btnCategorias.UseVisualStyleBackColor = False
-        Me.btnCategorias.BackColor = System.Drawing.Color.FromArgb(CType(CType(17, Byte), Integer), CType(CType(24, Byte), Integer), CType(CType(39, Byte), Integer))
-        Me.btnCategorias.ForeColor = System.Drawing.Color.FromArgb(CType(CType(209, Byte), Integer), CType(CType(213, Byte), Integer), CType(CType(219, Byte), Integer))
+        Me.btnCategorias.BackColor = System.Drawing.Color.FromArgb(CType(CType(11, Byte), Integer), CType(CType(11, Byte), Integer), CType(CType(13, Byte), Integer))
+        Me.btnCategorias.ForeColor = System.Drawing.Color.FromArgb(CType(CType(212, Byte), Integer), CType(CType(212, Byte), Integer), CType(CType(216, Byte), Integer))
         Me.btnCategorias.FlatAppearance.BorderSize = 0
         Me.btnCategorias.TextAlign = System.Drawing.ContentAlignment.MiddleLeft
         Me.btnCategorias.Padding = New System.Windows.Forms.Padding(14, 0, 0, 0)
@@ -188,8 +188,8 @@ Partial Class VentanaPrincipal
         Me.btnLista.FlatStyle = System.Windows.Forms.FlatStyle.Flat
         Me.btnLista.Font = New System.Drawing.Font("Segoe UI", 10!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
         Me.btnLista.UseVisualStyleBackColor = False
-        Me.btnLista.BackColor = System.Drawing.Color.FromArgb(CType(CType(17, Byte), Integer), CType(CType(24, Byte), Integer), CType(CType(39, Byte), Integer))
-        Me.btnLista.ForeColor = System.Drawing.Color.FromArgb(CType(CType(209, Byte), Integer), CType(CType(213, Byte), Integer), CType(CType(219, Byte), Integer))
+        Me.btnLista.BackColor = System.Drawing.Color.FromArgb(CType(CType(11, Byte), Integer), CType(CType(11, Byte), Integer), CType(CType(13, Byte), Integer))
+        Me.btnLista.ForeColor = System.Drawing.Color.FromArgb(CType(CType(212, Byte), Integer), CType(CType(212, Byte), Integer), CType(CType(216, Byte), Integer))
         Me.btnLista.FlatAppearance.BorderSize = 0
         Me.btnLista.TextAlign = System.Drawing.ContentAlignment.MiddleLeft
         Me.btnLista.Padding = New System.Windows.Forms.Padding(14, 0, 0, 0)
@@ -204,8 +204,8 @@ Partial Class VentanaPrincipal
         Me.btnLector.FlatStyle = System.Windows.Forms.FlatStyle.Flat
         Me.btnLector.Font = New System.Drawing.Font("Segoe UI", 10!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
         Me.btnLector.UseVisualStyleBackColor = False
-        Me.btnLector.BackColor = System.Drawing.Color.FromArgb(CType(CType(17, Byte), Integer), CType(CType(24, Byte), Integer), CType(CType(39, Byte), Integer))
-        Me.btnLector.ForeColor = System.Drawing.Color.FromArgb(CType(CType(209, Byte), Integer), CType(CType(213, Byte), Integer), CType(CType(219, Byte), Integer))
+        Me.btnLector.BackColor = System.Drawing.Color.FromArgb(CType(CType(11, Byte), Integer), CType(CType(11, Byte), Integer), CType(CType(13, Byte), Integer))
+        Me.btnLector.ForeColor = System.Drawing.Color.FromArgb(CType(CType(212, Byte), Integer), CType(CType(212, Byte), Integer), CType(CType(216, Byte), Integer))
         Me.btnLector.FlatAppearance.BorderSize = 0
         Me.btnLector.TextAlign = System.Drawing.ContentAlignment.MiddleLeft
         Me.btnLector.Padding = New System.Windows.Forms.Padding(14, 0, 0, 0)
@@ -218,7 +218,7 @@ Partial Class VentanaPrincipal
         'lblAdmin
         '
         Me.lblAdmin.Font = New System.Drawing.Font("Segoe UI Semibold", 7.5!)
-        Me.lblAdmin.ForeColor = System.Drawing.Color.FromArgb(CType(CType(156, Byte), Integer), CType(CType(163, Byte), Integer), CType(CType(175, Byte), Integer))
+        Me.lblAdmin.ForeColor = System.Drawing.Color.FromArgb(CType(CType(161, Byte), Integer), CType(CType(161, Byte), Integer), CType(CType(170, Byte), Integer))
         Me.lblAdmin.Location = New System.Drawing.Point(24, 374)
         Me.lblAdmin.Name = "lblAdmin"
         Me.lblAdmin.Size = New System.Drawing.Size(180, 16)
@@ -230,8 +230,8 @@ Partial Class VentanaPrincipal
         Me.btnReportes.FlatStyle = System.Windows.Forms.FlatStyle.Flat
         Me.btnReportes.Font = New System.Drawing.Font("Segoe UI", 10!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
         Me.btnReportes.UseVisualStyleBackColor = False
-        Me.btnReportes.BackColor = System.Drawing.Color.FromArgb(CType(CType(17, Byte), Integer), CType(CType(24, Byte), Integer), CType(CType(39, Byte), Integer))
-        Me.btnReportes.ForeColor = System.Drawing.Color.FromArgb(CType(CType(209, Byte), Integer), CType(CType(213, Byte), Integer), CType(CType(219, Byte), Integer))
+        Me.btnReportes.BackColor = System.Drawing.Color.FromArgb(CType(CType(11, Byte), Integer), CType(CType(11, Byte), Integer), CType(CType(13, Byte), Integer))
+        Me.btnReportes.ForeColor = System.Drawing.Color.FromArgb(CType(CType(212, Byte), Integer), CType(CType(212, Byte), Integer), CType(CType(216, Byte), Integer))
         Me.btnReportes.FlatAppearance.BorderSize = 0
         Me.btnReportes.TextAlign = System.Drawing.ContentAlignment.MiddleLeft
         Me.btnReportes.Padding = New System.Windows.Forms.Padding(14, 0, 0, 0)
@@ -246,8 +246,8 @@ Partial Class VentanaPrincipal
         Me.btnUsuarios.FlatStyle = System.Windows.Forms.FlatStyle.Flat
         Me.btnUsuarios.Font = New System.Drawing.Font("Segoe UI", 10!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
         Me.btnUsuarios.UseVisualStyleBackColor = False
-        Me.btnUsuarios.BackColor = System.Drawing.Color.FromArgb(CType(CType(17, Byte), Integer), CType(CType(24, Byte), Integer), CType(CType(39, Byte), Integer))
-        Me.btnUsuarios.ForeColor = System.Drawing.Color.FromArgb(CType(CType(209, Byte), Integer), CType(CType(213, Byte), Integer), CType(CType(219, Byte), Integer))
+        Me.btnUsuarios.BackColor = System.Drawing.Color.FromArgb(CType(CType(11, Byte), Integer), CType(CType(11, Byte), Integer), CType(CType(13, Byte), Integer))
+        Me.btnUsuarios.ForeColor = System.Drawing.Color.FromArgb(CType(CType(212, Byte), Integer), CType(CType(212, Byte), Integer), CType(CType(216, Byte), Integer))
         Me.btnUsuarios.FlatAppearance.BorderSize = 0
         Me.btnUsuarios.TextAlign = System.Drawing.ContentAlignment.MiddleLeft
         Me.btnUsuarios.Padding = New System.Windows.Forms.Padding(14, 0, 0, 0)
@@ -262,8 +262,8 @@ Partial Class VentanaPrincipal
         Me.btnConfig.FlatStyle = System.Windows.Forms.FlatStyle.Flat
         Me.btnConfig.Font = New System.Drawing.Font("Segoe UI", 10!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
         Me.btnConfig.UseVisualStyleBackColor = False
-        Me.btnConfig.BackColor = System.Drawing.Color.FromArgb(CType(CType(17, Byte), Integer), CType(CType(24, Byte), Integer), CType(CType(39, Byte), Integer))
-        Me.btnConfig.ForeColor = System.Drawing.Color.FromArgb(CType(CType(209, Byte), Integer), CType(CType(213, Byte), Integer), CType(CType(219, Byte), Integer))
+        Me.btnConfig.BackColor = System.Drawing.Color.FromArgb(CType(CType(11, Byte), Integer), CType(CType(11, Byte), Integer), CType(CType(13, Byte), Integer))
+        Me.btnConfig.ForeColor = System.Drawing.Color.FromArgb(CType(CType(212, Byte), Integer), CType(CType(212, Byte), Integer), CType(CType(216, Byte), Integer))
         Me.btnConfig.FlatAppearance.BorderSize = 0
         Me.btnConfig.TextAlign = System.Drawing.ContentAlignment.MiddleLeft
         Me.btnConfig.Padding = New System.Windows.Forms.Padding(14, 0, 0, 0)
@@ -287,7 +287,7 @@ Partial Class VentanaPrincipal
         'lblRol
         '
         Me.lblRol.Anchor = CType((System.Windows.Forms.AnchorStyles.Bottom Or System.Windows.Forms.AnchorStyles.Left), System.Windows.Forms.AnchorStyles)
-        Me.lblRol.ForeColor = System.Drawing.Color.FromArgb(CType(CType(156, Byte), Integer), CType(CType(163, Byte), Integer), CType(CType(175, Byte), Integer))
+        Me.lblRol.ForeColor = System.Drawing.Color.FromArgb(CType(CType(161, Byte), Integer), CType(CType(161, Byte), Integer), CType(CType(170, Byte), Integer))
         Me.lblRol.Location = New System.Drawing.Point(24, 642)
         Me.lblRol.Name = "lblRol"
         Me.lblRol.Size = New System.Drawing.Size(186, 18)
@@ -300,8 +300,8 @@ Partial Class VentanaPrincipal
         Me.btnCerrarSesion.FlatStyle = System.Windows.Forms.FlatStyle.Flat
         Me.btnCerrarSesion.Font = New System.Drawing.Font("Segoe UI", 10!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
         Me.btnCerrarSesion.UseVisualStyleBackColor = False
-        Me.btnCerrarSesion.BackColor = System.Drawing.Color.FromArgb(CType(CType(17, Byte), Integer), CType(CType(24, Byte), Integer), CType(CType(39, Byte), Integer))
-        Me.btnCerrarSesion.ForeColor = System.Drawing.Color.FromArgb(CType(CType(209, Byte), Integer), CType(CType(213, Byte), Integer), CType(CType(219, Byte), Integer))
+        Me.btnCerrarSesion.BackColor = System.Drawing.Color.FromArgb(CType(CType(11, Byte), Integer), CType(CType(11, Byte), Integer), CType(CType(13, Byte), Integer))
+        Me.btnCerrarSesion.ForeColor = System.Drawing.Color.FromArgb(CType(CType(212, Byte), Integer), CType(CType(212, Byte), Integer), CType(CType(216, Byte), Integer))
         Me.btnCerrarSesion.FlatAppearance.BorderSize = 0
         Me.btnCerrarSesion.TextAlign = System.Drawing.ContentAlignment.MiddleLeft
         Me.btnCerrarSesion.Padding = New System.Windows.Forms.Padding(14, 0, 0, 0)
@@ -315,13 +315,13 @@ Partial Class VentanaPrincipal
         '
         Me.AutoScaleDimensions = New System.Drawing.SizeF(96.0!, 96.0!)
         Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi
-        Me.BackColor = System.Drawing.Color.FromArgb(CType(CType(243, Byte), Integer), CType(CType(244, Byte), Integer), CType(CType(246, Byte), Integer))
+        Me.BackColor = System.Drawing.Color.FromArgb(CType(CType(244, Byte), Integer), CType(CType(244, Byte), Integer), CType(CType(245, Byte), Integer))
         Me.ClientSize = New System.Drawing.Size(1280, 720)
         Me.Controls.Add(Me.PanelContenedor)
         Me.Controls.Add(Me.PanelEstado)
         Me.Controls.Add(Me.PanelMenu)
         Me.Font = New System.Drawing.Font("Segoe UI", 9!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.ForeColor = System.Drawing.Color.FromArgb(CType(CType(17, Byte), Integer), CType(CType(24, Byte), Integer), CType(CType(39, Byte), Integer))
+        Me.ForeColor = System.Drawing.Color.FromArgb(CType(CType(24, Byte), Integer), CType(CType(24, Byte), Integer), CType(CType(27, Byte), Integer))
         Me.MinimumSize = New System.Drawing.Size(1120, 680)
         Me.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen
         Me.WindowState = System.Windows.Forms.FormWindowState.Maximized

@@ -5,8 +5,8 @@
 ''' </summary>
 Public Module Ui
 
-    Public ReadOnly TextoBoton As Color = Color.FromArgb(31, 41, 55)
-    Public ReadOnly BordeBoton As Color = Color.FromArgb(209, 213, 219)
+    Public ReadOnly TextoBoton As Color = Color.FromArgb(39, 39, 42)
+    Public ReadOnly BordeBoton As Color = Color.FromArgb(212, 212, 216)
 
     Public Enum EstiloBoton
         Primario

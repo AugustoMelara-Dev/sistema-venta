@@ -584,7 +584,7 @@ Public Class PuntoDeVenta
         For i As Integer = 0 To Cuantos - 1
             Dim b As New Button() With {.FlatStyle = FlatStyle.Flat, .UseVisualStyleBackColor = False, .TabStop = False,
                                         .Font = New Font("Segoe UI", 8.5F), .BackColor = Color.White, .Visible = False}
-            b.FlatAppearance.BorderColor = Color.FromArgb(209, 213, 219)
+            b.FlatAppearance.BorderColor = Color.FromArgb(212, 212, 216)
             b.SetBounds(btnCobrar.Left + i * (ancho + px(4)), arriba, ancho, px(26))
             AddHandler b.Click, Sub(snd As Object, ev As EventArgs)
                                     Dim monto As Decimal = CDec(DirectCast(snd, Button).Tag)
@@ -664,8 +664,8 @@ Public Class PuntoDeVenta
             Tema.MarcarElegido(b, activo)
             If Tema.AltoContraste Then Continue For
             b.BackColor = If(activo, Tema.Acento, Color.White)
-            b.ForeColor = If(activo, Color.White, Color.FromArgb(31, 41, 55))
-            b.FlatAppearance.BorderColor = Color.FromArgb(209, 213, 219)
+            b.ForeColor = If(activo, Color.White, Color.FromArgb(39, 39, 42))
+            b.FlatAppearance.BorderColor = Color.FromArgb(212, 212, 216)
             b.FlatAppearance.BorderSize = If(activo, 0, 1)
             b.Invalidate()
         Next

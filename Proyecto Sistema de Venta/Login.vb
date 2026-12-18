@@ -13,6 +13,7 @@ Public Class Login
 
     Private Sub Login_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         lblMarca.Text = AppConfig.NegocioNombre
+        PonerMarca()
         AlinearAviso()
         Tema.Aplicar(Me)
         Ui.EncajarTexto(lblMarca, 9.0F)
@@ -36,6 +37,17 @@ Public Class Login
         Olvido.SetBounds(BtnIngresar.Right - tam.Width, btnConexion.Top + (btnConexion.Height - tam.Height) \ 2, tam.Width, tam.Height)
     End Sub
 
+    ''' <summary>El panel de la izquierda con el negro de la marca y el logo encima del nombre del negocio.</summary>
+    Friend Sub PonerMarca()
+        PanelMarca.BackColor = Tema.Lateral
+        If PanelMarca.Controls.OfType(Of PictureBox)().Any() Then Return
+        Dim lado As Integer = CInt(Math.Round(72 * DeviceDpi / 96.0))
+        Dim logo As New PictureBox() With {.Image = Tema.Logo(lado), .SizeMode = PictureBoxSizeMode.AutoSize,
+                                           .BackColor = Color.Transparent, .AccessibleName = "Logo de Sistema de Venta"}
+        logo.Location = New Point(lblMarca.Left + 2, Math.Max(0, lblMarca.Top - lado - CInt(18 * DeviceDpi / 96.0)))
+        PanelMarca.Controls.Add(logo)
+    End Sub
+
     Private _altoAviso As Integer
     Private _dpiAviso As Integer
     Private _olvido As LinkLabel
@@ -46,7 +58,8 @@ Public Class Login
             If _olvido Is Nothing Then
                 _olvido = New LinkLabel() With {.Text = "¿Olvidó su contraseña?", .AutoSize = True, .TabIndex = btnConexion.TabIndex + 1,
                                                 .Font = btnConexion.Font, .LinkBehavior = LinkBehavior.HoverUnderline,
-                                                .AccessibleName = "Olvidé mi contraseña", .BackColor = Color.Transparent}
+                                                .AccessibleName = "Olvidé mi contraseña", .BackColor = Color.Transparent,
+                                                .LinkColor = Tema.Acento, .ActiveLinkColor = Tema.Acento, .VisitedLinkColor = Tema.Acento}
                 btnConexion.Parent.Controls.Add(_olvido)
                 AddHandler _olvido.LinkClicked, AddressOf Olvido_Click
             End If

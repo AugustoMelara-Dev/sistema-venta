@@ -186,7 +186,7 @@ Public Class VentanaPrincipal
             Tema.MarcarElegido(_botones(i), activo, "Pantalla actual")
             If Tema.AltoContraste Then Continue For
             _botones(i).BackColor = If(activo, Tema.Acento, Tema.Lateral)
-            _botones(i).ForeColor = If(activo, Color.White, Color.FromArgb(209, 213, 219))
+            _botones(i).ForeColor = If(activo, Color.White, Color.FromArgb(212, 212, 216))
             Tema.PonerIcono(_botones(i), _iconos(i))
         Next
         ActualizarEstado()
@@ -223,7 +223,7 @@ Public Class VentanaPrincipal
         _anchoMenu = PanelMenu.Width
         _relleno = btnVentas.Padding
         _btnPlegar = New Button() With {.FlatStyle = FlatStyle.Flat, .UseVisualStyleBackColor = False, .TabStop = True,
-                                        .BackColor = PanelMenu.BackColor, .ForeColor = Color.FromArgb(209, 213, 219),
+                                        .BackColor = PanelMenu.BackColor, .ForeColor = Color.FromArgb(212, 212, 216),
                                         .Font = New Font("Segoe UI Semibold", 11.0F), .Text = "«",
                                         .AccessibleName = "Plegar el menú", .Size = New Size(CInt(28 * esc), CInt(28 * esc))}
         _btnPlegar.FlatAppearance.BorderSize = 0

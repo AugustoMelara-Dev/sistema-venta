@@ -361,7 +361,7 @@ Public Class PantallaInicio
                     Dim alto As Single = If(maximo > 0, CSng(d.Value / maximo) * (area.Height - 4 * escala), 0)
                     Dim x As Single = area.Left + hueco * i + (hueco - anchoBarra) / 2
                     Dim barra As New RectangleF(x, area.Bottom - Math.Max(alto, 2 * escala), anchoBarra, Math.Max(alto, 2 * escala))
-                    Using b As New SolidBrush(If(esHoy, Tema.Acento, Color.FromArgb(147, 197, 253)))
+                    Using b As New SolidBrush(If(esHoy, Tema.Acento, Color.FromArgb(103, 232, 249)))
                         Using ruta As GraphicsPath = ArribaRedondeado(barra, Math.Min(5 * escala, anchoBarra / 2))
                             g.FillPath(b, ruta)
                         End Using
