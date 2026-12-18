@@ -289,24 +289,29 @@ Public Class PantallaInicio
             _grafico.AccessibleRole = AccessibleRole.Chart
             _grafico.AccessibleDescription = String.Join("; ", _dias.Select(Function(d) d.Key.ToString("dddd d") & ": " & ImpresorTicket.Dinero(d.Value)))
 
-            _gBajo.DataSource = BD.Consultar(
+            ' Cada tabla se configura quieta y se mide una sola vez.
+            Dim bajos As DataTable = BD.Consultar(
                 "SELECT codigo AS 'Código', descripcion AS 'Producto', stock AS 'Stock', stock_minimo AS 'Mínimo', " &
                 "CASE WHEN stock <= 0 THEN 'Agotado' WHEN stock <= stock_minimo THEN 'Bajo' ELSE 'Disponible' END AS 'Estado' FROM productos " &
                 "WHERE activo = 1 AND controla_stock = 1 AND stock <= stock_minimo ORDER BY stock, descripcion LIMIT 50")
-            Ui.ColumnasNumero(_gBajo, "Stock", "Mínimo")
-            If _gBajo.Columns.Contains("Producto") Then _gBajo.Columns("Producto").FillWeight = 220
-            ' Aquí basta el nombre: el código interno solo quita espacio.
-            If _gBajo.Columns.Contains("Código") Then _gBajo.Columns("Código").Visible = False
+            Tema.CargarGrilla(_gBajo, bajos, Sub()
+                                                 Ui.ColumnasNumero(_gBajo, "Stock", "Mínimo")
+                                                 If _gBajo.Columns.Contains("Producto") Then _gBajo.Columns("Producto").FillWeight = 220
+                                                 ' Aquí basta el nombre: el código interno solo quita espacio.
+                                                 If _gBajo.Columns.Contains("Código") Then _gBajo.Columns("Código").Visible = False
+                                             End Sub)
 
-            _gTop.DataSource = MasVendidos(New DateTime(DateTime.Today.Year, DateTime.Today.Month, 1))
-            Ui.ColumnasNumero(_gTop, "Unidades")
-            Ui.ColumnasDinero(_gTop, "Importe")
-            If _gTop.Columns.Contains("Producto") Then _gTop.Columns("Producto").FillWeight = 220
+            Tema.CargarGrilla(_gTop, MasVendidos(New DateTime(DateTime.Today.Year, DateTime.Today.Month, 1)),
+                              Sub()
+                                  Ui.ColumnasNumero(_gTop, "Unidades")
+                                  Ui.ColumnasDinero(_gTop, "Importe")
+                                  If _gTop.Columns.Contains("Producto") Then _gTop.Columns("Producto").FillWeight = 220
+                              End Sub)
 
-            _gUltimas.DataSource = BD.Consultar(
+            Dim ultimas As DataTable = BD.Consultar(
                 "SELECT id AS 'N°', DATE_FORMAT(fecha, '%H:%i') AS 'Hora', metodo_pago AS 'Pago', total AS 'Total', estado AS 'Estado' " &
                 "FROM ventas ORDER BY id DESC LIMIT 15")
-            Ui.ColumnasDinero(_gUltimas, "Total")
+            Tema.CargarGrilla(_gUltimas, ultimas, Sub() Ui.ColumnasDinero(_gUltimas, "Total"))
         Catch ex As Exception
             Util.Advertir(BD.MensajeError(ex), "Inicio")
         End Try

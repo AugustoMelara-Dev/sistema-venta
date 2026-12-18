@@ -146,6 +146,21 @@ Public Class VentanaPrincipal
     End Sub
 
     ''' <summary>Muestra una pantalla en el área de trabajo, libera la anterior y marca su botón en el menú.</summary>
+    ''' <summary>
+    ''' La pantalla que se deja se libera un momento después, cuando la nueva ya se pintó: liberar una
+    ''' pantalla con tablas tarda hasta 200 ms y el cajero no tiene por qué esperarlo.
+    ''' </summary>
+    Private Shared Sub DesecharDespues(anterior As Form)
+        anterior.Visible = False
+        Dim reloj As New Timer() With {.Interval = 150}
+        AddHandler reloj.Tick, Sub(s As Object, e As EventArgs)
+                                   reloj.Stop()
+                                   reloj.Dispose()
+                                   anterior.Dispose()
+                               End Sub
+        reloj.Start()
+    End Sub
+
     Private Sub Abrir(boton As Button, pantalla As Form)
         If Not PuedeDejarPantalla() Then
             pantalla.Dispose()
@@ -153,7 +168,7 @@ Public Class VentanaPrincipal
         End If
         If _actual IsNot Nothing Then
             PanelContenedor.Controls.Remove(_actual)
-            _actual.Dispose()
+            DesecharDespues(_actual)
         End If
         _actual = pantalla
         pantalla.TopLevel = False
