@@ -21,7 +21,7 @@ Para compilarlo desde el código, vea la [documentación técnica](arquitectura.
 4. La primera vez, el programa:
    - crea la base de datos `sistema_venta` con todas sus tablas;
    - si entró como `root`, crea un usuario propio de MySQL (`pos_app`) con permisos solo sobre esa base y pasa a usarlo. Vea [Seguridad](seguridad.md#usuario-propio-de-mysql).
-5. Aparece **Primer uso**: elija el nombre y la contraseña del administrador (mínimo 8 caracteres). No hay usuarios ni contraseñas de fábrica. Si marca **Cargar productos y clientes de ejemplo**, se cargan datos de demostración para probar; déjelo sin marcar en una tienda real.
+5. Aparece **Primer uso**: elija el nombre y la contraseña del administrador (mínimo 8 caracteres). No hay usuarios ni contraseñas de fábrica. Si marca **Cargar productos y clientes de ejemplo**, se cargan datos de demostración para probar; déjelo sin marcar en una tienda real. Si un día olvida esa contraseña, se restablece con **¿Olvidó su contraseña?** en la pantalla de entrada y el usuario del servidor de datos (`root`); guárdelo en un lugar seguro.
 6. Entre con ese usuario. En **Configuración**, escriba los datos del negocio y elija la impresora.
 7. En **Usuarios**, cree un usuario para cada empleado.
 8. En **Copias de seguridad → Cambiar carpeta**, elija dónde se guardan las copias (otro disco, una memoria USB o una carpeta de OneDrive o Google Drive).

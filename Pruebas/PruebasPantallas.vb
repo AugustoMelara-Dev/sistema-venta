@@ -589,6 +589,7 @@ Public Class PruebasPantallas
                                                 Dim n As String = "", k As String = "", ejemplos As Boolean
                                                 Ui.PedirPrimerAdministrador(Nothing, n, k, ejemplos)
                                             End Sub),
+            Par("RestablecerClave", Sub() Ui.RestablecerClave(Nothing, "admin")),
             Par("PedirSecreto", Sub() Ui.PedirSecreto(Nothing, "PIN del supervisor", "Escriba su PIN.", 8)),
             Par("PedirLote", Sub()
                                  Dim lote As String = "", vence As Date? = Nothing

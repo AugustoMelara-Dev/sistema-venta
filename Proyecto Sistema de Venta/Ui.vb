@@ -769,6 +769,106 @@ Public Module Ui
     End Function
 
     ''' <summary>
+    ''' Contraseña olvidada: el administrador elige una nueva y lo confirma con la cuenta que administra el
+    ''' servidor de datos (la de MySQL o MariaDB, no la del programa). Devuelve el usuario restablecido, o
+    ''' Nothing si se cancela.
+    ''' </summary>
+    Public Function RestablecerClave(propietario As IWin32Window, usuarioSugerido As String) As String
+        Using f As New Form()
+            f.SuspendLayout()
+            f.Text = "Restablecer la contraseña"
+            f.FormBorderStyle = FormBorderStyle.FixedDialog
+            f.MaximizeBox = False : f.MinimizeBox = False : f.ShowIcon = False : f.ShowInTaskbar = False
+            f.StartPosition = FormStartPosition.CenterParent
+            f.BackColor = Color.White
+            f.Font = New Font("Segoe UI", 10.0F)
+            f.ClientSize = New Size(460, 560)
+            f.Padding = New Padding(20, 16, 20, 16)
+
+            Dim lbl As Label = Etiqueta("Si olvidó la contraseña del administrador, elija una nueva. Para confirmar que es el dueño, " &
+                                        "escriba el usuario y la contraseña del servidor de datos (MySQL o MariaDB). Con XAMPP " &
+                                        "suele ser root y sin contraseña, en la computadora donde está instalado.", False, 9.5F)
+            lbl.Dock = DockStyle.Top : lbl.Height = 92
+            Dim lblN As Label = Etiqueta("Usuario administrador", True, 9.0F)
+            lblN.Dock = DockStyle.Top : lblN.Height = 26 : lblN.TextAlign = ContentAlignment.BottomLeft
+            Dim txtN As New TextBox() With {.Dock = DockStyle.Top, .MaxLength = 80, .Text = If(usuarioSugerido, ""), .AccessibleName = "Usuario administrador"}
+            Dim lbl1 As Label = Etiqueta("Contraseña nueva (mínimo " & Seguridad.LargoMinimoClave & " caracteres)", True, 9.0F)
+            lbl1.Dock = DockStyle.Top : lbl1.Height = 30 : lbl1.TextAlign = ContentAlignment.BottomLeft
+            Dim txt1 As New TextBox() With {.Dock = DockStyle.Top, .UseSystemPasswordChar = True, .MaxLength = 100, .AccessibleName = "Contraseña nueva"}
+            Dim lbl2 As Label = Etiqueta("Repita la contraseña nueva", True, 9.0F)
+            lbl2.Dock = DockStyle.Top : lbl2.Height = 30 : lbl2.TextAlign = ContentAlignment.BottomLeft
+            Dim txt2 As New TextBox() With {.Dock = DockStyle.Top, .UseSystemPasswordChar = True, .MaxLength = 100, .AccessibleName = "Repita la contraseña nueva"}
+            Dim lblS As Label = Etiqueta("Usuario del servidor de datos", True, 9.0F)
+            lblS.Dock = DockStyle.Top : lblS.Height = 38 : lblS.TextAlign = ContentAlignment.BottomLeft
+            Dim txtS As New TextBox() With {.Dock = DockStyle.Top, .MaxLength = 80, .Text = "root", .AccessibleName = "Usuario del servidor de datos"}
+            Dim lblC As Label = Etiqueta("Contraseña del servidor de datos (vacía si no tiene)", True, 9.0F)
+            lblC.Dock = DockStyle.Top : lblC.Height = 30 : lblC.TextAlign = ContentAlignment.BottomLeft
+            Dim txtC As New TextBox() With {.Dock = DockStyle.Top, .UseSystemPasswordChar = True, .MaxLength = 100, .AccessibleName = "Contraseña del servidor de datos"}
+            Dim lblError As Label = Etiqueta("", False, 9.0F)
+            lblError.ForeColor = Tema.Peligro
+            lblError.Dock = DockStyle.Top : lblError.Height = 48 : lblError.TextAlign = ContentAlignment.MiddleLeft
+
+            Dim ok As Button = Boton("Restablecer", EstiloBoton.Primario, 0, 140)
+            Dim cancelar As Button = Boton("Cancelar", EstiloBoton.Secundario, 0, 110)
+            cancelar.DialogResult = System.Windows.Forms.DialogResult.Cancel
+            Dim botones As New FlowLayoutPanel()
+            botones.Dock = DockStyle.Bottom : botones.Height = 38
+            botones.FlowDirection = FlowDirection.RightToLeft
+            botones.Controls.Add(ok) : botones.Controls.Add(cancelar)
+            f.AcceptButton = ok : f.CancelButton = cancelar
+            txtN.TabIndex = 0 : txt1.TabIndex = 1 : txt2.TabIndex = 2 : txtS.TabIndex = 3 : txtC.TabIndex = 4 : botones.TabIndex = 5
+            ok.TabIndex = 0 : cancelar.TabIndex = 1
+            For Each l As Label In {lbl, lblN, lbl1, lbl2, lblS, lblC, lblError}
+                l.TabStop = False
+            Next
+
+            AddHandler ok.Click, Sub(s As Object, e As EventArgs)
+                                     If txt1.Text <> txt2.Text Then
+                                         lblError.Text = "Las dos contraseñas nuevas no coinciden."
+                                         Return
+                                     End If
+                                     Try
+                                         f.Cursor = Cursors.WaitCursor
+                                         Seguridad.RestablecerClaveConServidor(txtS.Text, txtC.Text, txtN.Text, txt1.Text)
+                                         f.DialogResult = System.Windows.Forms.DialogResult.OK
+                                     Catch ex As UnauthorizedAccessException
+                                         lblError.Text = ex.Message
+                                         txtC.SelectAll() : txtC.Focus()
+                                     Catch ex As ArgumentException
+                                         lblError.Text = ex.Message
+                                     Catch ex As Exception
+                                         BD.Registrar(ex)
+                                         lblError.Text = BD.MensajeError(ex)
+                                     Finally
+                                         f.Cursor = Cursors.Default
+                                     End Try
+                                 End Sub
+
+            f.Controls.Add(botones)
+            f.Controls.Add(lblError)
+            f.Controls.Add(txtC)
+            f.Controls.Add(lblC)
+            f.Controls.Add(txtS)
+            f.Controls.Add(lblS)
+            f.Controls.Add(txt2)
+            f.Controls.Add(lbl2)
+            f.Controls.Add(txt1)
+            f.Controls.Add(lbl1)
+            f.Controls.Add(txtN)
+            f.Controls.Add(lblN)
+            f.Controls.Add(lbl)
+            f.AutoScaleDimensions = New SizeF(96.0F, 96.0F)
+            f.AutoScaleMode = AutoScaleMode.Dpi
+            f.ResumeLayout(False)
+            Tema.Aplicar(f)
+            AddHandler f.Shown, Sub(s As Object, e As EventArgs) If txtN.Text = "" Then txtN.Focus() Else txt1.Focus()
+
+            If Ui.MostrarModal(f, propietario) <> System.Windows.Forms.DialogResult.OK Then Return Nothing
+            Return txtN.Text.Trim()
+        End Using
+    End Function
+
+    ''' <summary>
     ''' Pide un texto que no se debe ver al escribirlo (un PIN). Devuelve Nothing si se cancela.
     ''' </summary>
     Public Function PedirSecreto(propietario As IWin32Window, titulo As String, mensaje As String, largoMaximo As Integer) As String

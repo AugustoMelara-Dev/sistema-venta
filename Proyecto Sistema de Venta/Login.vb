@@ -13,6 +13,7 @@ Public Class Login
 
     Private Sub Login_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         lblMarca.Text = AppConfig.NegocioNombre
+        AlinearAviso()
         Tema.Aplicar(Me)
         Ui.EncajarTexto(lblMarca, 9.0F)
         AddHandler Me.Shown, Sub(s As Object, ev As EventArgs) AlinearAviso()
@@ -30,10 +31,37 @@ Public Class Login
         Dim alto As Integer = CInt(Math.Round(_altoAviso * DeviceDpi / CDbl(_dpiAviso)))
         lblEstado.SetBounds(BtnIngresar.Left, lblEstado.Top, BtnIngresar.Width,
                             Math.Max(alto \ 2, Math.Min(alto, btnConexion.Top - lblEstado.Top - 2)))
+        ' «¿Olvidó su contraseña?» a la derecha, a la altura de «Configurar conexión».
+        Dim tam As Size = Olvido.PreferredSize
+        Olvido.SetBounds(BtnIngresar.Right - tam.Width, btnConexion.Top + (btnConexion.Height - tam.Height) \ 2, tam.Width, tam.Height)
     End Sub
 
     Private _altoAviso As Integer
     Private _dpiAviso As Integer
+    Private _olvido As LinkLabel
+
+    ''' <summary>Si se olvida la contraseña del administrador, se restablece con la cuenta del servidor de datos.</summary>
+    Friend ReadOnly Property Olvido As LinkLabel
+        Get
+            If _olvido Is Nothing Then
+                _olvido = New LinkLabel() With {.Text = "¿Olvidó su contraseña?", .AutoSize = True, .TabIndex = btnConexion.TabIndex + 1,
+                                                .Font = btnConexion.Font, .LinkBehavior = LinkBehavior.HoverUnderline,
+                                                .AccessibleName = "Olvidé mi contraseña", .BackColor = Color.Transparent}
+                btnConexion.Parent.Controls.Add(_olvido)
+                AddHandler _olvido.LinkClicked, AddressOf Olvido_Click
+            End If
+            Return _olvido
+        End Get
+    End Property
+
+    Private Sub Olvido_Click(sender As Object, e As LinkLabelLinkClickedEventArgs)
+        Dim restablecido As String = Ui.RestablecerClave(Me, Txtnombre.Text.Trim())
+        If restablecido Is Nothing Then Return
+        Txtnombre.Text = restablecido
+        txtclave.Clear()
+        txtclave.Focus()
+        lblEstado.Text = "Contraseña restablecida. Entre con la nueva."
+    End Sub
 
     ''' <summary>Crea la base y las tablas si hace falta. Devuelve False si no hay conexión.</summary>
     Private Function PrepararBase() As Boolean

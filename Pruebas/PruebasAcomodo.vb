@@ -56,4 +56,21 @@ Public Class PruebasAcomodo
               End Sub)
     End Sub
 
+    <TestMethod>
+    Public Sub Login_OlvidoSuContrasenaSeVeSinTaparNada()
+        EnSta(Sub()
+                  Using f As New Login()
+                      f.AlinearAviso()
+                      Dim enlace As Windows.Forms.LinkLabel = f.Olvido
+                      Assert.IsNotNull(enlace, "Tiene que haber un enlace para cuando se olvida la contraseña.")
+                      Assert.AreEqual("¿Olvidó su contraseña?", enlace.Text)
+                      Assert.AreSame(f.btnConexion.Parent, enlace.Parent)
+                      Assert.IsFalse(enlace.Bounds.IntersectsWith(f.btnConexion.Bounds), "No tapa «Configurar conexión».")
+                      Assert.IsFalse(enlace.Bounds.IntersectsWith(f.lblEstado.Bounds), "No tapa el aviso.")
+                      Assert.IsTrue(enlace.Right <= f.BtnIngresar.Right AndAlso enlace.Bottom <= enlace.Parent.ClientSize.Height,
+                                    "Queda dentro, alineado con Ingresar.")
+                  End Using
+              End Sub)
+    End Sub
+
 End Class

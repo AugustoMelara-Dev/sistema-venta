@@ -32,6 +32,8 @@ Para instalarlo, vea la [guía de instalación](instalacion.md).
 
 **La primera vez** que se abre el sistema, con la base de datos vacía, aparece **Primer uso**: escriba el nombre y la contraseña del administrador (mínimo 8 caracteres, distinta del nombre, escrita dos veces). Marque **Cargar productos y clientes de ejemplo** solo si quiere probar el sistema con datos de demostración. No hay usuarios ni contraseñas de fábrica.
 
+**Si olvidó la contraseña del administrador**, pulse **¿Olvidó su contraseña?** en la pantalla de entrada. Escriba el usuario administrador, la contraseña nueva dos veces y, para confirmar que es el dueño, el usuario y la contraseña del servidor de datos (con XAMPP suele ser `root` sin contraseña, en la computadora donde está instalado). El usuario queda activo y desbloqueado, y el cambio se anota en la bitácora. Las contraseñas de los empleados las cambia el administrador en **Usuarios**.
+
 1. Abra **Sistema de Venta**.
 2. Escriba su usuario y su contraseña y presione **Ingresar** (o Enter).
 3. La primera vez, o cuando un administrador le cambió la contraseña, el sistema pide elegir una nueva: mínimo 8 caracteres, escrita dos veces.
@@ -389,6 +391,8 @@ El sistema vuelve a comprobar el rol y sus permisos en la base de datos antes de
 **¿Puedo deshacer una venta?** Sí, un supervisor o un administrador puede anularla en **Historial de ventas**. No se borra: queda marcada como anulada, con su motivo. Si el cliente devuelve solo una parte, use **Devolver productos**.
 
 **Se dañó la computadora. ¿Pierdo todo?** No, si las copias de seguridad se guardan en otro disco o en la nube. Instale el sistema en otra computadora, cree un administrador provisional en **Primer uso** y restaure la última copia en **Copias de seguridad**; después entre con los usuarios de la copia.
+
+**Olvidé la contraseña del administrador. ¿Qué hago?** Pulse **¿Olvidó su contraseña?** al entrar (vea [Entrar al sistema](#entrar-al-sistema)). Necesita el usuario y la contraseña del servidor de datos: quien los tiene ya es dueño de los datos, así que nadie más puede usar este camino.
 
 **¿Cobré dos veces?** No. Aunque se presione **Cobrar** de nuevo después de un error, cada venta se guarda una sola vez.
 

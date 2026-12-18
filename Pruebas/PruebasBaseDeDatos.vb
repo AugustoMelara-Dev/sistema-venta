@@ -213,6 +213,74 @@ Public Class PruebasBaseDeDatos
 
     ' ------------------------------------------------------------------ ventas
 
+    ' ------------------------------------------------------------------ contraseña olvidada
+
+    ''' <summary>Crea un administrador bloqueado e inactivo con una clave que "se olvidó".</summary>
+    Private Shared Function AdministradorOlvidado() As String
+        _siguiente += 1
+        Dim nombre As String = "olvido" & _siguiente.ToString()
+        BD.Ejecutar("INSERT INTO usuarios (codigo, nombre, clave_hash, tipo, activo, intentos_fallidos, bloqueado_hasta) " &
+                    "VALUES (@c, @n, @h, 'Administrador', 0, 3, NOW() + INTERVAL 1 HOUR)",
+                    "@c", "OLV" & _siguiente.ToString(), "@n", nombre, "@h", Seguridad.CrearHash("clave-olvidada"))
+        Return nombre
+    End Function
+
+    Private Shared Function ClaveGuardada(nombre As String) As String
+        Return Convert.ToString(BD.Escalar("SELECT clave_hash FROM usuarios WHERE nombre = @n", "@n", nombre))
+    End Function
+
+    <TestMethod>
+    Public Sub ClaveOlvidada_ConLaCuentaDelServidor_ElAdministradorVuelveAEntrar()
+        Dim nombre As String = AdministradorOlvidado()
+        Seguridad.RestablecerClaveConServidor(AppConfig.BdUsuario, AppConfig.BdClave, nombre, "clave-nueva-1")
+        Dim fila As DataRow = BD.Consultar("SELECT clave_hash, activo, intentos_fallidos, bloqueado_hasta, cambiar_clave FROM usuarios WHERE nombre = @n", "@n", nombre).Rows(0)
+        Assert.IsTrue(Seguridad.VerificarClave("clave-nueva-1", Convert.ToString(fila("clave_hash"))), "La clave nueva tiene que servir.")
+        Assert.IsFalse(Seguridad.VerificarClave("clave-olvidada", Convert.ToString(fila("clave_hash"))), "La clave vieja ya no sirve.")
+        Assert.AreEqual(1, Convert.ToInt32(fila("activo")), "Queda activo para poder entrar.")
+        Assert.AreEqual(0, Convert.ToInt32(fila("intentos_fallidos")))
+        Assert.IsTrue(IsDBNull(fila("bloqueado_hasta")), "Se quita el bloqueo por intentos fallidos.")
+        Assert.AreEqual(0, Convert.ToInt32(fila("cambiar_clave")), "La eligió quien la restableció: no se la vuelve a pedir.")
+        Dim anotado As Long = Convert.ToInt64(BD.Escalar("SELECT COUNT(*) FROM bitacora WHERE accion = 'Clave restablecida' AND detalle LIKE @d", "@d", "%" & nombre & "%"))
+        Assert.AreEqual(1L, anotado, "Queda anotado en la bitácora.")
+        Assert.IsNull(Seguridad.VerificarBitacora(), "La bitácora sigue encadenada.")
+    End Sub
+
+    <TestMethod>
+    Public Sub ClaveOlvidada_ConUnaCuentaDelServidorEquivocada_NoCambiaNada()
+        Dim nombre As String = AdministradorOlvidado()
+        Dim antes As String = ClaveGuardada(nombre)
+        Assert.ThrowsException(Of UnauthorizedAccessException)(
+            Sub() Seguridad.RestablecerClaveConServidor(AppConfig.BdUsuario, AppConfig.BdClave & "-equivocada", nombre, "clave-nueva-2"))
+        Assert.AreEqual(antes, ClaveGuardada(nombre))
+    End Sub
+
+    <TestMethod>
+    Public Sub ClaveOlvidada_ConLaCuentaPropiaDelPrograma_SeRechaza()
+        ' La cuenta que usa el programa la tiene cualquier caja: no prueba que quien pide sea el dueño del servidor.
+        Dim nombre As String = AdministradorOlvidado()
+        Dim antes As String = ClaveGuardada(nombre)
+        Assert.ThrowsException(Of UnauthorizedAccessException)(
+            Sub() Seguridad.RestablecerClaveConServidor(BD.UsuarioPropio, "cualquier-clave", nombre, "clave-nueva-3"))
+        Assert.AreEqual(antes, ClaveGuardada(nombre))
+    End Sub
+
+    <TestMethod>
+    Public Sub ClaveOlvidada_SoloSeRestableceLaDeUnAdministrador()
+        Dim antes As String = ClaveGuardada("cajero")
+        Assert.ThrowsException(Of ArgumentException)(
+            Sub() Seguridad.RestablecerClaveConServidor(AppConfig.BdUsuario, AppConfig.BdClave, "cajero", "clave-nueva-4"))
+        Assert.AreEqual(antes, ClaveGuardada("cajero"))
+    End Sub
+
+    <TestMethod>
+    Public Sub ClaveOlvidada_UnaClaveNuevaCortaSeRechaza()
+        Dim nombre As String = AdministradorOlvidado()
+        Dim antes As String = ClaveGuardada(nombre)
+        Assert.ThrowsException(Of ArgumentException)(
+            Sub() Seguridad.RestablecerClaveConServidor(AppConfig.BdUsuario, AppConfig.BdClave, nombre, "corta"))
+        Assert.AreEqual(antes, ClaveGuardada(nombre))
+    End Sub
+
     <TestMethod>
     Public Sub MasVendidos_UnaFilaPorProductoConSuNombreActual()
         Dim codigo As String = NuevoProducto(20)

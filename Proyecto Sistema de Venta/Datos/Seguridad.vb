@@ -505,6 +505,51 @@ Public Module Seguridad
         End Using
     End Sub
 
+    ''' <summary>
+    ''' Para cuando se olvida la contraseña: restablece la de un administrador con la cuenta que administra
+    ''' el servidor de datos (por ejemplo, root de MySQL). Quien tiene esa cuenta ya puede cambiar cualquier
+    ''' dato de la base, así que no abre ninguna puerta nueva; además queda anotado en la bitácora.
+    ''' La cuenta propia del programa (pos_app) no sirve: la tiene guardada cualquier caja.
+    ''' </summary>
+    Public Sub RestablecerClaveConServidor(usuarioServidor As String, claveServidor As String, administrador As String, nuevaClave As String)
+        usuarioServidor = If(usuarioServidor, "").Trim()
+        administrador = If(administrador, "").Trim()
+        If usuarioServidor = "" OrElse String.Equals(usuarioServidor, BD.UsuarioPropio, StringComparison.OrdinalIgnoreCase) Then
+            Throw New UnauthorizedAccessException("Use la cuenta que administra el servidor de datos (por ejemplo, root de MySQL), no la del programa.")
+        End If
+        If administrador = "" Then Throw New ArgumentException("Escriba el nombre del usuario administrador.")
+        If If(nuevaClave, "").Length < LargoMinimoClave Then
+            Throw New ArgumentException("La contraseña debe tener al menos " & LargoMinimoClave & " caracteres.")
+        End If
+
+        Dim b As New MySqlConnectionStringBuilder(BD.CadenaConexion()) With {.UserID = usuarioServidor, .Password = If(claveServidor, "")}
+        Using cn As New MySqlConnection(b.ConnectionString)
+            Try
+                cn.Open()
+            Catch ex As MySqlException When ex.Number = 1045 OrElse ex.Number = 1044
+                Throw New UnauthorizedAccessException("El usuario o la contraseña del servidor de datos no son correctos.", ex)
+            End Try
+            Using tx As MySqlTransaction = cn.BeginTransaction()
+                Dim esAdministrador As Long = Convert.ToInt64(BD.ConsultarEn(cn, tx,
+                    "SELECT COUNT(*) AS n FROM usuarios WHERE nombre = @n AND tipo = 'Administrador'", "@n", administrador).Rows(0)("n"))
+                If esAdministrador = 0 Then
+                    Throw New ArgumentException("No hay un usuario administrador con ese nombre. Solo se restablece la contraseña de un administrador; " &
+                                                "las de los demás las cambia él en Usuarios.")
+                End If
+                Try
+                    BD.EjecutarEn(cn, tx,
+                        "UPDATE usuarios SET clave_hash = @h, activo = 1, intentos_fallidos = 0, bloqueado_hasta = NULL, cambiar_clave = 0 " &
+                        "WHERE nombre = @n AND tipo = 'Administrador'", "@h", CrearHash(nuevaClave), "@n", administrador)
+                Catch ex As MySqlException When ex.Number = 1142
+                    Throw New UnauthorizedAccessException("Esa cuenta del servidor de datos no tiene permiso para cambiar usuarios.", ex)
+                End Try
+                AnotarEn(cn, tx, "Clave restablecida", "Administrador " & administrador & ", con la cuenta del servidor " & usuarioServidor &
+                         " desde el equipo " & Environment.MachineName, "")
+                tx.Commit()
+            End Using
+        End Using
+    End Sub
+
     ''' <summary>Devuelve la clave cifrada en el formato pbkdf2$iteraciones$sal$hash.</summary>
     Public Function CrearHash(clave As String) As String
         Dim sal(15) As Byte

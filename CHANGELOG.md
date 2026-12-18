@@ -4,6 +4,10 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 
 ## [Sin publicar]
 
+### Agregado
+
+- **¿Olvidó su contraseña?** en la pantalla de entrada: el administrador elige una contraseña nueva y lo confirma con el usuario del servidor de datos (por ejemplo, `root` de MySQL). Su usuario queda activo y desbloqueado, y el cambio se anota en la bitácora. La cuenta propia del programa (`pos_app`) no sirve para esto.
+
 ### Cambiado
 
 - El código vuelve a ser abierto, con licencia MIT (como hasta la 1.4.0). El instalador muestra la licencia nueva.
