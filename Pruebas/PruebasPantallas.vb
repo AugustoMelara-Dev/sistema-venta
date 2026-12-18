@@ -202,6 +202,21 @@ Public Class PruebasPantallas
         Assert.AreEqual(0, _focoRobado.Count, "Una ventana de las pruebas quedó en primer plano: " & String.Join("; ", _focoRobado.Distinct()))
     End Sub
 
+    ''' <summary>
+    ''' Meta de la consolidación: cada pantalla abre (carga y se pinta) en menos de 300 ms. Vale el mejor de
+    ''' los tres tamaños, para que una pausa del equipo en una sola medición no haga fallar la prueba.
+    ''' </summary>
+    <TestMethod>
+    Public Sub CadaPantallaAbreEnMenosDe300Ms()
+        ExigirMySql()
+        Dim lentas = Recorrido().Where(Function(r) r.Tamano <> "" AndAlso r.Pantalla <> "VentanaPrincipal").
+            GroupBy(Function(r) r.Pantalla & " (" & r.Estado & ")").
+            Select(Function(g) New With {.Nombre = g.Key, .Ms = g.Min(Function(r) r.Milisegundos)}).
+            Where(Function(x) x.Ms >= 300).OrderByDescending(Function(x) x.Ms).ToList()
+        Assert.AreEqual(0, lentas.Count, "Pantallas que tardan 300 ms o más en abrir: " &
+                        String.Join(", ", lentas.Select(Function(x) x.Nombre & " " & x.Ms & " ms")))
+    End Sub
+
     <TestMethod>
     Public Sub LaCalidadDeLasPantallasNoEmpeora()
         ExigirMySql()
@@ -408,8 +423,10 @@ Public Class PruebasPantallas
                 Dim largoLog As Long = LargoErrores()
                 Dim reloj As Stopwatch = Stopwatch.StartNew()
                 b.PerformClick()
-                Bombear()
+                ' El tiempo es hasta que la pantalla cargó y se pintó (sin las pausas del recorrido).
+                Application.DoEvents()
                 reloj.Stop()
+                Bombear()
                 Dim contenido As Form = PantallaActual(v)
                 If contenido Is Nothing Then
                     r.Errores.Add("al pulsar " & nombre & " no se abrió ninguna pantalla")

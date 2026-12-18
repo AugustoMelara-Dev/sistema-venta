@@ -68,29 +68,30 @@ Public Class Productos
             If _buscador IsNot Nothing Then
                 Ui.PonerAyuda(_buscador, If(_catalogoGrande, "Se muestran los primeros " & Ui.FilasMaximas.ToString("N0") & " productos: escriba para buscar entre todos", AyudaBuscar))
             End If
-            DataGridView1.DataSource = t
-            DataGridView1.Columns("Precio").DefaultCellStyle.Format = "N2"
-            DataGridView1.Columns("Género").HeaderText = "Categoría"
-            DataGridView1.Columns("Código de barras").HeaderText = "Cód. barras"
-            DataGridView1.Columns("Mínimo").Visible = False
-            ' Costo y margen (sobre el precio de venta) solo para quien maneja el inventario.
-            Dim veCostos As Boolean = Seguridad.Puede(Permiso.Inventario)
-            DataGridView1.Columns("Costo").Visible = veCostos
-            DataGridView1.Columns("Margen %").Visible = veCostos
-            DataGridView1.Columns("Costo").DefaultCellStyle.Format = "N2"
-            DataGridView1.Columns("Margen %").DefaultCellStyle.Format = "0.0"
-            DataGridView1.Columns("Costo").FillWeight = 70
-            DataGridView1.Columns("Margen %").FillWeight = 60
-            DataGridView1.Columns("Código").FillWeight = 60
-            DataGridView1.Columns("Descripción").FillWeight = 200
-            DataGridView1.Columns("Nombre").FillWeight = 120
-            DataGridView1.Columns("Precio").FillWeight = 70
-            DataGridView1.Columns("Stock").FillWeight = 50
-            DataGridView1.Columns("Estado").FillWeight = 90
-            For Each numerica As String In New String() {"Precio", "Costo", "Margen %", "Stock"}
-                DataGridView1.Columns(numerica).DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight
-                DataGridView1.Columns(numerica).HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight
-            Next
+            Tema.CargarGrilla(DataGridView1, t, Sub()
+                DataGridView1.Columns("Precio").DefaultCellStyle.Format = "N2"
+                DataGridView1.Columns("Género").HeaderText = "Categoría"
+                DataGridView1.Columns("Código de barras").HeaderText = "Cód. barras"
+                DataGridView1.Columns("Mínimo").Visible = False
+                ' Costo y margen (sobre el precio de venta) solo para quien maneja el inventario.
+                Dim veCostos As Boolean = Seguridad.Puede(Permiso.Inventario)
+                DataGridView1.Columns("Costo").Visible = veCostos
+                DataGridView1.Columns("Margen %").Visible = veCostos
+                DataGridView1.Columns("Costo").DefaultCellStyle.Format = "N2"
+                DataGridView1.Columns("Margen %").DefaultCellStyle.Format = "0.0"
+                DataGridView1.Columns("Costo").FillWeight = 70
+                DataGridView1.Columns("Margen %").FillWeight = 60
+                DataGridView1.Columns("Código").FillWeight = 60
+                DataGridView1.Columns("Descripción").FillWeight = 200
+                DataGridView1.Columns("Nombre").FillWeight = 120
+                DataGridView1.Columns("Precio").FillWeight = 70
+                DataGridView1.Columns("Stock").FillWeight = 50
+                DataGridView1.Columns("Estado").FillWeight = 90
+                For Each numerica As String In New String() {"Precio", "Costo", "Margen %", "Stock"}
+                    DataGridView1.Columns(numerica).DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight
+                    DataGridView1.Columns(numerica).HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight
+                Next
+                                                End Sub)
         Catch ex As Exception
             Util.Advertir(BD.MensajeError(ex), "Productos")
         End Try
