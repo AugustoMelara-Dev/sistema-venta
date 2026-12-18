@@ -1,4 +1,4 @@
-''' <summary>
+﻿''' <summary>
 ''' Crédito de un cliente: su límite, lo que debe, el estado de cuenta y los abonos.
 ''' </summary>
 Public Module DialogoCredito
@@ -112,7 +112,7 @@ Public Module DialogoCredito
                                     cargar()
                                     txtAbono.Focus()
                                 End Sub
-            f.ShowDialog(propietario)
+            Ui.MostrarModal(f, propietario)
         End Using
     End Sub
 

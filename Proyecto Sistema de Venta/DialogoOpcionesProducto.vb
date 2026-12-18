@@ -1,4 +1,4 @@
-''' <summary>
+﻿''' <summary>
 ''' Opciones de un producto que no caben en el formulario principal: si lleva stock (o es un
 ''' servicio), costo, precio por mayor y otros códigos de barras.
 ''' </summary>
@@ -146,7 +146,7 @@ Public Module DialogoOpcionesProducto
             f.ResumeLayout(False)
             Tema.Aplicar(f)
             f.ActiveControl = txtCosto
-            Return f.ShowDialog(propietario) = System.Windows.Forms.DialogResult.OK
+            Return Ui.MostrarModal(f, propietario) = System.Windows.Forms.DialogResult.OK
         End Using
     End Function
 

@@ -1,4 +1,4 @@
-''' <summary>
+﻿''' <summary>
 ''' Apartados: la lista de los pendientes (o todos), los abonos del elegido, y registrar un abono,
 ''' entregarlo (hace la venta y su factura) o cancelarlo.
 ''' </summary>
@@ -179,7 +179,7 @@ Public Module DialogoApartados
                     If String.IsNullOrWhiteSpace(motivo) Then Return
                     Dim devolver As Boolean = False
                     If a.Pagado > 0D Then
-                        Dim r As DialogResult = MessageBox.Show(
+                        Dim r As DialogResult = Ui.Mensaje(
                             "El cliente ha pagado " & ImpresorTicket.Dinero(a.Pagado) & "." & vbCrLf & vbCrLf &
                             "Sí: se le devuelve en efectivo (sale del cajón)." & vbCrLf & "No: la tienda se queda con lo abonado." & vbCrLf & vbCrLf &
                             "¿Se le devuelve el dinero?", "Cancelar apartado", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question, MessageBoxDefaultButton.Button3)
@@ -209,7 +209,7 @@ Public Module DialogoApartados
             f.ResumeLayout(False)
             Tema.Aplicar(f)
             AddHandler f.Shown, Sub(s As Object, e As EventArgs) cargar(0)
-            f.ShowDialog(propietario)
+            Ui.MostrarModal(f, propietario)
         End Using
     End Sub
 

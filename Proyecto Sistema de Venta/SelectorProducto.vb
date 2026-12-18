@@ -55,7 +55,7 @@ Public Class SelectorProducto
                 "FROM productos WHERE activo = 1 AND (descripcion LIKE @f OR nombre LIKE @f OR codigo LIKE @f OR codigo_barras LIKE @f) " &
                 "ORDER BY descripcion LIMIT 200", "@f", f)
         Catch ex As Exception
-            MessageBox.Show(Me, BD.MensajeError(ex), "Buscar producto", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+            Ui.Mensaje(Me, BD.MensajeError(ex), "Buscar producto", MessageBoxButtons.OK, MessageBoxIcon.Warning)
         End Try
     End Sub
 
@@ -81,7 +81,7 @@ Public Class SelectorProducto
     ''' <summary>Muestra la ventana y devuelve el código elegido, o Nothing si se canceló.</summary>
     Public Shared Function Elegir(propietario As IWin32Window, Optional filtroInicial As String = "") As String
         Using f As New SelectorProducto(filtroInicial)
-            If f.ShowDialog(propietario) = System.Windows.Forms.DialogResult.OK Then Return f._codigo
+            If Ui.MostrarModal(f, propietario) = System.Windows.Forms.DialogResult.OK Then Return f._codigo
             Return Nothing
         End Using
     End Function

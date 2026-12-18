@@ -1,4 +1,4 @@
-Imports System.IO
+﻿Imports System.IO
 
 ''' <summary>
 ''' Copias de seguridad: ver cuándo se hizo la última, hacer una ahora, elegir dónde se
@@ -189,7 +189,7 @@ Public Class PantallaRespaldos
         Using d As New FolderBrowserDialog()
             d.Description = "Elija dónde guardar las copias de seguridad (mejor otro disco, una memoria USB o una carpeta en la nube)."
             d.SelectedPath = AppConfig.RespaldoCarpeta
-            If d.ShowDialog(Me) <> DialogResult.OK Then Return
+            If Ui.MostrarModal(d, Me) <> DialogResult.OK Then Return
             AppConfig.RespaldoCarpeta = d.SelectedPath
             AppConfig.Guardar()
         End Using
@@ -199,7 +199,7 @@ Public Class PantallaRespaldos
     ''' <summary>Elige (o quita) la segunda carpeta donde se repite cada copia.</summary>
     Private Sub CambiarSegunda(sender As Object, e As EventArgs)
         If AppConfig.RespaldoCarpeta2 <> "" Then
-            Dim r As DialogResult = MessageBox.Show(Me, "Las copias también se guardan en:" & vbCrLf & AppConfig.RespaldoCarpeta2 & vbCrLf & vbCrLf &
+            Dim r As DialogResult = Ui.Mensaje(Me, "Las copias también se guardan en:" & vbCrLf & AppConfig.RespaldoCarpeta2 & vbCrLf & vbCrLf &
                            "¿Quiere elegir otra carpeta? (No = dejar de guardar la segunda copia)", "Segunda copia",
                            MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question)
             If r = DialogResult.Cancel Then Return
@@ -213,7 +213,7 @@ Public Class PantallaRespaldos
         Using d As New FolderBrowserDialog()
             d.Description = "Elija una segunda carpeta para repetir cada copia (una memoria USB, otro disco o una carpeta en la nube)."
             If AppConfig.RespaldoCarpeta2 <> "" Then d.SelectedPath = AppConfig.RespaldoCarpeta2
-            If d.ShowDialog(Me) <> DialogResult.OK Then Return
+            If Ui.MostrarModal(d, Me) <> DialogResult.OK Then Return
             AppConfig.RespaldoCarpeta2 = d.SelectedPath
             AppConfig.Guardar()
         End Using
@@ -239,7 +239,7 @@ Public Class PantallaRespaldos
                 d.Title = "Elija la copia de seguridad que quiere restaurar"
                 d.Filter = "Copias de seguridad (*" & Respaldo.Extension & ")|*" & Respaldo.Extension
                 d.InitialDirectory = AppConfig.RespaldoCarpeta
-                If d.ShowDialog(Me) <> DialogResult.OK Then Return
+                If Ui.MostrarModal(d, Me) <> DialogResult.OK Then Return
                 archivo = d.FileName
             End Using
         End If

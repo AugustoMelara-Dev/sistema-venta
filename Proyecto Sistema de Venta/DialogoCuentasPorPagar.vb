@@ -1,4 +1,4 @@
-''' <summary>
+﻿''' <summary>
 ''' Cuentas por pagar: lo que se le debe a cada proveedor por compras al crédito, su estado de
 ''' cuenta y registrar pagos (en efectivo salen del cajón de la caja abierta).
 ''' </summary>
@@ -117,7 +117,7 @@ Public Module DialogoCuentasPorPagar
             f.ResumeLayout(False)
             Tema.Aplicar(f)
             AddHandler f.Shown, Sub(s As Object, e As EventArgs) cargar(0)
-            f.ShowDialog(propietario)
+            Ui.MostrarModal(f, propietario)
         End Using
     End Sub
 

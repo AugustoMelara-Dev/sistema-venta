@@ -1,4 +1,4 @@
-''' <summary>
+﻿''' <summary>
 ''' Compras: se elige el proveedor, se agregan los productos con su cantidad y su costo, y al
 ''' guardar entra el stock y se actualiza el costo promedio. Abajo, las compras recientes.
 ''' </summary>
@@ -421,13 +421,13 @@ Public Class PantallaCompras
             If elegida Is Nothing Then Return
             Dim pedido As PedidoCompra = PedidosCompra.Cargar(Convert.ToInt32(elegida(0)))
             If pedido Is Nothing Then Return
-            Dim r As DialogResult = MessageBox.Show(Me,
+            Dim r As DialogResult = Ui.Mensaje(Me,
                 "Pedido N° " & pedido.Id & " de " & pedido.Proveedor & "." & vbCrLf & vbCrLf &
                 "Sí: recibir lo que llegó (se cargan las cantidades que faltan; corríjalas y guarde la compra)." & vbCrLf &
                 "No: cerrar el pedido (el resto ya no va a llegar).", "Pedido", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question)
             If r = DialogResult.Yes Then
                 If _lineas.Rows.Count > 0 AndAlso _pedidoId = 0 AndAlso
-                   MessageBox.Show(Me, "Se van a quitar las líneas que escribió. ¿Seguir?", "Pedido", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) <> DialogResult.Yes Then Return
+                   Ui.Mensaje(Me, "Se van a quitar las líneas que escribió. ¿Seguir?", "Pedido", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) <> DialogResult.Yes Then Return
                 Limpiar()
                 _pedidoId = pedido.Id
                 _proveedor.SelectedValue = pedido.ProveedorId

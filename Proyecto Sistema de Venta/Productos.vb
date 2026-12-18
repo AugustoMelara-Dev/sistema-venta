@@ -294,7 +294,7 @@ Public Class Productos
 
     Private Sub GuardarPlantilla(sender As Object, e As EventArgs)
         Using d As New SaveFileDialog() With {.Title = "Guardar plantilla", .Filter = "Libro de Excel (*.xlsx)|*.xlsx", .FileName = "plantilla-productos.xlsx"}
-            If d.ShowDialog(Me) <> DialogResult.OK Then Return
+            If Ui.MostrarModal(d, Me) <> DialogResult.OK Then Return
             Try
                 Catalogo.GuardarPlantilla(d.FileName)
                 Util.Informar("Plantilla guardada. Llénela en Excel (una fila por producto) y luego use Importar.", "Importar")
@@ -306,7 +306,7 @@ Public Class Productos
 
     Private Sub ImportarArchivo(sender As Object, e As EventArgs)
         Using d As New OpenFileDialog() With {.Title = "Importar productos", .Filter = "Excel o CSV (*.xlsx;*.csv)|*.xlsx;*.csv"}
-            If d.ShowDialog(Me) <> DialogResult.OK Then Return
+            If Ui.MostrarModal(d, Me) <> DialogResult.OK Then Return
             Try
                 Cursor = Cursors.WaitCursor
                 Dim filas As List(Of String()) = Catalogo.LeerArchivo(d.FileName)

@@ -74,7 +74,7 @@ Public Class ReporteVentas
                                          Dim n As Decimal
                                          If Not Cantidades.Leer(Convert.ToString(r.Cells("devolver").Value), n) OrElse n < 0D OrElse
                                             n > Convert.ToDecimal(r.Cells("disponible").Tag) Then
-                                             MessageBox.Show(f, "Revise la cantidad de """ & Convert.ToString(r.Cells("producto").Value) & """.", "Devolución",
+                                             Ui.Mensaje(f, "Revise la cantidad de """ & Convert.ToString(r.Cells("producto").Value) & """.", "Devolución",
                                                              MessageBoxButtons.OK, MessageBoxIcon.Warning)
                                              Return
                                          End If
@@ -82,7 +82,7 @@ Public Class ReporteVentas
                                                                                              .AlStock = Convert.ToBoolean(r.Cells("stock").Value)})
                                      Next
                                      If lista.Count = 0 Then
-                                         MessageBox.Show(f, "Escriba cuántas unidades devuelve.", "Devolución", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                                         Ui.Mensaje(f, "Escriba cuántas unidades devuelve.", "Devolución", MessageBoxButtons.OK, MessageBoxIcon.Warning)
                                          Return
                                      End If
                                      ' Productos con número de serie: si no vuelven todas las unidades, se dice cuáles.
@@ -104,7 +104,7 @@ Public Class ReporteVentas
                                          linea.Series = cuales
                                      Next
                                      If txtMotivo.Text.Trim() = "" Then
-                                         MessageBox.Show(f, "Escriba el motivo de la devolución.", "Devolución", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                                         Ui.Mensaje(f, "Escriba el motivo de la devolución.", "Devolución", MessageBoxButtons.OK, MessageBoxIcon.Warning)
                                          txtMotivo.Focus()
                                          Return
                                      End If
@@ -121,7 +121,7 @@ Public Class ReporteVentas
             f.AutoScaleDimensions = New SizeF(96.0F, 96.0F)
             f.AutoScaleMode = AutoScaleMode.Dpi
             Tema.Aplicar(f)
-            If f.ShowDialog(Me) <> DialogResult.OK Then Return
+            If Ui.MostrarModal(f, Me) <> DialogResult.OK Then Return
         End Using
 
         Dim cancelado As Boolean
@@ -370,7 +370,7 @@ Public Class ReporteVentas
         Using dialogo As New SaveFileDialog()
             dialogo.Filter = "Libro de Excel (*.xlsx)|*.xlsx"
             dialogo.FileName = "reportes_" & dtpDesde.Value.ToString("yyyyMMdd") & "_" & dtpHasta.Value.ToString("yyyyMMdd") & ".xlsx"
-            If dialogo.ShowDialog(Me) <> System.Windows.Forms.DialogResult.OK Then Return
+            If Ui.MostrarModal(dialogo, Me) <> System.Windows.Forms.DialogResult.OK Then Return
             Try
                 Cursor = Cursors.WaitCursor
                 Reportes.GuardarExcel(dialogo.FileName, dtpDesde.Value.Date, dtpHasta.Value.Date)
@@ -387,7 +387,7 @@ Public Class ReporteVentas
         Using dialogo As New SaveFileDialog()
             dialogo.Filter = "PDF (*.pdf)|*.pdf"
             dialogo.FileName = "reportes_" & dtpDesde.Value.ToString("yyyyMMdd") & "_" & dtpHasta.Value.ToString("yyyyMMdd") & ".pdf"
-            If dialogo.ShowDialog(Me) <> System.Windows.Forms.DialogResult.OK Then Return
+            If Ui.MostrarModal(dialogo, Me) <> System.Windows.Forms.DialogResult.OK Then Return
             Try
                 Cursor = Cursors.WaitCursor
                 Reportes.GuardarPdf(dialogo.FileName, dtpDesde.Value.Date, dtpHasta.Value.Date)
@@ -410,7 +410,7 @@ Public Class ReporteVentas
         Using dialogo As New SaveFileDialog()
             dialogo.Filter = "PDF (*.pdf)|*.pdf"
             dialogo.FileName = "ventas_" & dtpDesde.Value.ToString("yyyyMMdd") & "_" & dtpHasta.Value.ToString("yyyyMMdd") & ".pdf"
-            If dialogo.ShowDialog(Me) <> System.Windows.Forms.DialogResult.OK Then Return
+            If Ui.MostrarModal(dialogo, Me) <> System.Windows.Forms.DialogResult.OK Then Return
             Try
                 Cursor = Cursors.WaitCursor
                 Dim completadas As Decimal = t.Rows.Cast(Of DataRow)().Where(Function(f) Convert.ToString(f("Estado")) = "Completada").Sum(Function(f) Convert.ToDecimal(f("Total")))
@@ -428,7 +428,7 @@ Public Class ReporteVentas
 
     ''' <summary>Avisa que se guardó y ofrece abrirlo.</summary>
     Private Sub AbrirArchivo(ruta As String, titulo As String)
-        If MessageBox.Show(Me, "Archivo guardado:" & vbCrLf & ruta & vbCrLf & vbCrLf & "¿Abrirlo ahora?", titulo, MessageBoxButtons.YesNo, MessageBoxIcon.Information) = System.Windows.Forms.DialogResult.Yes Then
+        If Ui.Mensaje(Me, "Archivo guardado:" & vbCrLf & ruta & vbCrLf & vbCrLf & "¿Abrirlo ahora?", titulo, MessageBoxButtons.YesNo, MessageBoxIcon.Information) = System.Windows.Forms.DialogResult.Yes Then
             Try
                 Process.Start(New ProcessStartInfo(ruta) With {.UseShellExecute = True})
             Catch ex As Exception
@@ -455,7 +455,7 @@ Public Class ReporteVentas
         Using dialogo As New SaveFileDialog()
             dialogo.Filter = "Archivo para Excel (*.csv)|*.csv"
             dialogo.FileName = "ventas_" & dtpDesde.Value.ToString("yyyyMMdd") & "_" & dtpHasta.Value.ToString("yyyyMMdd") & ".csv"
-            If dialogo.ShowDialog(Me) <> System.Windows.Forms.DialogResult.OK Then Return
+            If Ui.MostrarModal(dialogo, Me) <> System.Windows.Forms.DialogResult.OK Then Return
             Try
                 ' Todas las ventas del período, leídas y escritas de a poco (no solo las de la lista).
                 Cursor = Cursors.WaitCursor

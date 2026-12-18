@@ -73,11 +73,11 @@ Public Module Util
     End Function
 
     Public Sub Informar(mensaje As String, Optional titulo As String = "Sistema de Venta")
-        MessageBox.Show(mensaje, titulo, MessageBoxButtons.OK, MessageBoxIcon.Information)
+        Ui.Mensaje(mensaje, titulo, MessageBoxButtons.OK, MessageBoxIcon.Information)
     End Sub
 
     Public Sub Advertir(mensaje As String, Optional titulo As String = "Sistema de Venta")
-        MessageBox.Show(mensaje, titulo, MessageBoxButtons.OK, MessageBoxIcon.Warning)
+        Ui.Mensaje(mensaje, titulo, MessageBoxButtons.OK, MessageBoxIcon.Warning)
     End Sub
 
     ''' <summary>

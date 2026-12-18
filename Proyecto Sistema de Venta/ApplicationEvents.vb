@@ -31,7 +31,7 @@ Namespace My
         Private Sub MyApplication_UnhandledException(sender As Object, e As UnhandledExceptionEventArgs) Handles Me.UnhandledException
             e.ExitApplication = False
             Try
-                MessageBox.Show(BD.MensajeError(e.Exception) & vbCrLf & vbCrLf &
+                Ui.Mensaje(BD.MensajeError(e.Exception) & vbCrLf & vbCrLf &
                                 "El programa sigue abierto. Si el problema se repite, avise al administrador.",
                                 "Sistema de ventas", MessageBoxButtons.OK, MessageBoxIcon.Error)
             Catch

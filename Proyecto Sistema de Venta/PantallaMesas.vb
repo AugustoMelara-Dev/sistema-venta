@@ -727,7 +727,7 @@ Public Class PantallaMesas
             f.ResumeLayout(False)
             Tema.Aplicar(f)
             AddHandler f.Shown, Sub() cargar()
-            f.ShowDialog(Me)
+            Ui.MostrarModal(f, Me)
         End Using
     End Sub
 

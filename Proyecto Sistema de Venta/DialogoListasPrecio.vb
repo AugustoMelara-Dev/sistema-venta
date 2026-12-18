@@ -208,7 +208,7 @@ Public Module DialogoListasPrecio
             f.ResumeLayout(False)
             Tema.Aplicar(f)
             AddHandler f.Shown, Sub(s As Object, e As EventArgs) cargar(0)
-            f.ShowDialog(propietario)
+            Ui.MostrarModal(f, propietario)
         End Using
     End Sub
 

@@ -153,7 +153,7 @@ Public Class Configuracion
             "Hoy los precios de los productos ya traen el ISV (el cliente paga lo que dice la etiqueta)." & vbCrLf & vbCrLf &
             "¿Volver a escribir los precios sin ISV?" & vbCrLf & vbCrLf &
             "Cada precio de los productos con ISV se divide entre 1 + su tasa: uno de 115.00 al 15 % pasa a 100.00, y el ISV se suma al cobrar.")
-        If MessageBox.Show(Me, pregunta & vbCrLf & vbCrLf & "Vale para todas las cajas: vuelvan a abrir Ventas después del cambio.", "Precios",
+        If Ui.Mensaje(Me, pregunta & vbCrLf & vbCrLf & "Vale para todas las cajas: vuelvan a abrir Ventas después del cambio.", "Precios",
                            MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) <> DialogResult.Yes Then Return
         Try
             Dim n As Integer = Fiscal.CambiarPreciosConIsv(incluir)
@@ -268,7 +268,7 @@ Public Class Configuracion
             f.ResumeLayout(False)
             Tema.Aplicar(f)
             f.ActiveControl = cmbModo
-            If f.ShowDialog(Me) = System.Windows.Forms.DialogResult.OK Then MostrarBascula()
+            If Ui.MostrarModal(f, Me) = System.Windows.Forms.DialogResult.OK Then MostrarBascula()
         End Using
     End Sub
 
@@ -277,7 +277,7 @@ Public Class Configuracion
         Using c As New Configuracion()
             c.SoloConexion = True
             c.StartPosition = FormStartPosition.CenterParent
-            c.ShowDialog(Me)
+            Ui.MostrarModal(c, Me)
         End Using
     End Sub
 
