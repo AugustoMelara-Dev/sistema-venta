@@ -145,7 +145,6 @@ Public Class VentanaPrincipal
         btnCerrarSesion.TabIndex = _botones.Length
     End Sub
 
-    ''' <summary>Muestra una pantalla en el área de trabajo, libera la anterior y marca su botón en el menú.</summary>
     ''' <summary>
     ''' La pantalla que se deja se libera un momento después, cuando la nueva ya se pintó: liberar una
     ''' pantalla con tablas tarda hasta 200 ms y el cajero no tiene por qué esperarlo.
@@ -161,6 +160,7 @@ Public Class VentanaPrincipal
         reloj.Start()
     End Sub
 
+    ''' <summary>Muestra una pantalla en el área de trabajo, libera la anterior y marca su botón en el menú.</summary>
     Private Sub Abrir(boton As Button, pantalla As Form)
         If Not PuedeDejarPantalla() Then
             pantalla.Dispose()
