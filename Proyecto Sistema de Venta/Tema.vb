@@ -631,6 +631,23 @@ Public NotInheritable Class Tema
     ''' Números, fechas y textos cortos (códigos, estados, formas de pago) toman el ancho de su contenido
     ''' para no cortarse; los textos largos (nombres, descripciones) reparten el espacio que sobra.
     ''' </summary>
+    ''' <summary>
+    ''' Pone los datos en la tabla y deja configurar las columnas sin que se vuelva a medir todo después de
+    ''' cada cambio (con «Fill» cada FillWeight, formato o columna oculta recalcula los anchos): se mide una vez al final.
+    ''' </summary>
+    Public Shared Sub CargarGrilla(g As DataGridView, datos As Object, Optional configurar As Action = Nothing)
+        Dim modo As DataGridViewAutoSizeColumnsMode = g.AutoSizeColumnsMode
+        g.SuspendLayout()
+        Try
+            g.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.None
+            g.DataSource = datos
+            If configurar IsNot Nothing Then configurar()
+        Finally
+            g.AutoSizeColumnsMode = modo
+            AjustarColumnas(g)
+            g.ResumeLayout()
+        End Try
+    End Sub
     Private Shared Sub AjustarColumnas(g As DataGridView)
         If g.AutoSizeColumnsMode <> DataGridViewAutoSizeColumnsMode.Fill Then Return
         Dim alguna As DataGridViewColumn = Nothing
