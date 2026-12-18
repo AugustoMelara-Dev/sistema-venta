@@ -4,7 +4,7 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 
 ## [Sin publicar]
 
-## [1.5.0] — sin fecha (se publica con `installer/publicar.ps1`)
+## [1.5.0] — 2026-12-18
 
 ### Logo del negocio y PDF
 
