@@ -40,3 +40,6 @@ TestResults/
 
 # Instalador generado (Inno Setup)
 installer/Output/
+
+# Capturas y resumen que genera Pruebas/PruebasPantallas.vb
+docs/consolidacion/capturas/
