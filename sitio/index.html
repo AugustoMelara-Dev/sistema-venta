@@ -4,11 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sistema de Venta — Punto de venta gratis para tiendas de Honduras</title>
-  <meta name="description" content="Punto de venta (POS) gratis y de código abierto para tiendas de Honduras: vende con lector de código de barras, factura con CAI del SAR, ISV 15 % y 18 %, cuadra la caja y controla el inventario. Para Windows.">
+  <meta name="description" content="Punto de venta (POS) gratis y de código abierto para tiendas de Honduras: venda con lector de código de barras, facture con CAI del SAR e ISV 15 % y 18 %, cuadre la caja y controle el inventario. Para Windows.">
   <meta name="keywords" content="punto de venta Honduras, sistema de facturación Honduras, POS gratis, facturación CAI SAR, sistema de inventario, programa para tienda, caja registradora, ISV 15 %, software de código abierto">
-  <link rel="canonical" href="https://sistema-venta.up.railway.app/">
+  <link rel="canonical" href="https://sitio-production-f48a710a.up.railway.app/">
   <meta name="robots" content="index, follow">
-  <meta name="theme-color" content="#14213d">
+  <meta name="theme-color" content="#000000">
+  <meta name="color-scheme" content="dark">
   <meta name="author" content="Augusto Melara">
 
   <meta property="og:type" content="website">
@@ -16,20 +17,20 @@
   <meta property="og:site_name" content="Sistema de Venta">
   <meta property="og:title" content="Sistema de Venta — Punto de venta gratis para tiendas de Honduras">
   <meta property="og:description" content="Venda con lector de código de barras, facture con CAI del SAR y cuadre la caja al centavo. Gratis y de código abierto.">
-  <meta property="og:url" content="https://sistema-venta.up.railway.app/">
-  <meta property="og:image" content="https://sistema-venta.up.railway.app/img/compartir.png">
+  <meta property="og:url" content="https://sitio-production-f48a710a.up.railway.app/">
+  <meta property="og:image" content="https://sitio-production-f48a710a.up.railway.app/img/compartir.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Pantalla de inicio del Sistema de Venta con las ventas del día">
+  <meta property="og:image:alt" content="Logo de Sistema de Venta junto a la pantalla de ventas del programa">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Sistema de Venta — Punto de venta gratis para Honduras">
   <meta name="twitter:description" content="Lector de código de barras, facturas con CAI del SAR, caja e inventario. Gratis y de código abierto.">
-  <meta name="twitter:image" content="https://sistema-venta.up.railway.app/img/compartir.png">
+  <meta name="twitter:image" content="https://sitio-production-f48a710a.up.railway.app/img/compartir.png">
 
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preload" href="https://cdn.jsdelivr.net/npm/geist@1.10.0/dist/fonts/geist-pixel/GeistPixel-Square.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="https://cdn.jsdelivr.net/npm/geist@1.10.0/dist/fonts/geist-sans/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/estilos.css">
 
   <script type="application/ld+json">
@@ -43,9 +44,9 @@
     "softwareVersion": "1.5.1",
     "inLanguage": "es",
     "description": "Punto de venta de escritorio gratis y de código abierto para tiendas de Honduras: lector de código de barras, facturación con CAI del SAR, caja e inventario.",
-    "url": "https://sistema-venta.up.railway.app/",
+    "url": "https://sitio-production-f48a710a.up.railway.app/",
     "downloadUrl": "https://github.com/AugustoMelara-Dev/sistema-venta-pos/releases/latest",
-    "screenshot": "https://sistema-venta.up.railway.app/img/ventas.png",
+    "screenshot": "https://sitio-production-f48a710a.up.railway.app/img/ventas.png",
     "license": "https://opensource.org/licenses/MIT",
     "isAccessibleForFree": true,
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "HNL" },
@@ -63,6 +64,10 @@
         "acceptedAnswer": { "@type": "Answer", "text": "Sí. No tiene mensualidad, licencias por caja ni funciones bloqueadas. Es código abierto con licencia MIT: puede usarlo, instalarlo en todas las cajas que quiera y modificarlo." } },
       { "@type": "Question", "name": "¿Sirve para facturar con CAI del SAR?",
         "acceptedAnswer": { "@type": "Answer", "text": "Sí. Maneja el CAI con su rango autorizado, el número de 16 dígitos sin huecos ni repetidos aunque cobren varias cajas, el desglose de ISV 15 % y 18 %, ventas exentas y exoneradas, notas de crédito y el libro de ventas en Excel." } },
+      { "@type": "Question", "name": "¿Por qué pide usuario y contraseña si es de código abierto?",
+        "acceptedAnswer": { "@type": "Answer", "text": "Que el código sea abierto no significa que sus datos lo sean. No hay ninguna contraseña de fábrica: la primera vez que abre el programa, usted crea el usuario administrador con la contraseña que quiera, y con él crea a sus empleados. Así nadie que lea el código puede entrar a su tienda." } },
+      { "@type": "Question", "name": "¿Y si olvido la contraseña?",
+        "acceptedAnswer": { "@type": "Answer", "text": "Un administrador cambia la contraseña de cualquier empleado en Usuarios. Si es la del administrador, desde la próxima versión la pantalla de entrada tiene «¿Olvidó su contraseña?»: elige una nueva y lo confirma con el usuario del servidor de datos (root de MySQL), que solo tiene el dueño de la computadora." } },
       { "@type": "Question", "name": "¿Necesita internet?",
         "acceptedAnswer": { "@type": "Answer", "text": "No para vender. Los datos se guardan en la base de datos de la tienda. Internet solo se usa para buscar versiones nuevas, y eso se puede apagar." } },
       { "@type": "Question", "name": "¿Qué necesito para instalarlo?",
@@ -78,208 +83,234 @@
 
   <header class="barra">
     <a class="marca" href="/" aria-label="Sistema de Venta, inicio">
-      <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="3" width="22" height="26" rx="3" fill="#fbf8f1" stroke="currentColor" stroke-width="2.4"/><path d="M10 10h12M10 15h12M10 20h7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="23" cy="23" r="6" fill="#0b6fd6"/><path d="m20.3 23 1.9 1.9 3.4-3.6" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      Sistema de Venta
+      <img src="/favicon.svg" width="28" height="28" alt="">
+      <span>Sistema de Venta</span>
     </a>
     <nav aria-label="Principal">
       <a href="#funciones">Funciones</a>
       <a href="#facturacion">Facturación</a>
-      <a href="#empezar">Cómo empezar</a>
+      <a href="#empezar">Empezar</a>
       <a href="#preguntas">Preguntas</a>
-      <a class="nav-github" href="https://github.com/AugustoMelara-Dev/sistema-venta">GitHub</a>
+      <a href="https://github.com/AugustoMelara-Dev/sistema-venta">GitHub</a>
     </nav>
     <a class="boton boton-chico" href="https://github.com/AugustoMelara-Dev/sistema-venta-pos/releases/latest">Descargar</a>
   </header>
 
   <main id="contenido">
     <section class="portada">
-      <div class="portada-texto">
-        <p class="etiqueta"><span class="punto"></span> Gratis · Código abierto · Hecho para Honduras</p>
-        <h1>Venda rápido.<br>Facture bien.<br><em>Cuadre al centavo.</em></h1>
-        <p class="bajada">Un punto de venta para la pulpería, la ferretería, la farmacia o el restaurante: lector de código de barras, facturas con CAI del SAR, caja e inventario. Sin mensualidades y sin letra pequeña.</p>
-        <div class="acciones">
-          <a class="boton" href="https://github.com/AugustoMelara-Dev/sistema-venta-pos/releases/latest">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19.5h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            Descargar para Windows
-          </a>
-          <a class="boton boton-claro" href="#funciones">Ver lo que hace</a>
-        </div>
-        <ul class="datos">
-          <li><strong>L 0.00</strong><span>al mes, para siempre</span></li>
-          <li><strong>798</strong><span>pruebas automáticas</span></li>
-          <li><strong>ISV 15 % y 18 %</strong><span>exento y exonerado</span></li>
-        </ul>
+      <div class="matriz" aria-hidden="true"></div>
+
+      <div class="escena" aria-hidden="true">
+        <span class="chip" style="--x:-300px;--y:-70px;--d:0s">Pulpería</span>
+        <span class="chip" style="--x:-235px;--y:70px;--d:.6s">Ferretería</span>
+        <span class="chip" style="--x:-150px;--y:-150px;--d:1.2s">Farmacia</span>
+        <span class="chip" style="--x:170px;--y:-145px;--d:.3s">Restaurante</span>
+        <span class="chip" style="--x:245px;--y:-25px;--d:.9s">Librería</span>
+        <span class="chip" style="--x:205px;--y:95px;--d:1.5s">Minisúper</span>
+        <svg class="logo-grande" viewBox="22 22 84 84">
+          <rect class="e" x="25" y="25" width="5" height="5" rx="1" style="--i:0"/>
+          <rect class="e" x="25" y="31" width="5" height="5" rx="1" style="--i:0"/>
+          <rect class="e" x="25" y="37" width="5" height="5" rx="1" style="--i:0"/>
+          <rect class="e" x="25" y="85" width="5" height="5" rx="1" style="--i:0"/>
+          <rect class="e" x="25" y="91" width="5" height="5" rx="1" style="--i:0"/>
+          <rect class="e" x="25" y="97" width="5" height="5" rx="1" style="--i:0"/>
+          <rect class="e" x="31" y="25" width="5" height="5" rx="1" style="--i:1"/>
+          <rect class="e" x="31" y="97" width="5" height="5" rx="1" style="--i:1"/>
+          <rect class="e" x="37" y="25" width="5" height="5" rx="1" style="--i:2"/>
+          <rect class="b" x="37" y="43" width="5" height="5" rx="1" style="--i:2"/>
+          <rect class="b" x="37" y="49" width="5" height="5" rx="1" style="--i:2"/>
+          <rect class="b" x="37" y="55" width="5" height="5" rx="1" style="--i:2"/>
+          <rect class="b" x="37" y="61" width="5" height="5" rx="1" style="--i:2"/>
+          <rect class="b" x="37" y="67" width="5" height="5" rx="1" style="--i:2"/>
+          <rect class="b" x="37" y="73" width="5" height="5" rx="1" style="--i:2"/>
+          <rect class="b" x="37" y="79" width="5" height="5" rx="1" style="--i:2"/>
+          <rect class="e" x="37" y="97" width="5" height="5" rx="1" style="--i:2"/>
+          <rect class="b" x="43" y="43" width="5" height="5" rx="1" style="--i:3"/>
+          <rect class="b" x="43" y="49" width="5" height="5" rx="1" style="--i:3"/>
+          <rect class="b" x="43" y="55" width="5" height="5" rx="1" style="--i:3"/>
+          <rect class="b" x="43" y="61" width="5" height="5" rx="1" style="--i:3"/>
+          <rect class="b" x="43" y="67" width="5" height="5" rx="1" style="--i:3"/>
+          <rect class="b" x="43" y="73" width="5" height="5" rx="1" style="--i:3"/>
+          <rect class="b" x="43" y="79" width="5" height="5" rx="1" style="--i:3"/>
+          <rect class="b" x="55" y="43" width="5" height="5" rx="1" style="--i:5"/>
+          <rect class="b" x="55" y="49" width="5" height="5" rx="1" style="--i:5"/>
+          <rect class="x" x="55" y="55" width="5" height="5" rx="1" style="--i:5"/>
+          <rect class="x" x="55" y="67" width="5" height="5" rx="1" style="--i:5"/>
+          <rect class="b" x="55" y="73" width="5" height="5" rx="1" style="--i:5"/>
+          <rect class="b" x="55" y="79" width="5" height="5" rx="1" style="--i:5"/>
+          <rect class="x" x="61" y="61" width="5" height="5" rx="1" style="--i:6"/>
+          <rect class="b" x="67" y="43" width="5" height="5" rx="1" style="--i:7"/>
+          <rect class="b" x="67" y="49" width="5" height="5" rx="1" style="--i:7"/>
+          <rect class="x" x="67" y="55" width="5" height="5" rx="1" style="--i:7"/>
+          <rect class="x" x="67" y="67" width="5" height="5" rx="1" style="--i:7"/>
+          <rect class="b" x="67" y="73" width="5" height="5" rx="1" style="--i:7"/>
+          <rect class="b" x="67" y="79" width="5" height="5" rx="1" style="--i:7"/>
+          <rect class="b" x="79" y="43" width="5" height="5" rx="1" style="--i:9"/>
+          <rect class="b" x="79" y="49" width="5" height="5" rx="1" style="--i:9"/>
+          <rect class="b" x="79" y="55" width="5" height="5" rx="1" style="--i:9"/>
+          <rect class="b" x="79" y="61" width="5" height="5" rx="1" style="--i:9"/>
+          <rect class="b" x="79" y="67" width="5" height="5" rx="1" style="--i:9"/>
+          <rect class="b" x="79" y="73" width="5" height="5" rx="1" style="--i:9"/>
+          <rect class="b" x="79" y="79" width="5" height="5" rx="1" style="--i:9"/>
+          <rect class="e" x="85" y="25" width="5" height="5" rx="1" style="--i:10"/>
+          <rect class="b" x="85" y="43" width="5" height="5" rx="1" style="--i:10"/>
+          <rect class="b" x="85" y="49" width="5" height="5" rx="1" style="--i:10"/>
+          <rect class="b" x="85" y="55" width="5" height="5" rx="1" style="--i:10"/>
+          <rect class="b" x="85" y="61" width="5" height="5" rx="1" style="--i:10"/>
+          <rect class="b" x="85" y="67" width="5" height="5" rx="1" style="--i:10"/>
+          <rect class="b" x="85" y="73" width="5" height="5" rx="1" style="--i:10"/>
+          <rect class="b" x="85" y="79" width="5" height="5" rx="1" style="--i:10"/>
+          <rect class="e" x="85" y="97" width="5" height="5" rx="1" style="--i:10"/>
+          <rect class="e" x="91" y="25" width="5" height="5" rx="1" style="--i:11"/>
+          <rect class="e" x="91" y="97" width="5" height="5" rx="1" style="--i:11"/>
+          <rect class="e" x="97" y="25" width="5" height="5" rx="1" style="--i:12"/>
+          <rect class="e" x="97" y="31" width="5" height="5" rx="1" style="--i:12"/>
+          <rect class="e" x="97" y="37" width="5" height="5" rx="1" style="--i:12"/>
+          <rect class="e" x="97" y="85" width="5" height="5" rx="1" style="--i:12"/>
+          <rect class="e" x="97" y="91" width="5" height="5" rx="1" style="--i:12"/>
+          <rect class="e" x="97" y="97" width="5" height="5" rx="1" style="--i:12"/>
+          <rect class="escaneo" x="30" y="40" width="68" height="2" rx="1"/>
+        </svg>
       </div>
 
-      <div class="portada-escena" aria-hidden="true">
-        <img class="pantalla" src="/img/ventas.png" width="1938" height="1038" alt="">
-        <div class="impresora">
-          <div class="ranura"></div>
-          <div class="ticket">
-            <p class="t-centro t-negocio">PULPERÍA LA ESQUINA</p>
-            <p class="t-centro">RTN 0801-1990-12345</p>
-            <p class="t-centro">CAI 3F2A1B-C49D7E-8A0F11-5B6C2D-9E8F7A-1C</p>
-            <p class="t-raya"></p>
-            <p class="t-fila"><span>Café molido 400 g</span><span>95.00</span></p>
-            <p class="t-fila"><span>2 x Pan de molde</span><span>84.00</span></p>
-            <p class="t-fila"><span>Refresco 3 L *</span><span>62.50</span></p>
-            <p class="t-raya"></p>
-            <p class="t-fila"><span>Subtotal</span><span>208.62</span></p>
-            <p class="t-fila"><span>ISV 15 %</span><span>23.35</span></p>
-            <p class="t-fila"><span>ISV 18 % *</span><span>9.53</span></p>
-            <p class="t-fila t-total"><span>TOTAL</span><span>L 241.50</span></p>
-            <p class="t-fila"><span>Efectivo</span><span>300.00</span></p>
-            <p class="t-fila"><span>Cambio</span><span>58.50</span></p>
-            <p class="t-raya"></p>
-            <p class="t-centro">000-001-01-00004821</p>
-            <p class="t-centro">¡Gracias por su compra!</p>
-            <div class="t-barras"></div>
-          </div>
-        </div>
+      <h1>Venda, facture<br>y cuadre la caja.</h1>
+      <p class="bajada">Un punto de venta gratis y de código abierto para tiendas de Honduras. Lector de código de barras, facturas con CAI del SAR, caja e inventario. Sin mensualidades.</p>
+      <div class="acciones">
+        <a class="boton" href="https://github.com/AugustoMelara-Dev/sistema-venta-pos/releases/latest">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19.5h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Descargar para Windows
+        </a>
+        <a class="boton boton-oscuro" href="https://github.com/AugustoMelara-Dev/sistema-venta">Ver el código</a>
       </div>
-    </section>
+      <p class="nota">Versión 1.5.1 · Windows 10 y 11 · Licencia MIT</p>
 
-    <section class="cinta" aria-label="Para qué negocios sirve">
-      <div class="cinta-pista">
-        <span>Pulperías</span><span>Ferreterías</span><span>Farmacias</span><span>Tiendas de ropa</span><span>Restaurantes y cafeterías</span><span>Librerías</span><span>Tiendas de celulares</span><span>Minisúper</span><span>Agropecuarias</span>
-        <span aria-hidden="true">Pulperías</span><span aria-hidden="true">Ferreterías</span><span aria-hidden="true">Farmacias</span><span aria-hidden="true">Tiendas de ropa</span><span aria-hidden="true">Restaurantes y cafeterías</span><span aria-hidden="true">Librerías</span><span aria-hidden="true">Tiendas de celulares</span><span aria-hidden="true">Minisúper</span><span aria-hidden="true">Agropecuarias</span>
-      </div>
+      <figure class="ventana">
+        <div class="ventana-barra" aria-hidden="true"><i></i><i></i><i></i></div>
+        <img src="/img/ventas.png" width="1600" height="900" alt="Pantalla de Ventas del programa con el carrito, los totales y las formas de pago" fetchpriority="high">
+      </figure>
     </section>
 
     <section id="funciones" class="seccion">
-      <div class="encabezado">
-        <p class="sobretitulo">Lo de todos los días</p>
-        <h2>Todo lo que pasa en el mostrador, en un solo programa</h2>
-        <p>Pensado para el cajero que atiende una fila: se usa con el teclado, sin buscar botones, y no se traba cuando hay prisa.</p>
-      </div>
+      <p class="sobretitulo">Lo que hace</p>
+      <h2>Todo el mostrador,<br>en un solo programa.</h2>
+      <p class="intro">Pensado para el cajero que atiende una fila: se usa con el teclado, no se traba cuando hay prisa y no necesita internet para vender.</p>
 
       <div class="rejilla">
-        <article class="tarjeta tarjeta-ancha">
-          <div class="tarjeta-texto">
-            <span class="icono"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10.5 8v8M14 8v8M17 8v8"/></svg></span>
-            <h3>Ventas con lector de código de barras</h3>
-            <p>Escanee con un lector USB o con la cámara de su celular, cobre con <kbd>F12</kbd> y el ticket sale en la impresora térmica de 58 u 80 mm, con el logo de su negocio. Efectivo, tarjeta, transferencia o varias formas a la vez, y ventas en espera para atender al siguiente cliente.</p>
-          </div>
-          <img src="/img/ventas.png" width="1938" height="1038" loading="lazy" alt="Pantalla de Ventas con el carrito, los totales y las formas de pago">
-        </article>
-
         <article class="tarjeta">
-          <span class="icono"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/></svg></span>
+          <p class="clave">F12</p>
+          <h3>Ventas con lector</h3>
+          <p>Escanee con un lector USB o con la cámara del celular y cobre con <kbd>F12</kbd>. Efectivo, tarjeta, transferencia o varias a la vez. El ticket sale en la térmica de 58 u 80 mm, con su logo.</p>
+        </article>
+        <article class="tarjeta">
+          <p class="clave">L 0.00</p>
           <h3>La caja cuadra</h3>
-          <p>Un turno por caja, con fondo inicial, entradas y salidas de efectivo. Al cerrar, cuente billetes y monedas: el sistema le dice si sobra o falta y le imprime el corte.</p>
+          <p>Un turno por caja, con fondo inicial, entradas y salidas. Al cerrar cuenta billetes y monedas y el sistema le dice si sobra o falta.</p>
         </article>
         <article class="tarjeta">
-          <span class="icono"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></span>
+          <p class="clave">Kardex</p>
           <h3>Inventario sin sorpresas</h3>
-          <p>Cada entrada, venta, devolución o ajuste queda en el kardex. Sepa qué se está agotando, cuánto vale su inventario y qué se vende más en el mes.</p>
+          <p>Cada entrada, venta, devolución o ajuste queda registrado. Sepa qué se agota, cuánto vale su inventario y qué se vende más.</p>
         </article>
         <article class="tarjeta">
-          <span class="icono"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10.5" width="16" height="10" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5M12 14.5v2.5"/></svg></span>
+          <p class="clave">PIN</p>
           <h3>Cada quien con su permiso</h3>
-          <p>Administrador, supervisor, cajero, inventario y contador. Un cajero no da descuentos ni anula ventas sin el PIN de un supervisor, y todo queda anotado.</p>
+          <p>Administrador, supervisor, cajero, inventario y contador. Un cajero no da descuentos ni anula ventas sin el PIN de un supervisor.</p>
         </article>
         <article class="tarjeta">
-          <span class="icono"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="8" height="6" rx="1.5"/><rect x="13.5" y="4" width="8" height="6" rx="1.5"/><rect x="8" y="15" width="8" height="6" rx="1.5"/><path d="M6.5 10v2.5h11V10M12 12.5V15"/></svg></span>
+          <p class="clave">1 base</p>
           <h3>Varias cajas a la vez</h3>
-          <p>Conecte las computadoras de la tienda a la misma base de datos. Dos cajas nunca venden el último producto dos veces ni repiten un número de factura.</p>
+          <p>Todas las computadoras de la tienda usan la misma base de datos. Nunca venden el último producto dos veces ni repiten una factura.</p>
         </article>
         <article class="tarjeta">
-          <span class="icono"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5M8.5 13h7M8.5 16.5h5"/></svg></span>
-          <h3>Comprobantes en PDF</h3>
-          <p>Tickets, facturas, notas de crédito, cotizaciones y apartados se guardan en PDF, ordenados por tipo y por mes, listos para mandar por WhatsApp o correo.</p>
-        </article>
-        <article class="tarjeta">
-          <span class="icono"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M17 11h1.5a2.5 2.5 0 0 1 0 5H17M8 3v3M12 3v3"/></svg></span>
-          <h3>También para restaurantes</h3>
-          <p>Mesas y comandas para cocina y bar, pre-cuentas y cobro por mesa. Además: compras a proveedores, ventas al crédito, apartados y listas de precios.</p>
+          <p class="clave">Mesas</p>
+          <h3>También restaurantes</h3>
+          <p>Mesas, comandas para cocina y bar y pre-cuentas. Además: compras, ventas al crédito, apartados, listas de precios y PDF de cada comprobante.</p>
         </article>
       </div>
     </section>
 
-    <section id="facturacion" class="seccion seccion-oscura">
-      <div class="dividida">
-        <div>
-          <p class="sobretitulo">Facturación del SAR</p>
-          <h2>Facturas con CAI, sin miedo a la auditoría</h2>
-          <ul class="lista-check">
-            <li>CAI con su rango autorizado y su fecha límite, con aviso antes de que se venza o se acabe.</li>
-            <li>Número de 16 dígitos seguido, sin huecos ni repetidos, aunque cobren varias cajas al mismo tiempo.</li>
-            <li>Desglose de ISV 15 % y 18 %, importe exento y exonerado, y el total en letras.</li>
-            <li>Notas de crédito para devoluciones, con su propio rango.</li>
-            <li>Libro de ventas en Excel, con el resumen del ISV por mes.</li>
-          </ul>
-        </div>
-        <figure class="marco">
-          <img src="/img/facturacion.png" width="1136" height="689" loading="lazy" alt="Pantalla de Facturación con los rangos de CAI y el libro de ventas">
-        </figure>
+    <section id="facturacion" class="seccion dividida">
+      <div>
+        <p class="sobretitulo">Facturación del SAR</p>
+        <h2>Facturas con CAI,<br>sin miedo a la auditoría.</h2>
+        <ul class="lista">
+          <li>CAI con su rango y fecha límite, con aviso antes de que se venza o se acabe.</li>
+          <li>Número de 16 dígitos seguido, sin huecos ni repetidos, aunque cobren varias cajas.</li>
+          <li>ISV 15 % y 18 %, exento y exonerado, y el total en letras.</li>
+          <li>Notas de crédito con su propio rango y libro de ventas en Excel.</li>
+        </ul>
       </div>
+      <div class="impresora" aria-hidden="true">
+        <div class="ranura"></div>
+        <div class="ticket">
+          <p class="t-centro t-negocio">PULPERÍA LA ESQUINA</p>
+          <p class="t-centro">RTN 0801-1990-12345</p>
+          <p class="t-centro">CAI 3F2A1B-C49D7E-8A0F11-5B6C2D-9E8F7A-1C</p>
+          <p class="t-raya"></p>
+          <p class="t-fila"><span>Café molido 400 g</span><span>95.00</span></p>
+          <p class="t-fila"><span>2 x Pan de molde</span><span>84.00</span></p>
+          <p class="t-fila"><span>Refresco 3 L *</span><span>62.50</span></p>
+          <p class="t-raya"></p>
+          <p class="t-fila"><span>Subtotal</span><span>208.62</span></p>
+          <p class="t-fila"><span>ISV 15 %</span><span>23.35</span></p>
+          <p class="t-fila"><span>ISV 18 % *</span><span>9.53</span></p>
+          <p class="t-fila t-total"><span>TOTAL</span><span>L 241.50</span></p>
+          <p class="t-fila"><span>Efectivo</span><span>300.00</span></p>
+          <p class="t-fila"><span>Cambio</span><span>58.50</span></p>
+          <p class="t-raya"></p>
+          <p class="t-centro">000-001-01-00004821</p>
+          <p class="t-centro">¡Gracias por su compra!</p>
+          <div class="t-barras"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="seccion cifras" aria-label="En números">
+      <div><strong>L 0</strong><span>al mes, para siempre</span></div>
+      <div><strong>798</strong><span>pruebas automáticas en cada versión</span></div>
+      <div><strong>3</strong><span>tamaños de pantalla revisados, de 1024 a 1920</span></div>
+      <div><strong>0</strong><span>publicidad, rastreo o datos fuera de su tienda</span></div>
     </section>
 
     <section class="seccion">
-      <div class="encabezado">
-        <p class="sobretitulo">Véalo por dentro</p>
-        <h2>Pantallas claras, a cualquier tamaño</h2>
-        <p>Cada pantalla se revisa automáticamente en 1024x768, 1366x768 y 1920x1080: nada cortado, nada encimado.</p>
-      </div>
+      <p class="sobretitulo">Por dentro</p>
+      <h2>Pantallas claras.</h2>
       <div class="galeria">
-        <figure><img src="/img/inicio.png" width="1938" height="1038" loading="lazy" alt="Inicio: lo vendido hoy, el estado de la caja y los productos por agotarse"><figcaption>Inicio: cómo va el día</figcaption></figure>
-        <figure><img src="/img/caja.png" width="1938" height="1038" loading="lazy" alt="Caja: turno abierto, movimientos y efectivo esperado"><figcaption>Caja: turno y efectivo esperado</figcaption></figure>
-        <figure><img src="/img/inventario.png" width="1938" height="1038" loading="lazy" alt="Inventario con filtros y movimientos por producto"><figcaption>Inventario y kardex</figcaption></figure>
-        <figure><img src="/img/historial.png" width="1938" height="1038" loading="lazy" alt="Historial de ventas por fechas con totales por forma de pago"><figcaption>Historial de ventas</figcaption></figure>
-        <figure><img src="/img/productos.png" width="1366" height="768" loading="lazy" alt="Productos con costo, margen y stock"><figcaption>Productos con costo y margen</figcaption></figure>
-        <figure><img src="/img/configuracion.png" width="1366" height="768" loading="lazy" alt="Configuración con el logo del negocio"><figcaption>Su logo en todos los comprobantes</figcaption></figure>
+        <figure><img src="/img/inicio.png" width="1600" height="900" loading="lazy" alt="Inicio: lo vendido hoy, el estado de la caja y los productos por agotarse"><figcaption>Inicio: cómo va el día</figcaption></figure>
+        <figure><img src="/img/caja.png" width="1600" height="900" loading="lazy" alt="Caja: turno abierto, movimientos y efectivo esperado"><figcaption>Caja y efectivo esperado</figcaption></figure>
+        <figure><img src="/img/facturacion.png" width="1600" height="900" loading="lazy" alt="Facturación con los rangos de CAI y el libro de ventas"><figcaption>Rangos de CAI</figcaption></figure>
+        <figure><img src="/img/inventario.png" width="1600" height="900" loading="lazy" alt="Inventario con filtros y movimientos por producto"><figcaption>Inventario y kardex</figcaption></figure>
+        <figure><img src="/img/historial.png" width="1600" height="900" loading="lazy" alt="Historial de ventas por fechas con totales por forma de pago"><figcaption>Historial de ventas</figcaption></figure>
+        <figure><img src="/img/configuracion.png" width="1600" height="900" loading="lazy" alt="Configuración con el logo del negocio"><figcaption>Su logo en los comprobantes</figcaption></figure>
       </div>
     </section>
 
-    <section class="seccion confianza">
-      <div class="encabezado">
-        <p class="sobretitulo">Por qué confiar</p>
-        <h2>Su información se queda en su tienda</h2>
-      </div>
-      <div class="tres">
-        <div>
-          <h3>Sin internet para vender</h3>
-          <p>Las ventas, los clientes y el inventario se guardan en la base de datos de su tienda. El programa no tiene publicidad, estadísticas de uso ni rastreo.</p>
-        </div>
-        <div>
-          <h3>A prueba de cortes</h3>
-          <p>Si se va la luz o se cae la red al cobrar, la venta no se duplica. Las actualizaciones se instalan sin perder datos y comprueban que el instalador sea el original.</p>
-        </div>
-        <div>
-          <h3>Código a la vista</h3>
-          <p>Cualquiera puede revisar cómo funciona. Las contraseñas se guardan cifradas, los permisos se revisan en la base de datos y una bitácora delata los cambios hechos a escondidas.</p>
-        </div>
-      </div>
-    </section>
-
-    <section id="empezar" class="seccion pasos-seccion">
-      <div class="encabezado">
-        <p class="sobretitulo">Cómo empezar</p>
-        <h2>Vendiendo en menos de 15 minutos</h2>
-      </div>
+    <section id="empezar" class="seccion">
+      <p class="sobretitulo">Cómo empezar</p>
+      <h2>Vendiendo en 15 minutos.</h2>
       <ol class="pasos">
         <li>
-          <span class="numero">1</span>
+          <span class="numero">01</span>
           <h3>Instale la base de datos</h3>
           <p>Descargue <a href="https://www.apachefriends.org/es/">XAMPP</a> (gratis) y encienda MySQL. Si ya tiene MySQL o MariaDB, también sirve.</p>
         </li>
         <li>
-          <span class="numero">2</span>
+          <span class="numero">02</span>
           <h3>Instale Sistema de Venta</h3>
-          <p>Baje el instalador y ábralo. No necesita permisos de administrador. El programa crea la base de datos solo.</p>
+          <p>Baje el instalador y ábralo. No pide permisos de administrador y crea la base de datos solo.</p>
         </li>
         <li>
-          <span class="numero">3</span>
+          <span class="numero">03</span>
           <h3>Cree su usuario y venda</h3>
-          <p>Elija su contraseña, cargue sus productos (o los de ejemplo para probar) y abra la caja. Listo.</p>
+          <p>No hay contraseñas de fábrica: usted elige la del administrador. Cargue sus productos, abra la caja y listo.</p>
         </li>
       </ol>
     </section>
 
-    <section id="preguntas" class="seccion">
-      <div class="encabezado">
-        <p class="sobretitulo">Preguntas frecuentes</p>
-        <h2>Lo que más nos preguntan</h2>
+    <section id="preguntas" class="seccion preguntas-seccion">
+      <div>
+        <p class="sobretitulo">Preguntas</p>
+        <h2>Preguntas frecuentes.</h2>
       </div>
       <div class="preguntas">
         <details>
@@ -289,6 +320,14 @@
         <details>
           <summary>¿Sirve para facturar con CAI del SAR?</summary>
           <p>Sí. Maneja el CAI con su rango autorizado, el número de 16 dígitos sin huecos ni repetidos aunque cobren varias cajas, el desglose de ISV 15 % y 18 %, ventas exentas y exoneradas, notas de crédito y el libro de ventas en Excel.</p>
+        </details>
+        <details>
+          <summary>¿Por qué pide usuario y contraseña si es de código abierto?</summary>
+          <p>Que el código sea abierto no significa que sus datos lo sean. No hay ninguna contraseña de fábrica: la primera vez que abre el programa, usted crea el usuario administrador con la contraseña que quiera, y con él crea a sus empleados. Así nadie que lea el código puede entrar a su tienda.</p>
+        </details>
+        <details>
+          <summary>¿Y si olvido la contraseña?</summary>
+          <p>Un administrador cambia la de cualquier empleado en <strong>Usuarios</strong>. Si es la del administrador, desde la próxima versión la pantalla de entrada tiene <strong>¿Olvidó su contraseña?</strong>: elige una nueva y lo confirma con el usuario del servidor de datos (<code>root</code> de MySQL), que solo tiene el dueño de la computadora.</p>
         </details>
         <details>
           <summary>¿Necesita internet?</summary>
@@ -314,30 +353,35 @@
     </section>
 
     <section class="final">
-      <div class="final-caja">
-        <h2>Su tienda merece un buen sistema.<br>Y no tiene por qué pagar por él.</h2>
-        <p>Versión 1.5.1 · Windows 10 y 11 · Licencia MIT</p>
-        <div class="acciones acciones-centro">
-          <a class="boton boton-blanco" href="https://github.com/AugustoMelara-Dev/sistema-venta-pos/releases/latest">Descargar gratis</a>
-          <a class="boton boton-borde" href="https://github.com/AugustoMelara-Dev/sistema-venta">Ver el código en GitHub</a>
-        </div>
+      <img src="/favicon.svg" width="72" height="72" alt="">
+      <h2>Su tienda merece un buen sistema.<br>Y no tiene por qué pagarlo.</h2>
+      <div class="acciones">
+        <a class="boton" href="https://github.com/AugustoMelara-Dev/sistema-venta-pos/releases/latest">Descargar gratis</a>
+        <a class="boton boton-oscuro" href="https://github.com/AugustoMelara-Dev/sistema-venta">Ver el código</a>
       </div>
     </section>
   </main>
 
   <footer class="pie">
-    <div>
-      <strong>Sistema de Venta</strong>
+    <div class="pie-marca">
+      <img src="/marca.svg" width="196" height="32" alt="sistema-venta">
       <p>Punto de venta gratis y de código abierto para tiendas de Honduras.</p>
     </div>
-    <nav aria-label="Enlaces del pie">
+    <nav class="pie-col" aria-label="Sistema de Venta">
+      <p>Sistema de Venta</p>
+      <a href="https://github.com/AugustoMelara-Dev/sistema-venta-pos/releases/latest">Descargar</a>
       <a href="https://github.com/AugustoMelara-Dev/sistema-venta/blob/main/docs/manual-de-usuario.md">Manual de usuario</a>
       <a href="https://github.com/AugustoMelara-Dev/sistema-venta/blob/main/docs/instalacion.md">Instalación</a>
       <a href="https://github.com/AugustoMelara-Dev/sistema-venta/blob/main/CHANGELOG.md">Novedades</a>
-      <a href="https://github.com/AugustoMelara-Dev/sistema-venta-pos/blob/main/privacidad.txt">Privacidad</a>
-      <a href="https://github.com/AugustoMelara-Dev/sistema-venta/blob/main/LICENSE">Licencia MIT</a>
     </nav>
-    <p class="pie-firma">Hecho en Honduras por <a href="https://github.com/AugustoMelara-Dev">Augusto Melara</a>.</p>
+    <nav class="pie-col" aria-label="Legal y código">
+      <p>Código y legal</p>
+      <a href="https://github.com/AugustoMelara-Dev/sistema-venta">Código fuente</a>
+      <a href="https://github.com/AugustoMelara-Dev/sistema-venta/blob/main/LICENSE">Licencia MIT</a>
+      <a href="https://github.com/AugustoMelara-Dev/sistema-venta-pos/blob/main/privacidad.txt">Privacidad</a>
+      <a href="https://github.com/AugustoMelara-Dev/sistema-venta/blob/main/SECURITY.md">Seguridad</a>
+    </nav>
+    <p class="pie-firma">© 2026 <a href="https://github.com/AugustoMelara-Dev">Augusto Melara</a>. Hecho en Honduras.</p>
   </footer>
 </body>
 </html>

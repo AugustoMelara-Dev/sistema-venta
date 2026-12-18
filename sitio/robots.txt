@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://sistema-venta.up.railway.app/sitemap.xml
+Sitemap: https://sitio-production-f48a710a.up.railway.app/sitemap.xml
