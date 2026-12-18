@@ -328,7 +328,8 @@ Public Module Comandas
     Public Function PreCuenta(c As Comanda, totales As TotalesVenta) As List(Of RenglonTicket)
         Dim col As Integer = AppConfig.Columnas
         Dim r As New List(Of RenglonTicket)()
-        r.Add(New RenglonTicket(ImpresorTicket.Centrar(AppConfig.NegocioNombre, col), True))
+        ' El mismo encabezado que los demás documentos: logo, nombre, dirección, teléfono y RTN.
+        ImpresorTicket.AgregarEncabezado(r, col)
         r.Add(New RenglonTicket(ImpresorTicket.Centrar("CUENTA - " & c.Mesa, col), True))
         r.Add(New RenglonTicket(ImpresorTicket.Centrar("No es factura", col)))
         r.Add(New RenglonTicket(ImpresorTicket.DosColumnas("Cuenta " & c.Id, DateTime.Now.ToString("dd/MM/yyyy HH:mm"), col)))

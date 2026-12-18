@@ -24,6 +24,12 @@ Public Class Entorno
             IO.Directory.CreateDirectory(_carpeta)
             Environment.SetEnvironmentVariable("SISTEMAVENTA_CONFIG", _carpeta)
         End If
+        ' Los PDF de las pruebas tampoco van a Documentos\Sistema de Venta del usuario.
+        If String.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("SISTEMAVENTA_DOCUMENTOS")) Then
+            Dim docs As String = IO.Path.Combine(If(_carpeta = "", IO.Path.GetTempPath(), _carpeta), "documentos")
+            IO.Directory.CreateDirectory(docs)
+            Environment.SetEnvironmentVariable("SISTEMAVENTA_DOCUMENTOS", docs)
+        End If
     End Sub
 
     <AssemblyCleanup>

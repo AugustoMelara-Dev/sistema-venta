@@ -386,7 +386,7 @@ Public Class ReporteVentas
     Private Sub ExportarReportesPdf(sender As Object, e As EventArgs)
         Using dialogo As New SaveFileDialog()
             dialogo.Filter = "PDF (*.pdf)|*.pdf"
-            dialogo.FileName = "reportes_" & dtpDesde.Value.ToString("yyyyMMdd") & "_" & dtpHasta.Value.ToString("yyyyMMdd") & ".pdf"
+            SugerirPdf(dialogo, "Reportes", "Reportes del negocio")
             If Ui.MostrarModal(dialogo, Me) <> System.Windows.Forms.DialogResult.OK Then Return
             Try
                 Cursor = Cursors.WaitCursor
@@ -409,7 +409,7 @@ Public Class ReporteVentas
         End If
         Using dialogo As New SaveFileDialog()
             dialogo.Filter = "PDF (*.pdf)|*.pdf"
-            dialogo.FileName = "ventas_" & dtpDesde.Value.ToString("yyyyMMdd") & "_" & dtpHasta.Value.ToString("yyyyMMdd") & ".pdf"
+            SugerirPdf(dialogo, "Reportes", "Ventas")
             If Ui.MostrarModal(dialogo, Me) <> System.Windows.Forms.DialogResult.OK Then Return
             Try
                 Cursor = Cursors.WaitCursor
@@ -467,6 +467,13 @@ Public Class ReporteVentas
                 Cursor = Cursors.Default
             End Try
         End Using
+    End Sub
+
+    ''' <summary>Propone Documentos\Sistema de Venta\<tipo>\<año>-<mes>\<nombre> del dd-mm-aaaa al dd-mm-aaaa.pdf (sin pisar ninguno).</summary>
+    Private Sub SugerirPdf(dialogo As SaveFileDialog, tipo As String, nombre As String)
+        Dim ruta As String = Documentos.RutaReporte(tipo, nombre & " del " & dtpDesde.Value.ToString("dd-MM-yyyy") & " al " & dtpHasta.Value.ToString("dd-MM-yyyy"))
+        dialogo.InitialDirectory = IO.Path.GetDirectoryName(ruta)
+        dialogo.FileName = IO.Path.GetFileName(ruta)
     End Sub
 
 End Class

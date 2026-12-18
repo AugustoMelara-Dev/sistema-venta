@@ -95,34 +95,24 @@ Public Module Pdf
     ''' </summary>
     Public Sub Guardar(ruta As String, titulo As String, subtitulo As String, secciones As IList(Of KeyValuePair(Of String, DataTable)))
         If secciones Is Nothing OrElse secciones.Count = 0 Then Throw New ArgumentException("No hay nada para guardar.")
-        Dim bytes As Byte() = Generar(titulo, subtitulo, secciones)
-        Dim temporal As String = ruta & ".tmp"
-        File.WriteAllBytes(temporal, bytes)
-        If File.Exists(ruta) Then File.Delete(ruta)
-        File.Move(temporal, ruta)
+        EscribirArchivo(ruta, Generar(titulo, subtitulo, secciones))
     End Sub
 
     ''' <summary>Arma el PDF en memoria.</summary>
     Friend Function Generar(titulo As String, subtitulo As String, secciones As IList(Of KeyValuePair(Of String, DataTable))) As Byte()
         Dim paginas As New List(Of Pagina)()
         Dim primera As Boolean = True
+        Dim logo As ImagenPdf = ImagenDelLogo()
         For Each s In secciones
-            Armar(paginas, If(primera, titulo, ""), If(primera, subtitulo, ""), s.Key, If(s.Value, New DataTable()))
+            Armar(paginas, If(primera, titulo, ""), If(primera, subtitulo, ""), s.Key, If(s.Value, New DataTable()), logo)
             primera = False
         Next
-        ' Pie de cada página: el negocio, cuándo se hizo y el número de página.
-        Dim pie As String = AppConfig.NegocioNombre & " · " & DateTime.Now.ToString("dd/MM/yyyy HH:mm")
-        For i As Integer = 0 To paginas.Count - 1
-            Dim p As Pagina = paginas(i)
-            Texto(p.Dibujo, pie, Margen, Margen - 18.0F, 7.5F, False, 0.45F)
-            Dim numero As String = "Página " & (i + 1) & " de " & paginas.Count
-            Texto(p.Dibujo, numero, p.Ancho - Margen - AnchoTexto(numero, 7.5F), Margen - 18.0F, 7.5F, False, 0.45F)
-        Next
-        Return Escribir(paginas)
+        PonerPie(paginas)
+        Return Escribir(paginas, titulo, logo)
     End Function
 
     ''' <summary>Agrega las páginas de una sección (empieza en una página nueva).</summary>
-    Private Sub Armar(paginas As List(Of Pagina), titulo As String, subtitulo As String, nombre As String, t As DataTable)
+    Private Sub Armar(paginas As List(Of Pagina), titulo As String, subtitulo As String, nombre As String, t As DataTable, logo As ImagenPdf)
         Dim columnas As List(Of DataColumn) = t.Columns.Cast(Of DataColumn)().ToList()
         Dim filas As List(Of DataRow) = t.Rows.Cast(Of DataRow)().Where(Function(r) r.RowState <> DataRowState.Deleted).ToList()
         Dim textos As New List(Of String())(filas.Count)
@@ -170,6 +160,16 @@ Public Module Pdf
                 paginas.Add(p)
                 y = altoPagina - Margen
                 If conTitulo AndAlso titulo <> "" Then
+                    ' El logo arriba a la derecha, a la altura del título (40 pt de alto, 160 de ancho como mucho).
+                    If logo IsNot Nothing Then
+                        Dim h As Single = 40.0F
+                        Dim w As Single = logo.Ancho * h / logo.Alto
+                        If w > 160.0F Then
+                            h *= 160.0F / w
+                            w = 160.0F
+                        End If
+                        DibujarLogo(p.Dibujo, anchoPagina - Margen - w, altoPagina - Margen - h, w, h)
+                    End If
                     Texto(p.Dibujo, titulo, Margen, y - 16.0F, 16.0F, True, 0.0F)
                     y -= 24.0F
                     If subtitulo <> "" Then
@@ -250,8 +250,151 @@ Public Module Pdf
         Return sb.ToString()
     End Function
 
-    ''' <summary>Arma el archivo: catálogo, páginas, las dos letras y el dibujo de cada página, con su índice (xref).</summary>
-    Private Function Escribir(paginas As List(Of Pagina)) As Byte()
+    ' ------------------------------------------------------------------ documentos (tickets, facturas, cortes…)
+
+    Private Const LetraDocumento As Single = 9.5F
+
+    ''' <summary>
+    ''' Arma un PDF carta con los mismos renglones que salen en la impresora (factura, nota de crédito,
+    ''' corte, cotización, apartado, pre-cuenta…), en letra de ancho fijo, centrado y con el logo.
+    ''' Así el PDF dice exactamente lo que dice el papel.
+    ''' </summary>
+    Friend Function GenerarDocumento(titulo As String, renglones As IList(Of RenglonTicket)) As Byte()
+        Dim columnas As Integer = Math.Max(20, renglones.Where(Function(r) Not r.EsLogo).Select(Function(r) If(r.Doble, r.Texto.Length * 2, r.Texto.Length)).DefaultIfEmpty(0).Max())
+        Dim anchoLetra As Single = LetraDocumento * 0.6F
+        Dim anchoBloque As Single = columnas * anchoLetra
+        Dim x0 As Single = (AnchoCarta - anchoBloque) / 2.0F
+        Dim alto As Single = LetraDocumento * 1.3F
+        Dim paginas As New List(Of Pagina)()
+        Dim p As Pagina = Nothing
+        Dim y As Single = 0
+        Dim nueva As Action = Sub()
+                                  p = New Pagina() With {.Ancho = AnchoCarta, .Alto = AltoCarta}
+                                  paginas.Add(p)
+                                  y = AltoCarta - Margen
+                              End Sub
+        nueva()
+        Dim logo As ImagenPdf = ImagenDelLogo()
+        For Each r As RenglonTicket In renglones
+            If r.EsLogo Then
+                If logo Is Nothing Then Continue For
+                Dim w As Single = anchoBloque * 0.6F
+                Dim h As Single = logo.Alto * w / logo.Ancho
+                If h > 90.0F Then
+                    w *= 90.0F / h
+                    h = 90.0F
+                End If
+                If y - h < Margen Then nueva()
+                DibujarLogo(p.Dibujo, x0 + (anchoBloque - w) / 2.0F, y - h, w, h)
+                y -= h + alto * 0.5F
+                Continue For
+            End If
+            Dim tam As Single = If(r.Doble, LetraDocumento * 2.0F, LetraDocumento)
+            Dim paso As Single = If(r.Doble, alto * 2.0F, alto)
+            If y - paso < Margen Then nueva()
+            Dim texto As String = If(r.CodigoBarras IsNot Nothing, r.CodigoBarras, r.Texto)
+            TextoFijo(p.Dibujo, texto, x0, y - tam, tam, r.Negrita OrElse r.Doble)
+            y -= paso
+        Next
+        PonerPie(paginas)
+        Return Escribir(paginas, titulo, logo)
+    End Function
+
+    ''' <summary>Guarda un documento hecho de renglones de ticket.</summary>
+    Public Sub GuardarDocumento(ruta As String, titulo As String, renglones As IList(Of RenglonTicket))
+        EscribirArchivo(ruta, GenerarDocumento(titulo, renglones))
+    End Sub
+
+    Private Sub EscribirArchivo(ruta As String, bytes As Byte())
+        Dim carpeta As String = Path.GetDirectoryName(ruta)
+        If carpeta <> "" Then Directory.CreateDirectory(carpeta)
+        Dim temporal As String = ruta & ".tmp"
+        File.WriteAllBytes(temporal, bytes)
+        If File.Exists(ruta) Then File.Delete(ruta)
+        File.Move(temporal, ruta)
+    End Sub
+
+    Private Sub TextoFijo(sb As StringBuilder, texto As String, x As Single, y As Single, tamano As Single, negrita As Boolean)
+        If String.IsNullOrEmpty(texto) OrElse texto.Trim() = "" Then Return
+        sb.Append("0 g BT /").Append(If(negrita, "F4", "F3")).Append(" "c).Append(Num(tamano)).Append(" Tf ").
+           Append(Num(x)).Append(" "c).Append(Num(y)).Append(" Td (").Append(Escapar(texto)).Append(") Tj ET").Append(vbLf)
+    End Sub
+
+    ' ------------------------------------------------------------------ logo
+
+    ''' <summary>El logo listo para el PDF: píxeles RGB comprimidos con zlib (FlateDecode).</summary>
+    Private NotInheritable Class ImagenPdf
+        Public Ancho As Integer
+        Public Alto As Integer
+        Public Datos As Byte()
+    End Class
+
+    Private Function ImagenDelLogo() As ImagenPdf
+        Dim img As Bitmap
+        Try
+            img = Logo.Imagen()
+        Catch ex As Exception
+            BD.Registrar(ex)
+            Return Nothing
+        End Try
+        If img Is Nothing Then Return Nothing
+        Using img
+            Dim rgb(img.Width * img.Height * 3 - 1) As Byte
+            Dim i As Integer = 0
+            For y As Integer = 0 To img.Height - 1
+                For x As Integer = 0 To img.Width - 1
+                    Dim c As Color = img.GetPixel(x, y)
+                    rgb(i) = c.R : rgb(i + 1) = c.G : rgb(i + 2) = c.B
+                    i += 3
+                Next
+            Next
+            Return New ImagenPdf() With {.Ancho = img.Width, .Alto = img.Height, .Datos = Zlib(rgb)}
+        End Using
+    End Function
+
+    ''' <summary>Comprime en formato zlib (lo que pide FlateDecode): cabecera, deflate y suma Adler-32.</summary>
+    Friend Function Zlib(datos As Byte()) As Byte()
+        Using ms As New MemoryStream()
+            ms.WriteByte(&H78) : ms.WriteByte(&H9C)
+            Using d As New Compression.DeflateStream(ms, Compression.CompressionLevel.Optimal, True)
+                d.Write(datos, 0, datos.Length)
+            End Using
+            Dim a As UInteger = 1, b As UInteger = 0
+            For Each v As Byte In datos
+                a = (a + v) Mod 65521UI
+                b = (b + a) Mod 65521UI
+            Next
+            Dim suma As UInteger = (b << 16) Or a
+            ms.WriteByte(CByte((suma >> 24) And &HFF)) : ms.WriteByte(CByte((suma >> 16) And &HFF))
+            ms.WriteByte(CByte((suma >> 8) And &HFF)) : ms.WriteByte(CByte(suma And &HFF))
+            Return ms.ToArray()
+        End Using
+    End Function
+
+    Private Sub DibujarLogo(sb As StringBuilder, x As Single, y As Single, ancho As Single, alto As Single)
+        sb.Append("q ").Append(Num(ancho)).Append(" 0 0 ").Append(Num(alto)).Append(" "c).Append(Num(x)).Append(" "c).Append(Num(y)).
+           Append(" cm /Logo Do Q").Append(vbLf)
+    End Sub
+
+    ''' <summary>Pie de cada página: el negocio, cuándo se hizo y el número de página.</summary>
+    Private Sub PonerPie(paginas As List(Of Pagina))
+        Dim pie As String = AppConfig.NegocioNombre & " · " & DateTime.Now.ToString("dd/MM/yyyy HH:mm")
+        For i As Integer = 0 To paginas.Count - 1
+            Dim p As Pagina = paginas(i)
+            Texto(p.Dibujo, pie, Margen, Margen - 18.0F, 7.5F, False, 0.45F)
+            Dim numero As String = "Página " & (i + 1) & " de " & paginas.Count
+            Texto(p.Dibujo, numero, p.Ancho - Margen - AnchoTexto(numero, 7.5F), Margen - 18.0F, 7.5F, False, 0.45F)
+        Next
+    End Sub
+
+    ' ------------------------------------------------------------------ archivo
+
+    ''' <summary>
+    ''' Arma el archivo. Objetos: 1 catálogo, 2 páginas, 3 a 6 letras (Helvetica, Helvetica negrita,
+    ''' Courier, Courier negrita), 7 datos del documento (título, autor, programa, fecha), 8 el logo
+    ''' (si hay); después, cada página y su dibujo.
+    ''' </summary>
+    Private Function Escribir(paginas As List(Of Pagina), titulo As String, logo As ImagenPdf) As Byte()
         Using ms As New MemoryStream()
             Dim posiciones As New List(Of Long)()
             Dim poner As Action(Of String) = Sub(s As String)
@@ -262,27 +405,43 @@ Public Module Pdf
                                                   posiciones.Add(ms.Position)
                                                   poner(posiciones.Count & " 0 obj" & vbLf & cuerpo & vbLf & "endobj" & vbLf)
                                               End Sub
+            Dim flujo As Action(Of String, Byte()) = Sub(diccionario As String, datos As Byte())
+                                                         posiciones.Add(ms.Position)
+                                                         poner(posiciones.Count & " 0 obj" & vbLf & "<< " & diccionario & " /Length " & datos.Length & " >>" & vbLf & "stream" & vbLf)
+                                                         ms.Write(datos, 0, datos.Length)
+                                                         poner(vbLf & "endstream" & vbLf & "endobj" & vbLf)
+                                                     End Sub
             poner("%PDF-1.4" & vbLf)
             ms.Write(New Byte() {&H25, &HE2, &HE3, &HCF, &HD3, &HA}, 0, 6)
 
-            ' 1 catálogo, 2 páginas, 3 y 4 letras; desde el 5, cada página y su dibujo.
+            Const PrimeraPagina As Integer = 9
             Dim hijos As New StringBuilder()
             For i As Integer = 0 To paginas.Count - 1
-                hijos.Append(5 + i * 2).Append(" 0 R ")
+                hijos.Append(PrimeraPagina + i * 2).Append(" 0 R ")
             Next
             objeto("<< /Type /Catalog /Pages 2 0 R >>")
             objeto("<< /Type /Pages /Kids [" & hijos.ToString().Trim() & "] /Count " & paginas.Count & " >>")
             objeto("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>")
             objeto("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>")
+            objeto("<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>")
+            objeto("<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold /Encoding /WinAnsiEncoding >>")
+            objeto("<< /Title (" & Escapar(If(titulo, "")) & ") /Author (" & Escapar(AppConfig.NegocioNombre) & ")" &
+                   " /Creator (Sistema de Venta) /Producer (Sistema de Venta " & Escapar(Diagnostico.VersionPrograma()) & ")" &
+                   " /CreationDate (D:" & DateTime.Now.ToString("yyyyMMddHHmmss", Inv) & ") >>")
+            If logo IsNot Nothing Then
+                flujo("/Type /XObject /Subtype /Image /Width " & logo.Ancho & " /Height " & logo.Alto &
+                      " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode", logo.Datos)
+            Else
+                ' El número 8 queda ocupado igual, para que las páginas empiecen siempre en el 9.
+                objeto("null")
+            End If
+            Dim recursos As String = "/Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R >>" &
+                                     If(logo IsNot Nothing, " /XObject << /Logo 8 0 R >>", "") & " >>"
             For i As Integer = 0 To paginas.Count - 1
                 Dim p As Pagina = paginas(i)
                 objeto("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " & Num(p.Ancho) & " " & Num(p.Alto) & "] " &
-                       "/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents " & (6 + i * 2) & " 0 R >>")
-                Dim contenido As Byte() = Ansi.GetBytes(p.Dibujo.ToString())
-                posiciones.Add(ms.Position)
-                poner(posiciones.Count & " 0 obj" & vbLf & "<< /Length " & contenido.Length & " >>" & vbLf & "stream" & vbLf)
-                ms.Write(contenido, 0, contenido.Length)
-                poner(vbLf & "endstream" & vbLf & "endobj" & vbLf)
+                       recursos & " /Contents " & (PrimeraPagina + 1 + i * 2) & " 0 R >>")
+                flujo("", Ansi.GetBytes(p.Dibujo.ToString()))
             Next
 
             Dim inicioXref As Long = ms.Position
@@ -292,11 +451,10 @@ Public Module Pdf
             For Each pos As Long In posiciones
                 xref.Append(pos.ToString("0000000000", Inv)).Append(" 00000 n " & vbLf)
             Next
-            xref.Append("trailer" & vbLf & "<< /Size ").Append(posiciones.Count + 1).Append(" /Root 1 0 R >>" & vbLf)
+            xref.Append("trailer" & vbLf & "<< /Size ").Append(posiciones.Count + 1).Append(" /Root 1 0 R /Info 7 0 R >>" & vbLf)
             xref.Append("startxref" & vbLf).Append(inicioXref).Append(vbLf & "%%EOF" & vbLf)
             poner(xref.ToString())
             Return ms.ToArray()
         End Using
     End Function
-
 End Module

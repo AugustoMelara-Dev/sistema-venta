@@ -257,7 +257,11 @@ Public Class PantallaFiscal
         End If
         Using d As New SaveFileDialog()
             d.Filter = "Libro de Excel (*.xlsx)|*.xlsx|PDF para imprimir (*.pdf)|*.pdf|Texto separado por comas (*.csv)|*.csv"
-            d.FileName = "libro_ventas_" & _desde.Value.ToString("yyyyMMdd") & "_" & _hasta.Value.ToString("yyyyMMdd") & ".xlsx"
+            ' Documentos\Sistema de Venta\Libro de ventas\<año>-<mes>, con un nombre que se entiende.
+            Dim sugerida As String = Documentos.RutaReporte("Libro de ventas", "Libro de ventas del " & _desde.Value.ToString("dd-MM-yyyy") &
+                                                            " al " & _hasta.Value.ToString("dd-MM-yyyy"))
+            d.InitialDirectory = IO.Path.GetDirectoryName(sugerida)
+            d.FileName = IO.Path.GetFileNameWithoutExtension(sugerida) & ".xlsx"
             If Ui.MostrarModal(d, Me) <> DialogResult.OK Then Return
             Try
                 If d.FileName.EndsWith(".csv", StringComparison.OrdinalIgnoreCase) Then

@@ -140,6 +140,19 @@ Public Class PruebasPantallas
         Comandas.Activar(True)
         BD.Ejecutar("INSERT INTO usuarios (codigo, nombre, clave_hash, tipo) VALUES ('UR002', 'cajero', @h, 'Cajero')", "@h", Seguridad.CrearHash("clave-del-cajero"))
         If Caja.TurnoAbiertoId() = 0 Then Caja.Abrir(500D)
+        ' Un logo de ejemplo, para ver en las capturas cómo sale en Configuración y en los tickets.
+        Using b As New Bitmap(480, 160)
+            Using g As Graphics = Graphics.FromImage(b)
+                g.Clear(Color.White)
+                g.SmoothingMode = Drawing2D.SmoothingMode.AntiAlias
+                g.FillEllipse(New SolidBrush(Color.FromArgb(37, 99, 235)), 8, 8, 144, 144)
+                Using f As New Font("Segoe UI", 54, FontStyle.Bold, GraphicsUnit.Pixel), f2 As New Font("Segoe UI", 64, FontStyle.Bold, GraphicsUnit.Pixel)
+                    g.DrawString("PC", f, Brushes.White, 26, 36)
+                    g.DrawString("Planet", f2, New SolidBrush(Color.FromArgb(17, 24, 39)), 160, 36)
+                End Using
+            End Using
+            Logo.GuardarImagen(b)
+        End Using
         Vender("AC001", 2D, 349D, "Efectivo", "CL001")
         Vender("MN001", 1D, 3299D, "Tarjeta", "CL002")
         Vender("AL001", 3D, 229D, "Efectivo", "CL001")
@@ -491,8 +504,7 @@ Public Class PruebasPantallas
             Par("ListasPrecio", Sub() DialogoListasPrecio.Mostrar(Nothing, "CL002", "Cliente de Ejemplo Uno")),
             Par("OpcionesProducto", Sub() DialogoOpcionesProducto.Editar(Nothing, "LP001", "Laptop HP Pavilion 15")),
             Par("SelectorProducto", Sub() SelectorProducto.Elegir(Nothing)),
-            Par("VistaPreviaTicket", Sub() ImpresorTicket.VistaPrevia(Nothing, New List(Of RenglonTicket) From {
-                    New RenglonTicket("TIENDA DE EJEMPLO", True, True), New RenglonTicket("Ticket de demostración"), New RenglonTicket("Total: L 698.00", True)})),
+            Par("VistaPreviaTicket", Sub() ImpresorTicket.VistaPrevia(Nothing, ImpresorTicket.ComponerPrueba())),
             Par("ConexionMySql", Sub()
                                      Using c As New Configuracion()
                                          c.SoloConexion = True
