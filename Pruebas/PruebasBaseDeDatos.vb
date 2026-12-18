@@ -214,6 +214,24 @@ Public Class PruebasBaseDeDatos
     ' ------------------------------------------------------------------ ventas
 
     <TestMethod>
+    Public Sub MasVendidos_UnaFilaPorProductoConSuNombreActual()
+        Dim codigo As String = NuevoProducto(20)
+        Dim t1 As DatosTicket = Venta(codigo, 2, 100D)
+        t1.Lineas(0).Descripcion = codigo            ' una venta vieja que guardó el código como descripción
+        Ventas.Guardar(t1, "")
+        Dim t2 As DatosTicket = Venta(codigo, 3, 100D)
+        t2.Lineas(0).Descripcion = "Nombre anterior"  ' el producto se llamaba distinto
+        Ventas.Guardar(t2, "")
+        BD.Ejecutar("UPDATE productos SET descripcion = 'Nombre de hoy' WHERE codigo = @c", "@c", codigo)
+        Dim filas = PantallaInicio.MasVendidos(DateTime.Today).Rows.Cast(Of DataRow)().
+            Where(Function(f) Convert.ToString(f("Producto")) = "Nombre de hoy" OrElse Convert.ToString(f("Producto")) = codigo OrElse
+                              Convert.ToString(f("Producto")) = "Nombre anterior").ToList()
+        Assert.AreEqual(1, filas.Count, "un producto, una fila")
+        Assert.AreEqual("Nombre de hoy", Convert.ToString(filas(0)("Producto")))
+        Assert.AreEqual(5D, Convert.ToDecimal(filas(0)("Unidades")))
+    End Sub
+
+    <TestMethod>
     Public Sub GuardarVenta_DescuentaStockYAnotaElKardex()
         Dim codigo As String = NuevoProducto(10)
         Dim numero As Integer = Ventas.Guardar(Venta(codigo, 3, 100D), "CL001")
