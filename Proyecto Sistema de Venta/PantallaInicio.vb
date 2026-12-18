@@ -298,11 +298,7 @@ Public Class PantallaInicio
             ' Aquí basta el nombre: el código interno solo quita espacio.
             If _gBajo.Columns.Contains("Código") Then _gBajo.Columns("Código").Visible = False
 
-            _gTop.DataSource = BD.Consultar(
-                "SELECT d.descripcion AS 'Producto', SUM(d.cantidad) AS 'Unidades', SUM(d.importe) AS 'Importe' " &
-                "FROM detalle_venta d JOIN ventas v ON v.id = d.venta_id " &
-                "WHERE v.estado <> 'Anulada' AND v.fecha >= @d GROUP BY d.producto_codigo, d.descripcion ORDER BY SUM(d.cantidad) DESC LIMIT 10",
-                "@d", New DateTime(DateTime.Today.Year, DateTime.Today.Month, 1))
+            _gTop.DataSource = MasVendidos(New DateTime(DateTime.Today.Year, DateTime.Today.Month, 1))
             Ui.ColumnasNumero(_gTop, "Unidades")
             Ui.ColumnasDinero(_gTop, "Importe")
             If _gTop.Columns.Contains("Producto") Then _gTop.Columns("Producto").FillWeight = 220
@@ -406,6 +402,18 @@ Public Class PantallaInicio
         ruta.AddLine(r.Right, r.Bottom, r.X, r.Bottom)
         ruta.CloseFigure()
         Return ruta
+    End Function
+
+    ''' <summary>
+    ''' Los 10 productos con más unidades desde la fecha dada: una fila por código (aunque se haya
+    ''' renombrado) con el nombre que tiene hoy; si el producto ya no existe, el de la venta.
+    ''' </summary>
+    Friend Shared Function MasVendidos(desde As DateTime) As DataTable
+        Return BD.Consultar(
+            "SELECT COALESCE(NULLIF(p.descripcion, ''), MAX(d.descripcion)) AS 'Producto', SUM(d.cantidad) AS 'Unidades', SUM(d.importe) AS 'Importe' " &
+            "FROM detalle_venta d JOIN ventas v ON v.id = d.venta_id LEFT JOIN productos p ON p.codigo = d.producto_codigo " &
+            "WHERE v.estado <> 'Anulada' AND v.fecha >= @d GROUP BY d.producto_codigo, p.descripcion ORDER BY SUM(d.cantidad) DESC LIMIT 10",
+            "@d", desde)
     End Function
 
 End Class
