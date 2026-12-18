@@ -5,14 +5,14 @@
 **Punto de venta de escritorio para tiendas de Honduras.**<br>
 Vende con lector de código de barras, factura con CAI del SAR y cuadra la caja al centavo.
 
-[![Última versión](https://img.shields.io/github/v/release/AugustoMelara-Dev/sistema-venta-pos?label=versi%C3%B3n&color=2563eb)](https://github.com/AugustoMelara-Dev/sistema-venta-pos/releases/latest)
+[![Última versión](https://img.shields.io/github/v/release/AugustoMelara-Dev/sistema-venta-pos?label=versi%C3%B3n&color=0e7490)](https://github.com/AugustoMelara-Dev/sistema-venta-pos/releases/latest)
 [![Licencia MIT](https://img.shields.io/badge/licencia-MIT-16a34a)](LICENSE)
-[![Pruebas](https://img.shields.io/badge/pruebas-798%20en%20verde-16a34a)](docs/pruebas.md)
+[![Pruebas](https://img.shields.io/badge/pruebas-808%20en%20verde-16a34a)](docs/pruebas.md)
 ![Windows 10 y 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6)
 ![.NET Framework 4.8.1](https://img.shields.io/badge/.NET%20Framework-4.8.1-512BD4)
 ![MySQL y MariaDB](https://img.shields.io/badge/MySQL%20%7C%20MariaDB-base%20de%20datos-4479A1)
 
-[**Descargar**](https://github.com/AugustoMelara-Dev/sistema-venta-pos/releases/latest) · [Manual de usuario](docs/manual-de-usuario.md) · [Instalación](docs/instalacion.md) · [Documentación técnica](docs/arquitectura.md) · [Contribuir](CONTRIBUTING.md)
+[**Descargar**](https://github.com/AugustoMelara-Dev/sistema-venta-pos/releases/latest) · [Sitio](https://sistema-venta.up.railway.app) · [Manual de usuario](docs/manual-de-usuario.md) · [Instalación](docs/instalacion.md) · [Documentación técnica](docs/arquitectura.md) · [Contribuir](CONTRIBUTING.md)
 
 ![Panel de inicio del Sistema de Venta](docs/capturas/inicio.png)
 
@@ -25,7 +25,7 @@ Vende con lector de código de barras, factura con CAI del SAR y cuadra la caja 
 - **La caja cuadra.** Un turno por caja, entradas y salidas de efectivo y cierre contando billetes y monedas, con sobrante o faltante.
 - **Nada se pierde.** Cada cambio de stock queda en el kardex, una venta no se duplica aunque se corte la red y actualizar la versión no borra datos.
 - **Seguro por diseño.** Permisos revisados en la base de datos, PIN de supervisor para descuentos y anulaciones, y una bitácora que delata cambios hechos a escondidas.
-- **Probado de verdad.** 798 pruebas automáticas contra MySQL y MariaDB reales, y cada pantalla revisada en tres tamaños de monitor.
+- **Probado de verdad.** 808 pruebas automáticas contra MySQL y MariaDB reales, y cada pantalla revisada en tres tamaños de monitor.
 
 Hecho en **VB.NET** (WinForms, .NET Framework 4.8.1) con **MySQL o MariaDB**. Gratis y de código abierto.
 
@@ -39,7 +39,7 @@ Hecho en **VB.NET** (WinForms, .NET Framework 4.8.1) con **MySQL o MariaDB**. Gr
 | [Base de datos](docs/base-de-datos.md) | Diagrama, tablas y migraciones |
 | [Seguridad](docs/seguridad.md) | Permisos, contraseñas y modelo de amenazas |
 | [Facturación con CAI](docs/facturacion.md) | Facturas del SAR (Honduras): CAI, numeración, ISV 15/18 % y exentos |
-| [Pruebas](docs/pruebas.md) | Las 798 pruebas automáticas y cómo correrlas |
+| [Pruebas](docs/pruebas.md) | Las 808 pruebas automáticas y cómo correrlas |
 | [Firma de código](docs/firma.md) | Política de firma y cómo se firma gratis con SignPath Foundation |
 | [Cambios](CHANGELOG.md) | Qué cambió en cada versión |
 
@@ -162,7 +162,7 @@ El programa queda en `Proyecto Sistema de Venta/bin/Release/`. El flujo de GitHu
 
 ### Pruebas automáticas
 
-El proyecto `Pruebas/` (MSTest) tiene 798 pruebas:
+El proyecto `Pruebas/` (MSTest) tiene 808 pruebas:
 
 | Qué se prueba | Ejemplos |
 | --- | --- |
