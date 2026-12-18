@@ -10,6 +10,7 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 
 ### Cambiado
 
+- Marca nueva: el icono del programa y el instalador usan el logo de Sistema de Venta (`marca/`). El asistente de instalación muestra el logo y el nombre en cada escala de Windows.
 - El código vuelve a ser abierto, con licencia MIT (como hasta la 1.4.0). El instalador muestra la licencia nueva.
 
 ## [1.5.1] — 2026-12-18

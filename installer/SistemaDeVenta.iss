@@ -56,6 +56,9 @@ LicenseFile=..\LICENSE
 ; Política de privacidad (qué se conecta a internet), antes de instalar.
 InfoBeforeFile=..\docs\privacidad.txt
 SetupIconFile=..\Proyecto Sistema de Venta\icono.ico
+; El mismo logo del programa y del sitio (se dibuja con imagenes\generar.py), en cada escala de Windows.
+WizardImageFile=imagenes\asistente-100.bmp,imagenes\asistente-125.bmp,imagenes\asistente-150.bmp,imagenes\asistente-175.bmp,imagenes\asistente-200.bmp,imagenes\asistente-225.bmp,imagenes\asistente-250.bmp
+WizardSmallImageFile=imagenes\asistente-chico-100.bmp,imagenes\asistente-chico-125.bmp,imagenes\asistente-chico-150.bmp,imagenes\asistente-chico-175.bmp,imagenes\asistente-chico-200.bmp,imagenes\asistente-chico-225.bmp,imagenes\asistente-chico-250.bmp
 UninstallDisplayIcon={app}\{#AppExe}
 UninstallDisplayName={#AppName}
 OutputDir=Output
