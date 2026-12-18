@@ -35,5 +35,8 @@ Thumbs.db
 desktop.ini
 .DS_Store
 
+# Resultados de pruebas (verificar.ps1 y Visual Studio)
+TestResults/
+
 # Instalador generado (Inno Setup)
 installer/Output/
