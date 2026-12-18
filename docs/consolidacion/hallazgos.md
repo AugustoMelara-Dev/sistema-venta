@@ -26,13 +26,13 @@ Fuente: `Pruebas/PruebasPantallas.vb` [EJECUTADO] `.\verificar.ps1 -Filtro "Full
 - **Corrección:** decidir con los permisos (`Seguridad.Puede`), no con `Visible`, y medir el espacio entre filas contra Eliminar: se medía contra Nuevo cuando ya había subido a la fila de Guardar (daba -36 px y cada botón nuevo caía encima del anterior).
 - **Prueba de cierre:** quitar las líneas «encimados» de Clientes de `PantallasPendientes.txt` (la prueba falla) y que vuelva a pasar con el arreglo.
 
-## H-003 · P1 · no · `PantallaInventario.vb:41-80` · abierto
+## H-003 · P1 · no · `PantallaInventario.vb:41-80` · cerrado
 
 - **Esperado:** se ven los filtros Todos, Con stock, Bajo mínimo y Agotados.
 - **Real:** la barra de la derecha (660 px fijos) tapa los filtros: en 1366×768 solo asoma la «T» de Todos, en 1024×768 tampoco cabe la búsqueda.
 - **Evidencia:** [EJECUTADO] `demo-inventario-1366x768.png`; «se sale del contenedor | Button«Con stock»» y demás.
 - **Impacto:** no se puede filtrar el inventario por agotados o bajo mínimo en las pantallas más comunes.
-- **Corrección mínima:** dos filas o anchos que se repartan según el espacio.
+- **Corrección:** la barra de la derecha mide lo que necesita (no 660 px fijos) y, si no cabe junto a los filtros, baja a una segunda fila.
 - **Prueba de cierre:** las líneas de Inventario salen de `PantallasPendientes.txt`.
 
 ## H-004 · P1 · no · `Usuarios` · abierto

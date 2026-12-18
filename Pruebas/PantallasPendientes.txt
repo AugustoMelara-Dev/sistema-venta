@@ -186,32 +186,12 @@ Inicio [vacia 1366x768] | encimados | Label«Inicio»
 Inicio [vacia 1366x768] | texto cortado | Label«Ábrala en el menú Caja para em»
 Inicio [vacia 1920x1080] | encimados | Label«Inicio»
 Inventario [demo 1024x768] | campo sin nombre accesible | DataGridView
-Inventario [demo 1024x768] | se sale del contenedor | Button«Agotados»
-Inventario [demo 1024x768] | se sale del contenedor | Button«Bajo mínimo»
-Inventario [demo 1024x768] | se sale del contenedor | Button«Con stock»
-Inventario [demo 1024x768] | se sale del contenedor | Button«Todos»
-Inventario [demo 1024x768] | se sale del contenedor | TextBox
 Inventario [demo 1024x768] | texto cortado | Button«Bajo mínimo»
 Inventario [demo 1366x768] | campo sin nombre accesible | DataGridView
-Inventario [demo 1366x768] | se sale del contenedor | Button«Agotados»
-Inventario [demo 1366x768] | se sale del contenedor | Button«Bajo mínimo»
-Inventario [demo 1366x768] | se sale del contenedor | Button«Con stock»
 Inventario [demo 1920x1080] | campo sin nombre accesible | DataGridView
-Inventario [demo 1920x1080] | se sale del contenedor | Button«Agotados»
-Inventario [demo 1920x1080] | se sale del contenedor | Button«Bajo mínimo»
 Inventario [vacia 1024x768] | campo sin nombre accesible | DataGridView
-Inventario [vacia 1024x768] | se sale del contenedor | Button«Agotados»
-Inventario [vacia 1024x768] | se sale del contenedor | Button«Bajo mínimo»
-Inventario [vacia 1024x768] | se sale del contenedor | Button«Con stock»
-Inventario [vacia 1024x768] | se sale del contenedor | Button«Todos»
-Inventario [vacia 1024x768] | se sale del contenedor | TextBox
 Inventario [vacia 1366x768] | campo sin nombre accesible | DataGridView
-Inventario [vacia 1366x768] | se sale del contenedor | Button«Agotados»
-Inventario [vacia 1366x768] | se sale del contenedor | Button«Bajo mínimo»
-Inventario [vacia 1366x768] | se sale del contenedor | Button«Con stock»
 Inventario [vacia 1920x1080] | campo sin nombre accesible | DataGridView
-Inventario [vacia 1920x1080] | se sale del contenedor | Button«Agotados»
-Inventario [vacia 1920x1080] | se sale del contenedor | Button«Bajo mínimo»
 LectorCelular [demo 1024x768] | campo sin nombre accesible | PanelDer > lstSucesos
 LectorCelular [demo 1024x768] | se sale del contenedor | PanelDer > lblPasosTitulo
 LectorCelular [demo 1366x768] | campo sin nombre accesible | PanelDer > lstSucesos
