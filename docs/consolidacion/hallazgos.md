@@ -1,4 +1,4 @@
-# Hallazgos
+﻿# Hallazgos
 
 Formato: ID · severidad · ¿núcleo? · dónde · esperado contra real · evidencia · impacto · corrección mínima · prueba de cierre · estado.
 
@@ -12,3 +12,51 @@ Severidad: **P0** rompe, pierde datos o dinero, o expone a otros · **P1** falla
 - **Impacto:** correr las pruebas podía dejar la caja del dueño apuntando a `sistema_venta_pruebas`.
 - **Corrección:** variable `SISTEMAVENTA_CONFIG`; `Pruebas/Entorno.vb` la pone en una carpeta temporal para toda la corrida.
 - **Prueba de cierre:** `PruebasEntorno.LasPruebasNoUsanLaConfiguracionReal`.
+
+## Ola 1 · recorrido de pantallas
+
+Fuente: `Pruebas/PruebasPantallas.vb` [EJECUTADO] `.\verificar.ps1 -Filtro "FullyQualifiedName~PruebasPantallas"` → 3 de 3, 42 pantallas y diálogos, 114 capturas, 0 errores al abrir, 0 ventanas en primer plano, 399 problemas de calidad (lista completa en `Pruebas/PantallasPendientes.txt`). 1024×768 y 1366×768 al 100 %; 1920×1080 al 125 %, como esta laptop.
+
+## H-002 · P1 · sí · `Clientes.vb:55-75` · abierto
+
+- **Esperado:** el administrador ve Guardar, Nuevo, Eliminar, Crédito y abonos y Lista de precios.
+- **Real:** solo se ven Guardar, Nuevo y Lista de precios. Lista de precios queda encima de Crédito y abonos, y los dos encima de Eliminar.
+- **Evidencia:** [EJECUTADO] captura `demo-clientes-*.png`, problema «encimados | PanelForm > Button«Lista de precios…»» en los 3 tamaños y los 2 estados. [LEÍDO] el constructor pregunta `buttonEliminar.Visible` y `c.Visible`, que valen False mientras el formulario no se muestra.
+- **Impacto:** desde Clientes no se puede borrar un cliente ni abrir su crédito y abonos.
+- **Corrección mínima:** decidir con los permisos (`Seguridad.Puede`), no con `Visible`.
+- **Prueba de cierre:** quitar las líneas «encimados» de Clientes de `PantallasPendientes.txt` (la prueba falla) y que vuelva a pasar con el arreglo.
+
+## H-003 · P1 · no · `PantallaInventario.vb:41-80` · abierto
+
+- **Esperado:** se ven los filtros Todos, Con stock, Bajo mínimo y Agotados.
+- **Real:** la barra de la derecha (660 px fijos) tapa los filtros: en 1366×768 solo asoma la «T» de Todos, en 1024×768 tampoco cabe la búsqueda.
+- **Evidencia:** [EJECUTADO] `demo-inventario-1366x768.png`; «se sale del contenedor | Button«Con stock»» y demás.
+- **Impacto:** no se puede filtrar el inventario por agotados o bajo mínimo en las pantallas más comunes.
+- **Corrección mínima:** dos filas o anchos que se repartan según el espacio.
+- **Prueba de cierre:** las líneas de Inventario salen de `PantallasPendientes.txt`.
+
+## H-004 · P1 · no · `Usuarios` · abierto
+
+- **Esperado:** se ven todos los botones de la lista y la ayuda completa.
+- **Real:** en 1024×768 «Bitácora» y «Permisos por rol» quedan fuera del panel; en los 3 tamaños la ayuda de roles se corta («deje la contraseña…»).
+- **Evidencia:** [EJECUTADO] `demo-usuarios-1366x768.png`, «se sale del contenedor | PanelLista > Button«Bitácora»».
+- **Impacto:** en una caja de 1024 no se llega a la bitácora ni a los permisos.
+- **Prueba de cierre:** las líneas de Usuarios salen de `PantallasPendientes.txt`.
+
+## H-005 · P2 · sí · `PuntoDeVenta` en 1024×768 · abierto
+
+- **Real:** «Cotizar / apartar (F10)» se mete en el panel de totales, la etiqueta RTN tapa «Nombre o razón social» y la ayuda de teclas se corta.
+- **Evidencia:** [EJECUTADO] `demo-ventas-1024x768.png`.
+
+## H-006 · P2 · no · varias pantallas · abierto
+
+- **Real:** 154 campos y tablas sin nombre accesible (todas las grillas, combos de Báscula, montos), 24 saltos de tabulación hacia arriba, contraste 4.24:1 en el lema del Login (pide 4.5:1).
+
+## H-007 · P2 · no · tiempos de apertura · abierto
+
+- **Meta:** menos de 300 ms. **Real** [EJECUTADO] con datos de ejemplo: Productos 545, Inventario 527, Inicio 466, Historial 442, Ventas 429, Compras 381, Caja 376, Mesas 325, Usuarios 315, Configuración 315, Clientes 303 ms.
+
+## H-008 · P2 · no · `VentanaPrincipal.vb:84` · abierto
+
+- **Real:** el menú se pliega según el ancho del monitor al abrir, no según el de la ventana: en un monitor ancho con la ventana angosta queda desplegado y le quita lugar a Ventas.
+- **Evidencia:** [LEÍDO] `Screen.FromControl(Me).WorkingArea.Width < 1280`.

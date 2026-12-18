@@ -252,6 +252,23 @@ Public Class PruebasPantallas
 
     Private Const AccesoEscritorioCompleto As UInteger = &H1FFUI
 
+    <DllImport("user32.dll", SetLastError:=True)>
+    Private Shared Function SetThreadDpiAwarenessContext(contexto As IntPtr) As IntPtr
+    End Function
+
+    ''' <summary>
+    ''' Las ventanas que se crean después en este hilo usan ese escalado. Con 1024×768 y 1366×768 se prueba
+    ''' al 100 % (96 ppp, como una caja con ese monitor); con 1920×1080, con el escalado real de esta
+    ''' pantalla (el programa es PerMonitorV2), que en una laptop Full HD suele ser 125 %.
+    ''' </summary>
+    Private Shared Sub Escalado(alCien As Boolean)
+        Try
+            ' DPI_AWARENESS_CONTEXT_UNAWARE = -1, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = -4
+            SetThreadDpiAwarenessContext(New IntPtr(If(alCien, -1, -4)))
+        Catch ex As EntryPointNotFoundException
+        End Try
+    End Sub
+
     ''' <summary>
     ''' Corre la acción en un hilo STA que vive en un escritorio de Windows aparte: sus ventanas nunca
     ''' aparecen en la pantalla del usuario ni le quitan el foco a lo que está usando.
@@ -320,6 +337,7 @@ Public Class PruebasPantallas
     End Sub
 
     Private Shared Sub RevisarLogin(estado As String)
+        Escalado(False)
         Using f As New Login()
             Dim r As Revision = Empezar("Login", estado, "")
             Dim reloj As Stopwatch = Stopwatch.StartNew()
@@ -335,12 +353,23 @@ Public Class PruebasPantallas
 
     Private Shared Sub RevisarMenu(estado As String, tam As Size)
         Dim nombreTam As String = tam.Width & "x" & tam.Height
+        Escalado(tam.Width < 1600)
         Using v As New VentanaPrincipal()
             _actual = Empezar("VentanaPrincipal", estado, nombreTam)
             FueraDePantalla(v, tam)
             Dim largoInicio As Long = LargoErrores()
             v.Show()
             Bombear()
+            ' El diseñador fija 1280×720 al mostrarse: el tamaño se vuelve a poner con la ventana ya abierta.
+            v.Size = tam
+            Bombear()
+            If v.Size <> tam Then _actual.Errores.Add("la ventana quedó de " & v.Width & "x" & v.Height & " y no de " & nombreTam)
+            ' En un monitor de menos de 1280 de ancho el programa empieza con el menú plegado (VentanaPrincipal_Load);
+            ' aquí el escritorio aparte mide lo que la pantalla real, así que se hace lo mismo a mano.
+            If tam.Width < 1280 Then
+                v.GetType().GetMethod("PlegarMenu", BindingFlags.Instance Or BindingFlags.NonPublic).Invoke(v, New Object() {True})
+                Bombear()
+            End If
             For Each nombre As String In BotonesMenu
                 Dim b As Button = BotonDelMenu(v, nombre)
                 ' Mesas solo aparece con el restaurante encendido (en la base con datos).
@@ -406,6 +435,7 @@ Public Class PruebasPantallas
 
     ''' <summary>Los diálogos que no se abren desde el menú, cada uno por su función de entrada.</summary>
     Private Shared Sub RevisarDialogos()
+        Escalado(False)
         AppConfig.BdNombre = Base("demo")
         Fiscal.Recargar()
         Dim lista As New List(Of KeyValuePair(Of String, Action)) From {

@@ -42,4 +42,4 @@ TestResults/
 installer/Output/
 
 # Capturas y resumen que genera Pruebas/PruebasPantallas.vb
-docs/consolidacion/capturas/
+docs/consolidacion/capturas*/
