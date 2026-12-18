@@ -42,6 +42,7 @@ Public NotInheritable Class RevisorPantallas
             RevisarNombreAccesible(raiz, c, lista)
             RevisarContraste(raiz, c, lista)
             RevisarRelleno(raiz, c, lista)
+            RevisarColumnas(raiz, c, lista)
         End If
         RevisarEncimados(raiz, c, lista)
         RevisarTabulacion(raiz, c, lista)
@@ -82,6 +83,31 @@ Public NotInheritable Class RevisorPantallas
 
     ' ------------------------------------------------------------------ texto cortado
 
+    ''' <summary>
+    ''' En una tabla, el título de cada columna visible tiene que leerse entero: una columna más angosta
+    ''' que su título («Descripció», «Cate») es una tabla con demasiadas columnas para ese ancho.
+    ''' </summary>
+    Private Shared Sub RevisarColumnas(raiz As Control, c As Control, lista As List(Of ProblemaPantalla))
+        Dim g As DataGridView = TryCast(c, DataGridView)
+        If g Is Nothing OrElse Not g.ColumnHeadersVisible Then Return
+        Dim letra As Font = If(g.ColumnHeadersDefaultCellStyle.Font, g.Font)
+        For Each col As DataGridViewColumn In g.Columns
+            If Not col.Visible OrElse String.IsNullOrWhiteSpace(col.HeaderText) Then Continue For
+            Dim estilo As DataGridViewCellStyle = col.HeaderCell.InheritedStyle
+            Dim relleno As Integer = If(estilo Is Nothing, 0, estilo.Padding.Horizontal)
+            Dim ajuste As Boolean = estilo IsNot Nothing AndAlso estilo.WrapMode = DataGridViewTriState.True
+            Dim disponible As Integer = col.Width - relleno - 4 - If(col.SortMode = DataGridViewColumnSortMode.NotSortable, 0, CInt(12 * g.DeviceDpi / 96.0))
+            Dim palabras As String() = col.HeaderText.Split({" "c}, StringSplitOptions.RemoveEmptyEntries)
+            ' Con ajuste de línea alcanza con que entre la palabra más larga; sin ajuste, el título entero.
+            Dim necesita As Integer = If(ajuste, palabras.Select(Function(p) TextRenderer.MeasureText(p, letra).Width).DefaultIfEmpty(0).Max(),
+                                         TextRenderer.MeasureText(col.HeaderText, letra).Width)
+            If necesita > disponible Then
+                lista.Add(New ProblemaPantalla() With {.Tipo = "texto cortado", .Donde = Ruta(raiz, g) & " > columna «" & SinNumeros(col.HeaderText) & "»",
+                                                       .Detalle = "el título necesita " & necesita & " px y la columna deja " & disponible & " px"})
+            End If
+        Next
+    End Sub
+
     Private Shared Sub RevisarTextoCortado(raiz As Control, c As Control, lista As List(Of ProblemaPantalla))
         Dim texto As String = If(c.Text, "")
         If texto.Trim() = "" Then Return
@@ -119,6 +145,14 @@ Public NotInheritable Class RevisorPantallas
 
         If l IsNot Nothing AndAlso l.AutoSize Then
             ' Una etiqueta que crece sola no se corta, pero se puede salir de su contenedor (lo ve RevisarDentroDelContenedor).
+            Return
+        End If
+        If b IsNot Nothing AndAlso TypeOf b Is Button AndAlso Not b.AutoSize AndAlso Not texto.Contains(vbLf) Then
+            ' Los botones del tema se dibujan en un solo renglón (con «…» si no entra).
+            Dim w As Integer = TextRenderer.MeasureText(texto, c.Font).Width
+            If w > ancho + 2 Then
+                Agregar(lista, "texto cortado", raiz, c, "el texto necesita " & w & " px en un renglón y el botón deja " & ancho & " px")
+            End If
             Return
         End If
         If b IsNot Nothing AndAlso b.AutoSize AndAlso b.MaximumSize.IsEmpty Then

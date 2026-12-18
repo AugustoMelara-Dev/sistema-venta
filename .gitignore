@@ -43,3 +43,6 @@ installer/Output/
 
 # Capturas y resumen que genera Pruebas/PruebasPantallas.vb
 docs/consolidacion/capturas*/
+
+# Copias de trabajo de los agentes
+.claude/worktrees/

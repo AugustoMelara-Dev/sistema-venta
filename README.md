@@ -25,6 +25,8 @@ Pensado para una tienda pequeña: se vende con lector de código de barras, se i
 | ![Ventas](docs/capturas/ventas.png) | ![Caja](docs/capturas/caja.png) |
 | **Inventario con filtros y movimientos** | **Historial de ventas con anulación** |
 | ![Inventario](docs/capturas/inventario.png) | ![Historial de ventas](docs/capturas/historial.png) |
+| **Configuración: el logo sale en todos los comprobantes** | **Productos con costo, margen y stock** |
+| ![Configuración con el logo del negocio](docs/capturas/configuracion.png) | ![Productos](docs/capturas/productos.png) |
 
 <details>
 <summary>Ver un ticket con el logo del negocio</summary>
