@@ -1,4 +1,4 @@
-﻿# Hallazgos
+# Hallazgos
 
 Formato: ID · severidad · ¿núcleo? · dónde · esperado contra real · evidencia · impacto · corrección mínima · prueba de cierre · estado.
 
@@ -66,3 +66,11 @@ Fuente: `Pruebas/PruebasPantallas.vb` [EJECUTADO] `.\verificar.ps1 -Filtro "Full
 
 - **Real:** el revisor de «texto cortado» mide con `TextRenderer` y no con la medida del control: no vio que la ayuda de Usuarios cortaba «vacía» en 1024×768. Se vio en la captura.
 - **Corrección mínima:** para Label y CheckBox sin AutoSize, comparar con `GetPreferredSize(New Size(ancho, 0))`.
+
+## H-010 · Fuentes que cambian según el orden de escalados en el recorrido (P3, abierto)
+
+En el recorrido, la misma pantalla de Ventas a 1024x768 sale con botones en 9,5 pt «grandes» o «chicos» según qué escalado (100 % sin DPI o 125 % por monitor) se usó antes en el mismo proceso. Pasa porque las pruebas mezclan contextos de DPI en un solo proceso; el programa real usa uno solo. Los 8 problemas de Ventas, Caja y Productos a 1024 que aparecen o no según eso quedan en `PantallasPendientes.txt` junto con H-005. [EJECUTADO: dos corridas seguidas iguales tras fijar la lista]
+
+## H-011 · A 1920x1080 (125 %) los campos tienen letra más chica que las etiquetas (P3, abierto)
+
+Captura `demo-configuracion-1920x1080.png`: las etiquetas escalan y las cajas de texto no. Se ve prolijo pero desparejo. Se revisa junto con H-008 en la ola de UX.

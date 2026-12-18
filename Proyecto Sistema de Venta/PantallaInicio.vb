@@ -47,6 +47,8 @@ Public Class PantallaInicio
         encabezado.Controls.Add(actualizar)
         encabezado.Controls.Add(_subtitulo)
         encabezado.Controls.Add(titulo)
+        ' El título y el subtítulo no pasan por debajo del botón.
+        encabezado.Padding = New Padding(0, 0, 130 + 24, 0)
         AddHandler encabezado.Resize, Sub(s As Object, e As EventArgs) actualizar.Left = encabezado.ClientSize.Width - actualizar.Width - CInt(12 * encabezado.DeviceDpi / 96.0)
 
         ' ---- Indicadores
@@ -263,7 +265,7 @@ Public Class PantallaInicio
             Else
                 _kpiCaja.Text = "Cerrada"
                 _kpiCaja.ForeColor = Tema.Tenue
-                _kpiCajaSub.Text = "Ábrala en el menú Caja para empezar a vender"
+                _kpiCajaSub.Text = "Ábrala en Caja para vender"
             End If
 
             ' Últimos 7 días (incluye días sin ventas).

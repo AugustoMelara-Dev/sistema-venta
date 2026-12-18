@@ -38,7 +38,7 @@ Public Class Clientes
         ' Exonerados del ISV (orden de compra exenta, constancia o registro): al venderles se pide el número.
         Dim alto As Integer = CInt(Math.Round(30 * DeviceDpi / 96.0))
         _chkExento = New CheckBox() With {.Text = "Exento de ISV (orden de compra exenta, constancia o registro)", .AutoSize = False,
-                                          .Width = txtmail.Width, .Height = alto, .Left = txtmail.Left, .Top = txtmail.Bottom + alto \ 4,
+                                          .Width = txtmail.Right - txtcelular.Left, .Height = alto, .Left = txtcelular.Left, .Top = txtmail.Bottom + alto \ 4,
                                           .Font = txtmail.Font, .TabIndex = txtmail.TabIndex + 1}
         txtmail.Parent.Controls.Add(_chkExento)
         For Each c As Control In New Control() {buttonGuardar, BTNACTUALIZAR, buttonNuevo, buttonEliminar}

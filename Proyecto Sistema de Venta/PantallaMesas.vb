@@ -10,6 +10,9 @@ Public Class PantallaMesas
     ''' <summary>Se pide cobrar la cuenta: la ventana principal abre Ventas con ella.</summary>
     Public Event CobrarCuenta(comandaId As Integer)
 
+    ''' <summary>El nombre completo de cada producto rápido (en el botón puede ir recortado).</summary>
+    Private ReadOnly _ayudaRapidos As New ToolTip()
+
     Private ReadOnly _mesas As New FlowLayoutPanel()
     Private ReadOnly _titulo As Label
     Private ReadOnly _detalle As Label
@@ -185,7 +188,10 @@ Public Class PantallaMesas
     End Sub
 
     Protected Overrides Sub Dispose(disposing As Boolean)
-        If disposing Then _refresco.Dispose()
+        If disposing Then
+            _refresco.Dispose()
+            _ayudaRapidos.Dispose()
+        End If
         MyBase.Dispose(disposing)
     End Sub
 
@@ -434,10 +440,13 @@ Public Class PantallaMesas
                 "ORDER BY descripcion LIMIT 80", "@g", categoria)
             For Each f As DataRow In t.Rows
                 Dim codigo As String = Convert.ToString(f("codigo"))
-                Dim b As New Button() With {.FlatStyle = FlatStyle.Flat, .UseVisualStyleBackColor = False, .Size = New Size(122, 56),
+                Dim b As New Button() With {.FlatStyle = FlatStyle.Flat, .UseVisualStyleBackColor = False, .Size = New Size(CInt(122 * _rapidos.DeviceDpi / 96.0), CInt(58 * _rapidos.DeviceDpi / 96.0)),
                                             .Margin = New Padding(0, 0, 6, 6), .BackColor = Color.White, .ForeColor = Tema.Texto,
                                             .Font = New Font("Segoe UI", 8.5F), .Cursor = Cursors.Hand,
-                                            .Text = Convert.ToString(f("descripcion")) & vbCrLf & Convert.ToDecimal(f("precio")).ToString("N2")}
+                                            .Text = ""}
+                ' Dos líneas para el nombre (recortado con «…» si no cabe) y una para el precio.
+                b.Text = Ui.TextoQueCabe(Convert.ToString(f("descripcion")), b.Font, b.Width - 12, 2) & vbCrLf & Convert.ToDecimal(f("precio")).ToString("N2")
+                _ayudaRapidos.SetToolTip(b, Convert.ToString(f("descripcion")))
                 b.FlatAppearance.BorderColor = Tema.Borde
                 b.AccessibleName = Convert.ToString(f("descripcion"))
                 AddHandler b.Click, Sub() Agregar(codigo, 1D)

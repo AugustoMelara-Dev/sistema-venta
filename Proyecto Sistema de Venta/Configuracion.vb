@@ -28,9 +28,10 @@ Public Class Configuracion
         _logoVista.SetBounds(x, titulo.Bottom + px(2), px(110), txtDescuento.Bottom - titulo.Bottom - px(2))
         ' Los botones van en la fila de Impuesto y en la de Descuento, y el Tab los visita en ese orden.
         Dim elegir As Button = Ui.Boton("Elegir logo…", Ui.EstiloBoton.Secundario)
-        elegir.SetBounds(_logoVista.Right + px(8), txtImpuesto.Top, ancho - _logoVista.Width - px(8), txtImpuesto.Height)
+        Dim altoBoton As Integer = Math.Max(txtImpuesto.Height, px(30))
+        elegir.SetBounds(_logoVista.Right + px(8), txtImpuesto.Top - (altoBoton - txtImpuesto.Height) \ 2, ancho - _logoVista.Width - px(8), altoBoton)
         _logoQuitar = Ui.Boton("Quitar logo", Ui.EstiloBoton.Secundario)
-        _logoQuitar.SetBounds(elegir.Left, txtDescuento.Top, elegir.Width, txtDescuento.Height)
+        _logoQuitar.SetBounds(elegir.Left, txtDescuento.Top - (altoBoton - txtDescuento.Height) \ 2, elegir.Width, altoBoton)
         For Each c As Control In gbNegocio.Controls
             If c.TabIndex > txtImpuesto.TabIndex Then c.TabIndex += 2
         Next
@@ -162,7 +163,8 @@ Public Class Configuracion
             btnPrecios.SetBounds(pxN(240), pxN(92), pxN(220), pxN(36))
             AddHandler btnPrecios.Click, Sub(s As Object, ev As EventArgs) CambiarPrecios()
             ' Abajo, el restaurante: mesas y comandas (para todas las cajas).
-            Dim chkMesas As New CheckBox() With {.Text = "Restaurante: mesas y comandas (cocina y bar)", .AutoSize = True,
+            Dim chkMesas As New CheckBox() With {.Text = "Restaurante: mesas y comandas (cocina y bar)", .AutoSize = False,
+                                                 .Size = New Size(derecha.Width - pxN(56), pxN(26)),
                                                  .Font = New Font("Segoe UI", 9.5F), .Location = New Point(pxN(28), pxN(142))}
             Try
                 chkMesas.Checked = Comandas.Activo()
