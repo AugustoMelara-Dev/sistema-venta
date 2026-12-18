@@ -15,9 +15,16 @@ Public NotInheritable Class AppConfig
     Private Sub New()
     End Sub
 
+    ''' <summary>
+    ''' Carpeta de config.ini. La variable de entorno SISTEMAVENTA_CONFIG la cambia (las pruebas la
+    ''' usan para no leer ni escribir nunca la configuración real de la computadora).
+    ''' </summary>
     Public Shared ReadOnly Property Carpeta As String
         Get
-            Dim c As String = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SistemaVentaPcPlanet")
+            Dim otra As String = Environment.GetEnvironmentVariable("SISTEMAVENTA_CONFIG")
+            Dim c As String = If(String.IsNullOrWhiteSpace(otra),
+                                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SistemaVentaPcPlanet"),
+                                 otra.Trim())
             If Not Directory.Exists(c) Then Directory.CreateDirectory(c)
             Return c
         End Get

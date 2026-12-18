@@ -11,7 +11,7 @@ Imports Proyecto_Sistema_de_Venta
 <TestClass>
 Public Class PruebasBaseDeDatos
 
-    Private Const BasePruebas As String = "sistema_venta_pruebas"
+    Private Shared ReadOnly BasePruebas As String = Entorno.BasePruebas
     Private Shared _hayMySql As Boolean
     Private Shared _motivo As String = ""
 
