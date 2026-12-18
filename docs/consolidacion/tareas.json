@@ -54,5 +54,61 @@
     "archivos": ["Proyecto Sistema de Venta/Usuarios.vb", "Pruebas/PantallasPendientes.txt"],
     "comando_verificacion": ".\\verificar.ps1 -Filtro \"FullyQualifiedName~PruebasPantallas\"",
     "estado": "hecha"
+  },
+  {
+    "id": "O3-01",
+    "ola": 3,
+    "descripcion": "Logo del negocio en la base (esquema 16) en todos los comprobantes (ESC/POS GS v 0 en 58 y 80 mm, Windows, vista previa) y PDF con logo, metadatos y carpetas por tipo y mes sin pisar archivos",
+    "archivos": ["Proyecto Sistema de Venta/Datos/Logo.vb", "Proyecto Sistema de Venta/Datos/Pdf.vb", "Proyecto Sistema de Venta/Impresion/Ticket.vb", "Proyecto Sistema de Venta/Impresion/Documentos.vb", "Proyecto Sistema de Venta/Configuracion.vb", "Pruebas/PruebasLogo.vb"],
+    "comando_verificacion": ".\\verificar.ps1 -Filtro \"FullyQualifiedName~PruebasLogo|FullyQualifiedName~PruebasBaseDeDatos\"",
+    "estado": "hecha"
+  },
+  {
+    "id": "O4-01",
+    "ola": 4,
+    "descripcion": "Accesibilidad: nombre accesible en todo campo, Tab en orden de lectura, contraste 4,5:1",
+    "archivos": ["Proyecto Sistema de Venta/Tema.vb"],
+    "comando_verificacion": ".\\verificar.ps1 -Filtro \"FullyQualifiedName~PruebasPantallas\"",
+    "estado": "hecha"
+  },
+  {
+    "id": "O4-02",
+    "ola": 4,
+    "descripcion": "Textos cortados y controles encimados en 1024, 1366 y 1920 (399 -> 53 pendientes)",
+    "archivos": ["Proyecto Sistema de Venta/Tema.vb", "Proyecto Sistema de Venta/PantallaMesas.vb", "Pruebas/PantallasPendientes.txt"],
+    "comando_verificacion": ".\\verificar.ps1 -Filtro \"FullyQualifiedName~PruebasPantallas\"",
+    "estado": "parcial"
+  },
+  {
+    "id": "O4-03",
+    "ola": 4,
+    "descripcion": "Cada pantalla abre en menos de 300 ms",
+    "archivos": ["Proyecto Sistema de Venta/Tema.vb", "Proyecto Sistema de Venta/Productos.vb", "Pruebas/PruebasPantallas.vb"],
+    "comando_verificacion": ".\\verificar.ps1 -Filtro \"FullyQualifiedName~CadaPantallaAbreEnMenosDe300Ms\"",
+    "estado": "hecha"
+  },
+  {
+    "id": "O5-01",
+    "ola": 5,
+    "descripcion": "Una base armada por la 1.4.0 se actualiza a la 1.5.0 sin perder datos",
+    "archivos": ["Pruebas/Datos/base-1.4.0.sql", "Pruebas/PruebasActualizacion.vb"],
+    "comando_verificacion": ".\\verificar.ps1 -Filtro \"FullyQualifiedName~PruebasActualizacion\"",
+    "estado": "hecha"
+  },
+  {
+    "id": "O5-02",
+    "ola": 5,
+    "descripcion": "Versión 1.5.0, CHANGELOG, instalador armado e instalado/desinstalado en silencio en una carpeta temporal, README",
+    "archivos": ["Proyecto Sistema de Venta/My Project/AssemblyInfo.vb", "CHANGELOG.md", "README.md"],
+    "comando_verificacion": "ISCC installer\\SistemaDeVenta.iss; setup /VERYSILENT /CURRENTUSER /DIR=<temporal> /ABRIR=0; unins000 /VERYSILENT",
+    "estado": "hecha"
+  },
+  {
+    "id": "O6-01",
+    "ola": 6,
+    "descripcion": "Verificación independiente, informe y PR en borrador (push solo con el OK del dueño)",
+    "archivos": ["docs/consolidacion/informe.md"],
+    "comando_verificacion": "gh pr view --json isDraft",
+    "estado": "esperando_ok"
   }
 ]

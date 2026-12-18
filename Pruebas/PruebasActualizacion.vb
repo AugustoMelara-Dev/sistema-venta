@@ -30,11 +30,6 @@ Public Class PruebasActualizacion
         Try
             Using cn As New MySqlConnector.MySqlConnection(BD.CadenaConexion(False))
                 cn.Open()
-                Ejecutar(cn, "DROP DATABASE IF EXISTS `" & Base & "`")
-                Ejecutar(cn, "CREATE DATABASE `" & Base & "` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci")
-                cn.ChangeDatabase(Base)
-                Dim volcado As String = IO.File.ReadAllText(IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Datos", "base-1.4.0.sql"))
-                Ejecutar(cn, volcado)
             End Using
             _hayMySql = True
         Catch ex As Exception
@@ -68,7 +63,20 @@ Public Class PruebasActualizacion
             If Environment.GetEnvironmentVariable("SISTEMAVENTA_PRUEBAS_EXIGIR") = "1" Then Assert.Fail("No hay MySQL para las pruebas: " & _motivo)
             Assert.Inconclusive("No hay MySQL para las pruebas: " & _motivo)
         End If
+        ' Cada prueba parte de la base de la 1.4.0 recién cargada: no depende del orden en que corren.
+        CargarBase140()
         AppConfig.BdNombre = Base
+    End Sub
+
+    Private Shared Sub CargarBase140()
+        Using cn As New MySqlConnector.MySqlConnection(BD.CadenaConexion(False))
+            cn.Open()
+            Ejecutar(cn, "DROP DATABASE IF EXISTS `" & Base & "`")
+            Ejecutar(cn, "CREATE DATABASE `" & Base & "` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci")
+            cn.ChangeDatabase(Base)
+            Dim volcado As String = IO.File.ReadAllText(IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Datos", "base-1.4.0.sql"))
+            Ejecutar(cn, volcado)
+        End Using
     End Sub
 
     <TestCleanup>
