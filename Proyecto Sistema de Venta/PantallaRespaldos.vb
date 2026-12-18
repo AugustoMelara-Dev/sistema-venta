@@ -35,7 +35,13 @@ Public Class PantallaRespaldos
         explica.Dock = DockStyle.Top : explica.Height = 42
         _carpeta = Ui.Etiqueta("", True, 9.0F)
         _carpeta.Dock = DockStyle.Top : _carpeta.Height = 26
-        _carpeta.AutoEllipsis = True
+        ' La ruta completa se ve siempre: si no cabe en una línea, la etiqueta crece a dos o tres.
+        Dim ajustar As EventHandler = Sub(s As Object, e As EventArgs)
+                                          Dim alto As Integer = _carpeta.GetPreferredSize(New Size(Math.Max(1, _carpeta.Width), 0)).Height + 6
+                                          If _carpeta.Height <> alto Then _carpeta.Height = alto
+                                      End Sub
+        AddHandler _carpeta.Resize, ajustar
+        AddHandler _carpeta.TextChanged, ajustar
 
         _btnCopiar = Ui.Boton("Hacer copia ahora", Ui.EstiloBoton.Primario, Tema.IcoGuardar, 170)
         Dim btnCarpeta As Button = Ui.Boton("Cambiar carpeta", Ui.EstiloBoton.Secundario, Tema.IcoEditar, 150)

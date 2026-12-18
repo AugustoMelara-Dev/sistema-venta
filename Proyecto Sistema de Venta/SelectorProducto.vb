@@ -35,9 +35,13 @@ Public Class SelectorProducto
         _grilla.SelectionMode = DataGridViewSelectionMode.FullRowSelect
         _grilla.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
         Tema.Grilla(_grilla)
+        _grilla.AccessibleName = "Productos encontrados"
 
         Controls.Add(_grilla)
         Controls.Add(_filtro)
+        ' Primero se escribe y después se elige: el Tab va del buscador a la lista.
+        _filtro.TabIndex = 0
+        _grilla.TabIndex = 1
         AutoScaleDimensions = New SizeF(96.0F, 96.0F)
         AutoScaleMode = AutoScaleMode.Dpi
         ResumeLayout(False)

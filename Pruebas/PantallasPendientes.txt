@@ -1,34 +1,8 @@
 ﻿# Problemas de pantalla conocidos que todavía no se arreglan (los genera Pruebas/PruebasPantallas.vb).
 # Un problema nuevo que no esté aquí hace fallar las pruebas; al arreglar uno, se borra su línea.
 # Formato: Pantalla [estado tamaño] | tipo | dónde
-Caja [demo 1024x768] | campo sin nombre accesible | DataGridView
-Caja [demo 1024x768] | tabulación sube | Button«Corte parcial (sin cerrar)»
-Caja [demo 1366x768] | campo sin nombre accesible | DataGridView
-Caja [demo 1366x768] | tabulación sube | Button«Corte parcial (sin cerrar)»
-Caja [demo 1920x1080] | campo sin nombre accesible | DataGridView
-Caja [demo 1920x1080] | tabulación sube | Button«Corte parcial (sin cerrar)»
-Caja [vacia 1024x768] | campo sin nombre accesible | DataGridView
-Caja [vacia 1366x768] | campo sin nombre accesible | DataGridView
-Caja [vacia 1920x1080] | campo sin nombre accesible | DataGridView
-Categorias [demo 1024x768] | campo sin nombre accesible | PanelLista > DataGridView1
-Categorias [demo 1366x768] | campo sin nombre accesible | PanelLista > DataGridView1
-Categorias [demo 1920x1080] | campo sin nombre accesible | PanelForm > txtnombre
-Categorias [demo 1920x1080] | campo sin nombre accesible | PanelLista > DataGridView1
-Categorias [vacia 1024x768] | campo sin nombre accesible | PanelLista > DataGridView1
-Categorias [vacia 1366x768] | campo sin nombre accesible | PanelLista > DataGridView1
-Categorias [vacia 1920x1080] | campo sin nombre accesible | PanelForm > txtnombre
-Categorias [vacia 1920x1080] | campo sin nombre accesible | PanelLista > DataGridView1
-Clientes [demo 1024x768] | campo sin nombre accesible | PanelLista > DTCLIENTES
 Clientes [demo 1024x768] | texto cortado | PanelForm > CheckBox«Exento de ISV (orden de compra»
-Clientes [demo 1366x768] | campo sin nombre accesible | PanelLista > DTCLIENTES
 Clientes [demo 1366x768] | texto cortado | PanelForm > CheckBox«Exento de ISV (orden de compra»
-Clientes [demo 1920x1080] | campo sin nombre accesible | PanelForm > txtcelular
-Clientes [demo 1920x1080] | campo sin nombre accesible | PanelForm > txtcodigo
-Clientes [demo 1920x1080] | campo sin nombre accesible | PanelForm > txtdni
-Clientes [demo 1920x1080] | campo sin nombre accesible | PanelForm > txtmail
-Clientes [demo 1920x1080] | campo sin nombre accesible | PanelForm > txtnombre
-Clientes [demo 1920x1080] | campo sin nombre accesible | PanelForm > txtruc
-Clientes [demo 1920x1080] | campo sin nombre accesible | PanelLista > DTCLIENTES
 Clientes [demo 1920x1080] | encimados | PanelForm > Label1
 Clientes [demo 1920x1080] | encimados | PanelForm > label12
 Clientes [demo 1920x1080] | encimados | PanelForm > txtcelular
@@ -37,17 +11,8 @@ Clientes [demo 1920x1080] | encimados | PanelForm > txtmail
 Clientes [demo 1920x1080] | se sale del contenedor | PanelForm > Label1
 Clientes [demo 1920x1080] | se sale del contenedor | PanelForm > label12
 Clientes [demo 1920x1080] | texto cortado | PanelForm > CheckBox«Exento de ISV (orden de compra»
-Clientes [vacia 1024x768] | campo sin nombre accesible | PanelLista > DTCLIENTES
 Clientes [vacia 1024x768] | texto cortado | PanelForm > CheckBox«Exento de ISV (orden de compra»
-Clientes [vacia 1366x768] | campo sin nombre accesible | PanelLista > DTCLIENTES
 Clientes [vacia 1366x768] | texto cortado | PanelForm > CheckBox«Exento de ISV (orden de compra»
-Clientes [vacia 1920x1080] | campo sin nombre accesible | PanelForm > txtcelular
-Clientes [vacia 1920x1080] | campo sin nombre accesible | PanelForm > txtcodigo
-Clientes [vacia 1920x1080] | campo sin nombre accesible | PanelForm > txtdni
-Clientes [vacia 1920x1080] | campo sin nombre accesible | PanelForm > txtmail
-Clientes [vacia 1920x1080] | campo sin nombre accesible | PanelForm > txtnombre
-Clientes [vacia 1920x1080] | campo sin nombre accesible | PanelForm > txtruc
-Clientes [vacia 1920x1080] | campo sin nombre accesible | PanelLista > DTCLIENTES
 Clientes [vacia 1920x1080] | encimados | PanelForm > Label1
 Clientes [vacia 1920x1080] | encimados | PanelForm > label12
 Clientes [vacia 1920x1080] | encimados | PanelForm > txtcelular
@@ -56,31 +21,12 @@ Clientes [vacia 1920x1080] | encimados | PanelForm > txtmail
 Clientes [vacia 1920x1080] | se sale del contenedor | PanelForm > Label1
 Clientes [vacia 1920x1080] | se sale del contenedor | PanelForm > label12
 Clientes [vacia 1920x1080] | texto cortado | PanelForm > CheckBox«Exento de ISV (orden de compra»
-Compras [demo 1024x768] | campo sin nombre accesible | DataGridView
 Compras [demo 1024x768] | se sale del contenedor | CheckBox«Al crédito (queda en cuentas p»
-Compras [demo 1366x768] | campo sin nombre accesible | DataGridView
-Compras [demo 1920x1080] | campo sin nombre accesible | DataGridView
-Compras [vacia 1024x768] | campo sin nombre accesible | DataGridView
 Compras [vacia 1024x768] | se sale del contenedor | CheckBox«Al crédito (queda en cuentas p»
-Compras [vacia 1366x768] | campo sin nombre accesible | DataGridView
-Compras [vacia 1920x1080] | campo sin nombre accesible | DataGridView
 Configuracion [demo 1024x768] | se sale del contenedor | CheckBox«Restaurante: mesas y comandas »
-Configuracion [demo 1024x768] | tabulación sube | gbImpresora > chkCortar
 Configuracion [demo 1024x768] | texto cortado | CheckBox«Restaurante: mesas y comandas »
 Configuracion [demo 1366x768] | se sale del contenedor | CheckBox«Restaurante: mesas y comandas »
-Configuracion [demo 1366x768] | tabulación sube | gbImpresora > chkCortar
 Configuracion [demo 1366x768] | texto cortado | CheckBox«Restaurante: mesas y comandas »
-Configuracion [demo 1920x1080] | campo sin nombre accesible | gbImpresora > cmbImpresora
-Configuracion [demo 1920x1080] | campo sin nombre accesible | gbImpresora > cmbModo
-Configuracion [demo 1920x1080] | campo sin nombre accesible | gbImpresora > cmbPapel
-Configuracion [demo 1920x1080] | campo sin nombre accesible | gbNegocio > txtDescuento
-Configuracion [demo 1920x1080] | campo sin nombre accesible | gbNegocio > txtDireccion
-Configuracion [demo 1920x1080] | campo sin nombre accesible | gbNegocio > txtImpuesto
-Configuracion [demo 1920x1080] | campo sin nombre accesible | gbNegocio > txtMensaje
-Configuracion [demo 1920x1080] | campo sin nombre accesible | gbNegocio > txtMoneda
-Configuracion [demo 1920x1080] | campo sin nombre accesible | gbNegocio > txtNegocio
-Configuracion [demo 1920x1080] | campo sin nombre accesible | gbNegocio > txtRuc
-Configuracion [demo 1920x1080] | campo sin nombre accesible | gbNegocio > txtTelefono
 Configuracion [demo 1920x1080] | encimados | gbImpresora > cmbImpresora
 Configuracion [demo 1920x1080] | encimados | gbImpresora > cmbModo
 Configuracion [demo 1920x1080] | encimados | gbImpresora > cmbPapel
@@ -93,24 +39,10 @@ Configuracion [demo 1920x1080] | encimados | gbNegocio > txtNegocio
 Configuracion [demo 1920x1080] | encimados | gbNegocio > txtRuc
 Configuracion [demo 1920x1080] | encimados | gbNegocio > txtTelefono
 Configuracion [demo 1920x1080] | se sale del contenedor | gbImpresora > lblAyuda
-Configuracion [demo 1920x1080] | tabulación sube | gbImpresora > chkCortar
 Configuracion [vacia 1024x768] | se sale del contenedor | CheckBox«Restaurante: mesas y comandas »
-Configuracion [vacia 1024x768] | tabulación sube | gbImpresora > chkCortar
 Configuracion [vacia 1024x768] | texto cortado | CheckBox«Restaurante: mesas y comandas »
 Configuracion [vacia 1366x768] | se sale del contenedor | CheckBox«Restaurante: mesas y comandas »
-Configuracion [vacia 1366x768] | tabulación sube | gbImpresora > chkCortar
 Configuracion [vacia 1366x768] | texto cortado | CheckBox«Restaurante: mesas y comandas »
-Configuracion [vacia 1920x1080] | campo sin nombre accesible | gbImpresora > cmbImpresora
-Configuracion [vacia 1920x1080] | campo sin nombre accesible | gbImpresora > cmbModo
-Configuracion [vacia 1920x1080] | campo sin nombre accesible | gbImpresora > cmbPapel
-Configuracion [vacia 1920x1080] | campo sin nombre accesible | gbNegocio > txtDescuento
-Configuracion [vacia 1920x1080] | campo sin nombre accesible | gbNegocio > txtDireccion
-Configuracion [vacia 1920x1080] | campo sin nombre accesible | gbNegocio > txtImpuesto
-Configuracion [vacia 1920x1080] | campo sin nombre accesible | gbNegocio > txtMensaje
-Configuracion [vacia 1920x1080] | campo sin nombre accesible | gbNegocio > txtMoneda
-Configuracion [vacia 1920x1080] | campo sin nombre accesible | gbNegocio > txtNegocio
-Configuracion [vacia 1920x1080] | campo sin nombre accesible | gbNegocio > txtRuc
-Configuracion [vacia 1920x1080] | campo sin nombre accesible | gbNegocio > txtTelefono
 Configuracion [vacia 1920x1080] | encimados | gbImpresora > cmbImpresora
 Configuracion [vacia 1920x1080] | encimados | gbImpresora > cmbModo
 Configuracion [vacia 1920x1080] | encimados | gbImpresora > cmbPapel
@@ -123,58 +55,23 @@ Configuracion [vacia 1920x1080] | encimados | gbNegocio > txtNegocio
 Configuracion [vacia 1920x1080] | encimados | gbNegocio > txtRuc
 Configuracion [vacia 1920x1080] | encimados | gbNegocio > txtTelefono
 Configuracion [vacia 1920x1080] | se sale del contenedor | gbImpresora > lblAyuda
-Configuracion [vacia 1920x1080] | tabulación sube | gbImpresora > chkCortar
-Copias [demo 1024x768] | texto con puntos suspensivos | Label«Se guardan en: C:\Users\melar\»
-Copias [vacia 1024x768] | texto con puntos suspensivos | Label«Se guardan en: C:\Users\melar\»
-Dialogo AcercaDe > Acerca del sistema [demo ] | campo sin nombre accesible | TextBox«Programa: # Versión de la base»
-Dialogo Apartados > Apartados [demo ] | campo sin nombre accesible | DataGridView
 Dialogo Apartados > Apartados [demo ] | texto cortado | CheckBox«Ver también los entregados y c»
-Dialogo Bascula > Báscula de etiquetas [demo ] | campo sin nombre accesible | ComboBox«# cifras (lo más común)»
-Dialogo Bascula > Báscula de etiquetas [demo ] | campo sin nombre accesible | ComboBox«No uso báscula»
-Dialogo Bascula > Báscula de etiquetas [demo ] | tabulación sube | ComboBox«# cifras (lo más común)»
-Dialogo CocinaYBar > Cocina y bar [demo ] | campo sin nombre accesible | DataGridView
-Dialogo ConexionMySql > Configuración [demo ] | campo sin nombre accesible | gbBd > txtBase
-Dialogo ConexionMySql > Configuración [demo ] | campo sin nombre accesible | gbBd > txtClaveBd
-Dialogo ConexionMySql > Configuración [demo ] | campo sin nombre accesible | gbBd > txtPuerto
-Dialogo ConexionMySql > Configuración [demo ] | campo sin nombre accesible | gbBd > txtServidor
-Dialogo ConexionMySql > Configuración [demo ] | campo sin nombre accesible | gbBd > txtUsuarioBd
 Dialogo ConexionMySql > Configuración [demo ] | encimados | gbBd > txtBase
 Dialogo ConexionMySql > Configuración [demo ] | encimados | gbBd > txtClaveBd
 Dialogo ConexionMySql > Configuración [demo ] | encimados | gbBd > txtPuerto
 Dialogo ConexionMySql > Configuración [demo ] | encimados | gbBd > txtServidor
 Dialogo ConexionMySql > Configuración [demo ] | encimados | gbBd > txtUsuarioBd
 Dialogo ConexionMySql > Configuración [demo ] | se sale del contenedor | gbBd > lblBd
-Dialogo ContarEfectivo > Cerrar caja [demo ] | tabulación sube | NumericUpDown«#»
-Dialogo Credito > Crédito: Cliente de Ejemplo Uno [demo ] | campo sin nombre accesible | DataGridView
-Dialogo CuentasPorPagar > Cuentas por pagar a proveedores [demo ] | campo sin nombre accesible | DataGridView
-Dialogo ListasPrecio > Listas de precio [demo ] | campo sin nombre accesible | DataGridView
 Dialogo OpcionesProducto > Más opciones: Laptop HP Pavilion # [demo ] | texto cortado | CheckBox«Lleva número de serie o IMEI»
 Dialogo OpcionesProducto > Más opciones: Laptop HP Pavilion # [demo ] | texto cortado | Label«Si es un combo o una receta: p»
 Dialogo PedirAutorizacion > Autorización [demo ] | texto cortado | Label«Para sacar efectivo de la caja»
-Dialogo PedirMonto > Entrada de efectivo [demo ] | campo sin nombre accesible | TextBox
-Dialogo SelectorProducto > Buscar producto [demo ] | campo sin nombre accesible | DataGridView
-Dialogo SelectorProducto > Buscar producto [demo ] | tabulación sube | TextBox
-Historial [demo 1024x768] | campo sin nombre accesible | PanelDetalle > dgvDetalle
-Historial [demo 1024x768] | campo sin nombre accesible | PanelVentas > dgvVentas
 Historial [demo 1024x768] | encimados | PanelFiltro > lblResumen
 Historial [demo 1024x768] | texto cortado | PanelFiltro > lblResumen
-Historial [demo 1366x768] | campo sin nombre accesible | PanelDetalle > dgvDetalle
-Historial [demo 1366x768] | campo sin nombre accesible | PanelVentas > dgvVentas
 Historial [demo 1366x768] | texto cortado | PanelFiltro > lblResumen
-Historial [demo 1920x1080] | campo sin nombre accesible | PanelDetalle > dgvDetalle
-Historial [demo 1920x1080] | campo sin nombre accesible | PanelFiltro > dtpDesde
-Historial [demo 1920x1080] | campo sin nombre accesible | PanelVentas > dgvVentas
 Historial [demo 1920x1080] | encimados | PanelFiltro > dtpDesde
 Historial [demo 1920x1080] | encimados | PanelFiltro > dtpHasta
 Historial [demo 1920x1080] | texto cortado | PanelFiltro > lblResumen
-Historial [vacia 1024x768] | campo sin nombre accesible | PanelDetalle > dgvDetalle
-Historial [vacia 1024x768] | campo sin nombre accesible | PanelVentas > dgvVentas
 Historial [vacia 1024x768] | encimados | PanelFiltro > lblResumen
-Historial [vacia 1366x768] | campo sin nombre accesible | PanelDetalle > dgvDetalle
-Historial [vacia 1366x768] | campo sin nombre accesible | PanelVentas > dgvVentas
-Historial [vacia 1920x1080] | campo sin nombre accesible | PanelDetalle > dgvDetalle
-Historial [vacia 1920x1080] | campo sin nombre accesible | PanelFiltro > dtpDesde
-Historial [vacia 1920x1080] | campo sin nombre accesible | PanelVentas > dgvVentas
 Historial [vacia 1920x1080] | encimados | PanelFiltro > dtpDesde
 Historial [vacia 1920x1080] | encimados | PanelFiltro > dtpHasta
 Inicio [demo 1024x768] | encimados | Label«Inicio»
@@ -185,36 +82,19 @@ Inicio [vacia 1024x768] | texto cortado | Label«Ábrala en el menú Caja para e
 Inicio [vacia 1366x768] | encimados | Label«Inicio»
 Inicio [vacia 1366x768] | texto cortado | Label«Ábrala en el menú Caja para em»
 Inicio [vacia 1920x1080] | encimados | Label«Inicio»
-Inventario [demo 1024x768] | campo sin nombre accesible | DataGridView
 Inventario [demo 1024x768] | texto cortado | Button«Bajo mínimo»
-Inventario [demo 1366x768] | campo sin nombre accesible | DataGridView
-Inventario [demo 1920x1080] | campo sin nombre accesible | DataGridView
-Inventario [vacia 1024x768] | campo sin nombre accesible | DataGridView
-Inventario [vacia 1366x768] | campo sin nombre accesible | DataGridView
-Inventario [vacia 1920x1080] | campo sin nombre accesible | DataGridView
-LectorCelular [demo 1024x768] | campo sin nombre accesible | PanelDer > lstSucesos
 LectorCelular [demo 1024x768] | se sale del contenedor | PanelDer > lblPasosTitulo
-LectorCelular [demo 1366x768] | campo sin nombre accesible | PanelDer > lstSucesos
-LectorCelular [demo 1920x1080] | campo sin nombre accesible | PanelDer > lstSucesos
-LectorCelular [demo 1920x1080] | campo sin nombre accesible | PanelIzq > cmbIp
 LectorCelular [demo 1920x1080] | encimados | PanelIzq > btnCopiar
 LectorCelular [demo 1920x1080] | se sale del contenedor | PanelIzq > lblIp
 LectorCelular [demo 1920x1080] | se sale del contenedor | PanelIzq > lblQr
-LectorCelular [vacia 1024x768] | campo sin nombre accesible | PanelDer > lstSucesos
 LectorCelular [vacia 1024x768] | se sale del contenedor | PanelDer > lblPasosTitulo
-LectorCelular [vacia 1366x768] | campo sin nombre accesible | PanelDer > lstSucesos
-LectorCelular [vacia 1920x1080] | campo sin nombre accesible | PanelDer > lstSucesos
-LectorCelular [vacia 1920x1080] | campo sin nombre accesible | PanelIzq > cmbIp
 LectorCelular [vacia 1920x1080] | encimados | PanelIzq > btnCopiar
 LectorCelular [vacia 1920x1080] | se sale del contenedor | PanelIzq > lblIp
 LectorCelular [vacia 1920x1080] | se sale del contenedor | PanelIzq > lblQr
-Login [demo ] | contraste bajo | PanelMarca > lblLema
 Login [demo ] | se sale del contenedor | lblEstado
 Login [demo ] | se sale del contenedor | lblSub
-Login [vacia ] | contraste bajo | PanelMarca > lblLema
 Login [vacia ] | se sale del contenedor | lblEstado
 Login [vacia ] | se sale del contenedor | lblSub
-Mesas [demo 1024x768] | campo sin nombre accesible | DataGridView
 Mesas [demo 1024x768] | texto cortado | Button«Audífonos gamer HyperX Cloud S»
 Mesas [demo 1024x768] | texto cortado | Button«Laptop Asus VivoBook #" Core i»
 Mesas [demo 1024x768] | texto cortado | Button«Laptop Dell Inspiron #" Core i»
@@ -225,7 +105,6 @@ Mesas [demo 1024x768] | texto cortado | Button«Laptop gamer HP Victus #" RTX »
 Mesas [demo 1024x768] | texto cortado | Button«Memoria USB Kingston # GB USB »
 Mesas [demo 1024x768] | texto cortado | Button«Monitor LG UltraGear #" QHD # »
 Mesas [demo 1024x768] | texto cortado | Button«Teclado mecánico Redragon Kuma»
-Mesas [demo 1366x768] | campo sin nombre accesible | DataGridView
 Mesas [demo 1366x768] | texto cortado | Button«Audífonos gamer HyperX Cloud S»
 Mesas [demo 1366x768] | texto cortado | Button«Laptop Asus VivoBook #" Core i»
 Mesas [demo 1366x768] | texto cortado | Button«Laptop Dell Inspiron #" Core i»
@@ -236,7 +115,6 @@ Mesas [demo 1366x768] | texto cortado | Button«Laptop gamer HP Victus #" RTX »
 Mesas [demo 1366x768] | texto cortado | Button«Memoria USB Kingston # GB USB »
 Mesas [demo 1366x768] | texto cortado | Button«Monitor LG UltraGear #" QHD # »
 Mesas [demo 1366x768] | texto cortado | Button«Teclado mecánico Redragon Kuma»
-Mesas [demo 1920x1080] | campo sin nombre accesible | DataGridView
 Mesas [demo 1920x1080] | texto cortado | Button«Audífonos gamer HyperX Cloud S»
 Mesas [demo 1920x1080] | texto cortado | Button«Cable HDMI # de # metros #»
 Mesas [demo 1920x1080] | texto cortado | Button«Control inalámbrico Xbox (negr»
@@ -254,19 +132,6 @@ Mesas [demo 1920x1080] | texto cortado | Button«Monitor Samsung #" Full HD # H�
 Mesas [demo 1920x1080] | texto cortado | Button«Mouse inalámbrico Logitech M# »
 Mesas [demo 1920x1080] | texto cortado | Button«SSD Kingston NV# # TB NVMe #»
 Mesas [demo 1920x1080] | texto cortado | Button«Teclado mecánico Redragon Kuma»
-Productos [demo 1024x768] | campo sin nombre accesible | PanelForm > ComboBox«Impuesto # %»
-Productos [demo 1024x768] | campo sin nombre accesible | PanelLista > DataGridView1
-Productos [demo 1024x768] | tabulación sube | PanelForm > Button«Más opciones…»
-Productos [demo 1366x768] | campo sin nombre accesible | PanelForm > ComboBox«Impuesto # %»
-Productos [demo 1366x768] | campo sin nombre accesible | PanelLista > DataGridView1
-Productos [demo 1366x768] | tabulación sube | PanelForm > Button«Más opciones…»
-Productos [demo 1920x1080] | campo sin nombre accesible | PanelForm > ComboBox«Impuesto # %»
-Productos [demo 1920x1080] | campo sin nombre accesible | PanelForm > cmbgenero
-Productos [demo 1920x1080] | campo sin nombre accesible | PanelForm > txtcodigo
-Productos [demo 1920x1080] | campo sin nombre accesible | PanelForm > txtcodigobarras
-Productos [demo 1920x1080] | campo sin nombre accesible | PanelForm > txtnombre
-Productos [demo 1920x1080] | campo sin nombre accesible | PanelForm > txtprecio
-Productos [demo 1920x1080] | campo sin nombre accesible | PanelLista > DataGridView1
 Productos [demo 1920x1080] | encimados | PanelForm > Label«Impuesto»
 Productos [demo 1920x1080] | encimados | PanelForm > btnBuscar
 Productos [demo 1920x1080] | encimados | PanelForm > cmbgenero
@@ -275,20 +140,6 @@ Productos [demo 1920x1080] | encimados | PanelForm > txtcodigo
 Productos [demo 1920x1080] | se sale del contenedor | PanelForm > Label«Impuesto»
 Productos [demo 1920x1080] | se sale del contenedor | PanelForm > lblBarras
 Productos [demo 1920x1080] | se sale del contenedor | PanelForm > lblMinimo
-Productos [demo 1920x1080] | tabulación sube | PanelForm > Button«Más opciones…»
-Productos [vacia 1024x768] | campo sin nombre accesible | PanelForm > ComboBox«Impuesto # %»
-Productos [vacia 1024x768] | campo sin nombre accesible | PanelLista > DataGridView1
-Productos [vacia 1024x768] | tabulación sube | PanelForm > Button«Más opciones…»
-Productos [vacia 1366x768] | campo sin nombre accesible | PanelForm > ComboBox«Impuesto # %»
-Productos [vacia 1366x768] | campo sin nombre accesible | PanelLista > DataGridView1
-Productos [vacia 1366x768] | tabulación sube | PanelForm > Button«Más opciones…»
-Productos [vacia 1920x1080] | campo sin nombre accesible | PanelForm > ComboBox«Impuesto # %»
-Productos [vacia 1920x1080] | campo sin nombre accesible | PanelForm > cmbgenero
-Productos [vacia 1920x1080] | campo sin nombre accesible | PanelForm > txtcodigo
-Productos [vacia 1920x1080] | campo sin nombre accesible | PanelForm > txtcodigobarras
-Productos [vacia 1920x1080] | campo sin nombre accesible | PanelForm > txtnombre
-Productos [vacia 1920x1080] | campo sin nombre accesible | PanelForm > txtprecio
-Productos [vacia 1920x1080] | campo sin nombre accesible | PanelLista > DataGridView1
 Productos [vacia 1920x1080] | encimados | PanelForm > Label«Impuesto»
 Productos [vacia 1920x1080] | encimados | PanelForm > btnBuscar
 Productos [vacia 1920x1080] | encimados | PanelForm > cmbgenero
@@ -297,44 +148,18 @@ Productos [vacia 1920x1080] | encimados | PanelForm > txtcodigo
 Productos [vacia 1920x1080] | se sale del contenedor | PanelForm > Label«Impuesto»
 Productos [vacia 1920x1080] | se sale del contenedor | PanelForm > lblBarras
 Productos [vacia 1920x1080] | se sale del contenedor | PanelForm > lblMinimo
-Productos [vacia 1920x1080] | tabulación sube | PanelForm > Button«Más opciones…»
-Usuarios [demo 1024x768] | campo sin nombre accesible | PanelLista > dgvUsuarios
-Usuarios [demo 1024x768] | tabulación sube | PanelLista > Button«PIN de autorización»
-Usuarios [demo 1366x768] | campo sin nombre accesible | PanelLista > dgvUsuarios
-Usuarios [demo 1366x768] | tabulación sube | PanelLista > Button«PIN de autorización»
-Usuarios [demo 1920x1080] | campo sin nombre accesible | PanelForm > cmbtipousuario
-Usuarios [demo 1920x1080] | campo sin nombre accesible | PanelForm > txtnombreusuario
-Usuarios [demo 1920x1080] | campo sin nombre accesible | PanelLista > dgvUsuarios
-Usuarios [demo 1920x1080] | tabulación sube | PanelLista > Button«PIN de autorización»
-Usuarios [vacia 1024x768] | campo sin nombre accesible | PanelLista > dgvUsuarios
-Usuarios [vacia 1024x768] | tabulación sube | PanelLista > Button«PIN de autorización»
-Usuarios [vacia 1366x768] | campo sin nombre accesible | PanelLista > dgvUsuarios
-Usuarios [vacia 1366x768] | tabulación sube | PanelLista > Button«PIN de autorización»
-Usuarios [vacia 1920x1080] | campo sin nombre accesible | PanelForm > cmbtipousuario
-Usuarios [vacia 1920x1080] | campo sin nombre accesible | PanelForm > txtnombreusuario
-Usuarios [vacia 1920x1080] | campo sin nombre accesible | PanelLista > dgvUsuarios
-Usuarios [vacia 1920x1080] | tabulación sube | PanelLista > Button«PIN de autorización»
-Ventas [demo 1024x768] | campo sin nombre accesible | PanelCarrito > DataGridView1
 Ventas [demo 1024x768] | encimados | GroupBox1 > Label3
 Ventas [demo 1024x768] | encimados | GroupBox3 > Label10
 Ventas [demo 1024x768] | texto cortado | PanelTotales > CheckBox1
 Ventas [demo 1024x768] | texto cortado | PanelTotales > lblEstado
-Ventas [demo 1366x768] | campo sin nombre accesible | PanelCarrito > DataGridView1
 Ventas [demo 1366x768] | texto cortado | PanelTotales > CheckBox1
 Ventas [demo 1366x768] | texto cortado | PanelTotales > lblEstado
-Ventas [demo 1920x1080] | campo sin nombre accesible | GroupBox1 > txtcajero
-Ventas [demo 1920x1080] | campo sin nombre accesible | PanelCarrito > DataGridView1
-Ventas [demo 1920x1080] | campo sin nombre accesible | PanelTotales > TxtImpuesto
-Ventas [demo 1920x1080] | campo sin nombre accesible | PanelTotales > TxtSubTotal
-Ventas [demo 1920x1080] | campo sin nombre accesible | PanelTotales > txtcambio
-Ventas [demo 1920x1080] | campo sin nombre accesible | PanelTotales > txtr
 Ventas [demo 1920x1080] | encimados | GroupBox1 > Label4
 Ventas [demo 1920x1080] | encimados | GroupBox1 > txtcajero
 Ventas [demo 1920x1080] | encimados | PanelTotales > TxtImpuesto
 Ventas [demo 1920x1080] | encimados | PanelTotales > TxtSubTotal
 Ventas [demo 1920x1080] | encimados | PanelTotales > txtcambio
 Ventas [demo 1920x1080] | encimados | PanelTotales > txtr
-Ventas [vacia 1024x768] | campo sin nombre accesible | PanelCarrito > DataGridView1
 Ventas [vacia 1024x768] | encimados | GroupBox1 > Label3
 Ventas [vacia 1024x768] | encimados | GroupBox3 > Label10
 Ventas [vacia 1024x768] | texto cortado | Button«Cotizar / apartar (F#)»
@@ -343,15 +168,8 @@ Ventas [vacia 1024x768] | texto cortado | PanelTotales > btnimprimirticket
 Ventas [vacia 1024x768] | texto cortado | PanelTotales > lblEstado
 Ventas [vacia 1024x768] | texto cortado | btneliminar
 Ventas [vacia 1024x768] | texto cortado | label8
-Ventas [vacia 1366x768] | campo sin nombre accesible | PanelCarrito > DataGridView1
 Ventas [vacia 1366x768] | texto cortado | PanelTotales > CheckBox1
 Ventas [vacia 1366x768] | texto cortado | PanelTotales > lblEstado
-Ventas [vacia 1920x1080] | campo sin nombre accesible | GroupBox1 > txtcajero
-Ventas [vacia 1920x1080] | campo sin nombre accesible | PanelCarrito > DataGridView1
-Ventas [vacia 1920x1080] | campo sin nombre accesible | PanelTotales > TxtImpuesto
-Ventas [vacia 1920x1080] | campo sin nombre accesible | PanelTotales > TxtSubTotal
-Ventas [vacia 1920x1080] | campo sin nombre accesible | PanelTotales > txtcambio
-Ventas [vacia 1920x1080] | campo sin nombre accesible | PanelTotales > txtr
 Ventas [vacia 1920x1080] | encimados | GroupBox1 > Label4
 Ventas [vacia 1920x1080] | encimados | GroupBox1 > txtcajero
 Ventas [vacia 1920x1080] | encimados | PanelTotales > TxtImpuesto

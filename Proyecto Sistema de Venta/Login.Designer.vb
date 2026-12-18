@@ -60,7 +60,7 @@ Partial Class Login
         'lblLema
         '
         Me.lblLema.Font = New System.Drawing.Font("Segoe UI", 10.0!)
-        Me.lblLema.ForeColor = System.Drawing.Color.FromArgb(CType(CType(219, Byte), Integer), CType(CType(234, Byte), Integer), CType(CType(254, Byte), Integer))
+        Me.lblLema.ForeColor = System.Drawing.Color.White
         Me.lblLema.Location = New System.Drawing.Point(38, 200)
         Me.lblLema.Name = "lblLema"
         Me.lblLema.Size = New System.Drawing.Size(250, 44)
