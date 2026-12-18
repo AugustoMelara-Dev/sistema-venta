@@ -265,7 +265,7 @@ Public Class PruebasPantallas
         SyncLock _candado
             If _revisiones Is Nothing Then
                 _revisiones = New List(Of Revision)()
-                EnSta(AddressOf Recorrer)
+                EnSta(Pasos())
                 Informe.Escribir(_carpetaCapturas, _revisiones, _mensajes, _focoRobado)
             End If
         End SyncLock
@@ -309,14 +309,16 @@ Public Class PruebasPantallas
     ''' aparecen en la pantalla del usuario ni le quitan el foco a lo que está usando.
     ''' Si el escritorio aparte no se puede crear, no corre nada (no se arriesga a molestar).
     ''' </summary>
-    Private Shared Sub EnSta(accion As Action)
-        Dim falla As Exception = Nothing
+    Private Shared Sub EnSta(pasos As IEnumerable(Of Action))
         Dim escritorio As IntPtr = CreateDesktop("SistemaVentaPruebas_" & Guid.NewGuid().ToString("N"), IntPtr.Zero, IntPtr.Zero, 0, AccesoEscritorioCompleto, IntPtr.Zero)
         If escritorio = IntPtr.Zero Then
             _fallaRecorrido = "No se pudo crear el escritorio aparte para las pruebas (error " & Marshal.GetLastWin32Error() & ")."
             Return
         End If
-        Try
+        Dim limite As DateTime = DateTime.Now.AddMinutes(6)
+        For Each paso As Action In pasos
+            Dim falla As Exception = Nothing
+            Dim accion As Action = paso
             Dim hilo As New Thread(Sub()
                                        Try
                                            If Not SetThreadDesktop(escritorio) Then
@@ -329,24 +331,47 @@ Public Class PruebasPantallas
                                    End Sub)
             hilo.SetApartmentState(ApartmentState.STA)
             ' Si algo se queda esperando en el escritorio aparte (nadie lo ve para cerrarlo), la prueba
-            ' no puede colgarse: a los 6 minutos falla diciendo el último paso.
+            ' no puede colgarse: a los 6 minutos en total falla diciendo el último paso.
             hilo.IsBackground = True
             hilo.Start()
-            If Not hilo.Join(TimeSpan.FromMinutes(6)) Then
+            Dim resta As TimeSpan = limite - DateTime.Now
+            If resta < TimeSpan.Zero OrElse Not hilo.Join(resta) Then
                 _fallaRecorrido = "El recorrido no terminó en 6 minutos. Último paso: " & _ultimoPaso
                 Return
             End If
-            CloseDesktop(escritorio)
-        Finally
-        End Try
-        If falla IsNot Nothing Then _fallaRecorrido = falla.ToString()
+            If falla IsNot Nothing Then
+                _fallaRecorrido = falla.ToString()
+                Exit For
+            End If
+        Next
+        CloseDesktop(escritorio)
     End Sub
 
-    Private Shared Sub Recorrer()
+    ''' <summary>
+    ''' Los pasos del recorrido. Cada tamaño corre en un hilo nuevo, como el programa real, que vive
+    ''' entero en un solo escalado: Windows Forms guarda por hilo las letras ya medidas, y si 1024x768
+    ''' (al 100 %) corre en el mismo hilo después de 1920x1080 (al 125 %) mide con letras de otro escalado
+    ''' y anota textos cortados que en una caja no pasan (H-010).
+    ''' </summary>
+    Private Shared Function Pasos() As List(Of Action)
         IO.Directory.CreateDirectory(_carpetaCapturas)
         For Each viejo As String In IO.Directory.GetFiles(_carpetaCapturas, "*.png")
             IO.File.Delete(viejo)
         Next
+        Dim lista As New List(Of Action)()
+        For Each e As String In {"vacia", "demo"}
+            Dim estado As String = e
+            lista.Add(Sub() EnHilo(estado, Sub() RevisarLogin(estado)))
+            For Each t As Size In Tamanos
+                Dim tam As Size = t
+                lista.Add(Sub() EnHilo(estado, Sub() RevisarMenu(estado, tam)))
+            Next
+        Next
+        lista.Add(Sub() EnHilo("demo", AddressOf RevisarDialogos))
+        Return lista
+    End Function
+
+    Private Shared Sub EnHilo(estado As String, accion As Action)
         Try
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException)
         Catch ex As InvalidOperationException
@@ -359,17 +384,11 @@ Public Class PruebasPantallas
         Ui.InterceptorMensaje = AddressOf InterceptarMensaje
         Ui.InterceptorModal = AddressOf InterceptarModal
         Try
-            For Each estado As String In {"vacia", "demo"}
-                AppConfig.BdNombre = Base(estado)
-                Fiscal.Recargar()
-                Seguridad.UsuarioActual = "admin"
-                Seguridad.TipoActual = "Administrador"
-                RevisarLogin(estado)
-                For Each tam As Size In Tamanos
-                    RevisarMenu(estado, tam)
-                Next
-            Next
-            RevisarDialogos()
+            AppConfig.BdNombre = Base(estado)
+            Fiscal.Recargar()
+            Seguridad.UsuarioActual = "admin"
+            Seguridad.TipoActual = "Administrador"
+            accion()
         Finally
             Ui.InterceptorMensaje = Nothing
             Ui.InterceptorModal = Nothing

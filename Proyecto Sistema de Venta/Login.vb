@@ -15,7 +15,15 @@ Public Class Login
         lblMarca.Text = AppConfig.NegocioNombre
         Tema.Aplicar(Me)
         Ui.EncajarTexto(lblMarca, 9.0F)
+        AddHandler Me.Shown, Sub(s As Object, ev As EventArgs) AlinearAviso()
+        AddHandler Me.DpiChanged, Sub(s As Object, ev As DpiChangedEventArgs) BeginInvoke(New Action(AddressOf AlinearAviso))
         PrepararBase()
+    End Sub
+
+    ''' <summary>El aviso (errores, intentos) va debajo de Ingresar y del mismo ancho, en cualquier escala.</summary>
+    Private Sub AlinearAviso()
+        lblEstado.SetBounds(BtnIngresar.Left, lblEstado.Top, BtnIngresar.Width,
+                            Math.Max(lblEstado.Height \ 2, Math.Min(lblEstado.Height, btnConexion.Top - lblEstado.Top - 2)))
     End Sub
 
     ''' <summary>Crea la base y las tablas si hace falta. Devuelve False si no hay conexión.</summary>

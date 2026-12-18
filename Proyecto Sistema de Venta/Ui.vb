@@ -505,6 +505,15 @@ Public Module Ui
             f.ResumeLayout(False)
             Tema.Aplicar(f)
             AddHandler f.Shown, Sub(s As Object, e As EventArgs) txt1.Focus()
+            ' Con el detalle (por ejemplo, cuánto se saca de la caja) el texto puede necesitar más renglones.
+            AddHandler f.Load, Sub(s As Object, e As EventArgs)
+                                   Dim falta As Integer = TextRenderer.MeasureText(lbl.Text, lbl.Font, New Size(lbl.ClientSize.Width, Integer.MaxValue),
+                                                              TextFormatFlags.WordBreak Or TextFormatFlags.TextBoxControl).Height + 4 - lbl.Height
+                                   If falta > 0 Then
+                                       lbl.Height += falta
+                                       f.Height += falta
+                                   End If
+                               End Sub
 
             If Ui.MostrarModal(f, propietario) <> System.Windows.Forms.DialogResult.OK Then
                 cancelado = True
@@ -651,6 +660,15 @@ Public Module Ui
             f.ResumeLayout(False)
             Tema.Aplicar(f)
             AddHandler f.Shown, Sub(s As Object, e As EventArgs) txt1.Focus()
+            ' Con el detalle (por ejemplo, cuánto se saca de la caja) el texto puede necesitar más renglones.
+            AddHandler f.Load, Sub(s As Object, e As EventArgs)
+                                   Dim falta As Integer = TextRenderer.MeasureText(lbl.Text, lbl.Font, New Size(lbl.ClientSize.Width, Integer.MaxValue),
+                                                              TextFormatFlags.WordBreak Or TextFormatFlags.TextBoxControl).Height + 4 - lbl.Height
+                                   If falta > 0 Then
+                                       lbl.Height += falta
+                                       f.Height += falta
+                                   End If
+                               End Sub
 
             If Ui.MostrarModal(f, propietario) <> System.Windows.Forms.DialogResult.OK Then Return Nothing
             Return txt1.Text

@@ -37,10 +37,14 @@ Public Class Clientes
 
         ' Exonerados del ISV (orden de compra exenta, constancia o registro): al venderles se pide el número.
         Dim alto As Integer = CInt(Math.Round(30 * DeviceDpi / 96.0))
-        _chkExento = New CheckBox() With {.Text = "Exento de ISV (orden de compra exenta, constancia o registro)", .AutoSize = False,
+        _chkExento = New CheckBox() With {.Text = "Cliente exento de ISV", .AutoSize = False,
                                           .Width = txtmail.Right - txtcelular.Left, .Height = alto, .Left = txtcelular.Left, .Top = txtmail.Bottom + alto \ 4,
                                           .Font = txtmail.Font, .TabIndex = txtmail.TabIndex + 1}
         txtmail.Parent.Controls.Add(_chkExento)
+        _chkExento.AccessibleDescription = "Con orden de compra exenta, constancia o registro de exonerado"
+        Dim ayuda As New ToolTip()
+        ayuda.SetToolTip(_chkExento, "Con orden de compra exenta, constancia o registro de exonerado: al venderle se pide el número.")
+        AddHandler Me.Disposed, Sub(s As Object, ev As EventArgs) ayuda.Dispose()
         For Each c As Control In New Control() {buttonGuardar, BTNACTUALIZAR, buttonNuevo, buttonEliminar}
             c.Top += alto
         Next

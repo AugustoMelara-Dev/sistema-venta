@@ -121,6 +121,11 @@ Public NotInheritable Class RevisorPantallas
             ' Una etiqueta que crece sola no se corta, pero se puede salir de su contenedor (lo ve RevisarDentroDelContenedor).
             Return
         End If
+        If b IsNot Nothing AndAlso b.AutoSize AndAlso b.MaximumSize.IsEmpty Then
+            ' Igual una casilla o un botón de tamaño automático sin tope: Windows Forms lo hace del tamaño
+            ' del texto con su escala real, que esta medida aproximada (casilla de 18 px) no conoce.
+            Return
+        End If
 
         Dim flags As TextFormatFlags = TextFormatFlags.WordBreak Or TextFormatFlags.TextBoxControl
         If l IsNot Nothing AndAlso l.UseMnemonic Then flags = flags Or TextFormatFlags.HidePrefix
@@ -148,7 +153,7 @@ Public NotInheritable Class RevisorPantallas
         Dim r As Rectangle = c.Bounds
         Dim sobra As Integer = Math.Max(Math.Max(area.Left - r.Left, r.Right - area.Right), Math.Max(area.Top - r.Top, r.Bottom - area.Bottom))
         If sobra > 2 Then
-            Agregar(lista, "se sale del contenedor", raiz, c, "se sale " & sobra & " px de " & Nombre(p))
+            Agregar(lista, "se sale del contenedor", raiz, c, "se sale " & sobra & " px de " & Nombre(p) & " (está en " & r.X & "," & r.Y & " " & r.Width & "×" & r.Height & ", el área mide " & area.Width & "×" & area.Height & ")")
         End If
     End Sub
 

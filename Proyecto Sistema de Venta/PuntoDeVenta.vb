@@ -54,6 +54,11 @@ Public Class PuntoDeVenta
     ' ------------------------------------------------------------------
 
     Private Sub PuntoDeVenta_Load(sender As Object, e As EventArgs) Handles MyBase.Load
+        ' Del ancho de su texto: en 1024x768 las etiquetas ancladas a la derecha (RTN, Cantidad) se acercan y no deben taparlas.
+        Label4.AutoSize = True
+        Label12.AutoSize = True
+        AddHandler GroupBox1.Resize, Sub(s As Object, ev As EventArgs) AcomodarNombreCliente()
+        AcomodarNombreCliente()
         ConfigurarCarrito()
         txtcajero.Text = Seguridad.UsuarioActual
         Try
@@ -65,7 +70,10 @@ Public Class PuntoDeVenta
         Catch ex As Exception
             BD.Registrar(ex)
         End Try
-        CheckBox1.Text = "Descuento del " & _descuentoPorc.ToString("0.##") & "%" & If(Seguridad.PuedeSinAutorizacion(Seguridad.AccionDescuento), "", " (autoriza un supervisor)")
+        ' Corto, para que quepa junto al monto en 1024x768; quién lo autoriza se ve al pasar el mouse.
+        CheckBox1.Text = "Descuento " & _descuentoPorc.ToString("0.##") & " %"
+        _ayudaEstado.SetToolTip(CheckBox1, "Descuento del " & _descuentoPorc.ToString("0.##") & " % (F4)" &
+                                If(Seguridad.PuedeSinAutorizacion(Seguridad.AccionDescuento), "", ": lo autoriza un supervisor"))
         CheckBox1.Visible = _descuentoPorc > 0D
         ' Un monto de efectivo nunca tiene más de 12 caracteres: un código escaneado ahí por error no entra entero.
         txtr.MaxLength = 12
@@ -91,6 +99,11 @@ Public Class PuntoDeVenta
         MostrarNumeroFactura()
         Recalcular()
         TxtCodigoP.Select()
+    End Sub
+
+    Private Sub AcomodarNombreCliente()
+        Const Largo As String = "Nombre o razón social"
+        Label4.Text = If(TextRenderer.MeasureText(Largo, Label4.Font).Width + 8 <= Label3.Left - Label4.Left, Largo, "Nombre")
     End Sub
 
     Private _btnEspera As Button
@@ -340,6 +353,7 @@ Public Class PuntoDeVenta
 
     Private Sub PuntoDeVenta_Disposed(sender As Object, e As EventArgs) Handles Me.Disposed
         LectorCodigos.Quitar(Me)
+        _ayudaEstado.Dispose()
     End Sub
 
     ''' <summary>Los montos calculados se leen como texto, no como campos para escribir.</summary>
@@ -579,6 +593,26 @@ Public Class PuntoDeVenta
         lblEstado.SetBounds(btnimprimirticket.Left, btnimprimirticket.Bottom + margen,
                             btnVistaPrevia.Right - btnimprimirticket.Left,
                             Math.Max(margen * 3, PanelTotales.ClientSize.Height - btnimprimirticket.Bottom - margen * 2))
+        MostrarEstado()
+    End Sub
+
+    Private ReadOnly _ayudaEstado As New ToolTip()
+    Private _estadoCompleto As String = ""
+
+    ''' <summary>
+    ''' Muestra del texto de atajos los renglones que caben enteros (en 1024x768 no caben todos);
+    ''' el texto completo se ve al pasar el mouse.
+    ''' </summary>
+    Private Sub MostrarEstado()
+        If _estadoCompleto = "" Then Return
+        Dim lineas As New List(Of String)(_estadoCompleto.Split({vbCrLf}, StringSplitOptions.None))
+        Dim medida As New Size(Math.Max(1, lblEstado.Width), Integer.MaxValue)
+        Do While lineas.Count > 1 AndAlso
+                 TextRenderer.MeasureText(String.Join(vbCrLf, lineas), lblEstado.Font, medida, TextFormatFlags.WordBreak).Height > lblEstado.Height
+            lineas.RemoveAt(lineas.Count - 1)
+        Loop
+        lblEstado.Text = String.Join(vbCrLf, lineas)
+        _ayudaEstado.SetToolTip(lblEstado, _estadoCompleto)
     End Sub
 
     ''' <summary>Cobra con varias formas de pago (parte con tarjeta, parte en efectivo…).</summary>
@@ -1541,12 +1575,13 @@ Public Class PuntoDeVenta
 
     Private Sub ActualizarEstadoLector()
         If ServidorEscaner.Activo Then
-            lblEstado.Text = "Lector con celular encendido." & Atajos
+            _estadoCompleto = "Lector con celular encendido." & Atajos
             lblEstado.ForeColor = ColorBien
         Else
-            lblEstado.Text = Atajos.TrimStart(ChrW(13), ChrW(10))
+            _estadoCompleto = Atajos.TrimStart(ChrW(13), ChrW(10))
             lblEstado.ForeColor = Tema.Tenue
         End If
+        MostrarEstado()
     End Sub
 
     Private Sub Timer1_Tick(sender As Object, e As EventArgs) Handles Timer1.Tick

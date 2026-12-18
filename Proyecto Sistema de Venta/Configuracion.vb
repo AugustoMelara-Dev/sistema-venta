@@ -134,38 +134,38 @@ Public Class Configuracion
             gbBd.Visible = False
             gbNegocio.Location = gbBd.Location
             Dim acceso As Panel = Ui.Tarjeta()
-            acceso.SetBounds(derecha.Left, derecha.Top, derecha.Width, pxN(150))
+            acceso.SetBounds(derecha.Left, derecha.Top, derecha.Width, pxN(136))
             Dim titulo As Label = Ui.Etiqueta("Conexión con el servidor", False, 11.0F, True)
-            titulo.SetBounds(pxN(28), pxN(20), derecha.Width - pxN(56), pxN(26))
+            titulo.SetBounds(pxN(28), pxN(16), derecha.Width - pxN(56), pxN(26))
             Dim texto As Label = Ui.Etiqueta("Solo se cambia al instalar el sistema o si el servidor cambia de lugar.", True, 9.5F)
-            texto.SetBounds(pxN(28), pxN(50), derecha.Width - pxN(56), pxN(40))
+            texto.SetBounds(pxN(28), pxN(44), derecha.Width - pxN(56), pxN(36))
             texto.TextAlign = ContentAlignment.TopLeft
             Dim cambiar As Button = Ui.Boton("Cambiar conexión", Ui.EstiloBoton.Secundario)
-            cambiar.SetBounds(pxN(28), pxN(96), pxN(180), pxN(36))
+            cambiar.SetBounds(pxN(28), pxN(84), pxN(180), pxN(34))
             AddHandler cambiar.Click, Sub(s As Object, ev As EventArgs) AbrirConexion()
             acceso.Controls.AddRange(New Control() {titulo, texto, cambiar})
             gbNegocio.Parent.Controls.Add(acceso)
             Tema.Aplicar(acceso)
 
-            ' Debajo, la báscula de etiquetas (vale para todas las cajas).
+            ' Debajo, la báscula de etiquetas (vale para todas las cajas). Todo junto para que entre en 1024x768.
             Dim bascula As Panel = Ui.Tarjeta()
-            bascula.SetBounds(derecha.Left, derecha.Top + pxN(166), derecha.Width, derecha.Height - pxN(166))
+            bascula.SetBounds(derecha.Left, derecha.Top + pxN(148), derecha.Width, derecha.Height - pxN(148))
             Dim tituloB As Label = Ui.Etiqueta("Báscula, precios y restaurante", False, 11.0F, True)
-            tituloB.SetBounds(pxN(28), pxN(18), derecha.Width - pxN(56), pxN(26))
+            tituloB.SetBounds(pxN(28), pxN(16), derecha.Width - pxN(56), pxN(26))
             _estadoBascula = Ui.Etiqueta("", True, 9.5F)
-            _estadoBascula.SetBounds(pxN(28), pxN(46), derecha.Width - pxN(56), pxN(40))
+            _estadoBascula.SetBounds(pxN(28), pxN(42), derecha.Width - pxN(56), pxN(40))
             _estadoBascula.TextAlign = ContentAlignment.TopLeft
             Dim configurar As Button = Ui.Boton("Configurar báscula…", Ui.EstiloBoton.Secundario)
-            configurar.SetBounds(pxN(28), pxN(92), pxN(200), pxN(36))
+            configurar.SetBounds(pxN(28), pxN(86), pxN(200), pxN(32))
             AddHandler configurar.Click, Sub(s As Object, ev As EventArgs) ConfigurarBascula()
             ' Al lado, precios con o sin ISV (también para todas las cajas).
             Dim btnPrecios As Button = Ui.Boton("Precios con o sin ISV…", Ui.EstiloBoton.Secundario)
-            btnPrecios.SetBounds(pxN(240), pxN(92), pxN(220), pxN(36))
+            btnPrecios.SetBounds(pxN(240), pxN(86), pxN(220), pxN(32))
             AddHandler btnPrecios.Click, Sub(s As Object, ev As EventArgs) CambiarPrecios()
             ' Abajo, el restaurante: mesas y comandas (para todas las cajas).
-            Dim chkMesas As New CheckBox() With {.Text = "Restaurante: mesas y comandas (cocina y bar)", .AutoSize = False,
+            Dim chkMesas As New CheckBox() With {.Text = "Restaurante: mesas y comandas", .AutoSize = False,
                                                  .Size = New Size(derecha.Width - pxN(56), pxN(26)),
-                                                 .Font = New Font("Segoe UI", 9.5F), .Location = New Point(pxN(28), pxN(142))}
+                                                 .Font = New Font("Segoe UI", 9.5F), .Location = New Point(pxN(28), pxN(124))}
             Try
                 chkMesas.Checked = Comandas.Activo()
             Catch ex As Exception
@@ -196,6 +196,9 @@ Public Class Configuracion
             Text = "Conexión con el servidor"
             Dim esc As Double = DeviceDpi / 96.0
             Dim px As Func(Of Integer, Integer) = Function(v) CInt(Math.Round(v * esc))
+            lblBd.Width = Math.Min(lblBd.Width, gbBd.ClientSize.Width - lblBd.Left - px(12))
+            lblBd.Height = lblBd.GetPreferredSize(New Size(lblBd.Width, 0)).Height
+            gbBd.Height = Math.Max(gbBd.Height, lblBd.Bottom + px(12))
             btnGuardar.Location = New Point(gbBd.Left, gbBd.Bottom + px(12))
             btnCerrar.Location = New Point(btnGuardar.Right + px(14), gbBd.Bottom + px(12))
             ClientSize = New Size(gbBd.Right + px(20), btnGuardar.Bottom + px(16))

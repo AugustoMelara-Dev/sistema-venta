@@ -238,6 +238,29 @@ Public NotInheritable Class Tema
                 If alto > 0 AndAlso lbl.GetPreferredSize(New Size(lbl.Width, 0)).Height <= alto Then lbl.Height = alto
             End If
         Next
+        SubirEtiquetasPisadas(contenedor, hermanos)
+    End Sub
+
+    ''' <summary>
+    ''' Con otra escala (125 %) la etiqueta crece y el campo de abajo la pisa unos píxeles: si arriba
+    ''' está libre, la etiqueta sube lo justo (sirve también para las de tamaño automático).
+    ''' </summary>
+    Private Shared Sub SubirEtiquetasPisadas(contenedor As Control, hermanos As List(Of Control))
+        For Each lbl As Label In hermanos.OfType(Of Label)().ToList()
+            If lbl.Dock <> DockStyle.None OrElse lbl.Text.Trim() = "" Then Continue For
+            Dim etiqueta As Label = lbl
+            Dim debajo As Control = hermanos.Where(Function(x) x IsNot etiqueta AndAlso Not TypeOf x Is Label AndAlso
+                                                       x.Top > etiqueta.Top AndAlso x.Top < etiqueta.Bottom AndAlso
+                                                       x.Left < etiqueta.Right AndAlso x.Right > etiqueta.Left).
+                                         OrderBy(Function(x) x.Top).FirstOrDefault()
+            If debajo Is Nothing Then Continue For
+            Dim sube As Integer = lbl.Bottom - debajo.Top + 1
+            If sube > lbl.Height \ 2 OrElse lbl.Top - sube < 0 Then Continue For
+            Dim nuevo As New Rectangle(lbl.Left, lbl.Top - sube, lbl.Width, lbl.Height)
+            If hermanos.Any(Function(x) x IsNot etiqueta AndAlso x IsNot debajo AndAlso x.Bounds.IntersectsWith(nuevo) AndAlso
+                                        Not x.Bounds.IntersectsWith(etiqueta.Bounds)) Then Continue For
+            lbl.Top -= sube
+        Next
     End Sub
     ''' <summary>
     ''' Una etiqueta o casilla de tamaño fijo cuyo texto necesita otra línea crece hacia abajo,
