@@ -79,6 +79,11 @@ Public Class PantallaInventario
         entrada.Margin = New Padding(0)
         barra.Controls.Add(izq)
         barra.Controls.Add(der)
+        ' Si los filtros y los botones no caben en una fila, los botones bajan a una segunda (H-003).
+        ' Se cuenta con los permisos: Visible vale False mientras la pantalla no se muestra.
+        Dim derBotones As New List(Of Button) From {entrada, vencer, btnSerie}
+        If Seguridad.Puede(Permiso.Inventario) Then derBotones.Insert(1, ajuste)
+        AddHandler barra.Resize, Sub(s As Object, ev As EventArgs) AcomodarBarra(barra, izq, der, derBotones)
 
         _resumen = Ui.Etiqueta("", True, 9.5F)
         _resumen.Dock = DockStyle.Top
@@ -133,6 +138,23 @@ Public Class PantallaInventario
         MarcarFiltro()
         CargarProductos()
         _buscar.Focus()
+    End Sub
+
+    ''' <summary>Una fila si caben la búsqueda, los filtros y los botones; si no, los botones van en una segunda fila.</summary>
+    Private Shared Sub AcomodarBarra(barra As Panel, izq As FlowLayoutPanel, der As FlowLayoutPanel, botones As List(Of Button))
+        Dim fila As Integer = CInt(Math.Round(40 * barra.DeviceDpi / 96.0))
+        Dim espacio As Integer = CInt(Math.Round(16 * barra.DeviceDpi / 96.0))
+        Dim anchoDer As Integer = botones.Sum(Function(b) b.Width + b.Margin.Horizontal)
+        Dim anchoIzq As Integer = izq.Controls.Cast(Of Control)().Sum(Function(c) c.Width + c.Margin.Horizontal)
+        der.Width = anchoDer + 2
+        If anchoIzq + espacio + anchoDer <= barra.ClientSize.Width Then
+            If der.Dock <> DockStyle.Right Then der.Dock = DockStyle.Right
+            If barra.Height <> fila Then barra.Height = fila
+        Else
+            If der.Dock <> DockStyle.Bottom Then der.Dock = DockStyle.Bottom
+            der.Height = fila
+            If barra.Height <> fila * 2 + espacio \ 2 Then barra.Height = fila * 2 + espacio \ 2
+        End If
     End Sub
 
     Private Sub MarcarFiltro()
