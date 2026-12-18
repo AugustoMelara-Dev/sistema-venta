@@ -17,13 +17,14 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 
 - Clientes: Eliminar y Crédito y abonos se ven siempre. Inventario: los filtros se ven en cualquier tamaño de pantalla. Usuarios: botones y ayuda caben en 1024x768 y al 125 %.
 - Todos los campos, tablas y listas tienen nombre para el lector de pantalla (Narrador, NVDA) y la tecla Tab sigue el orden de lectura.
-- Textos completos y nada encimado en 1024x768, 1366x768 y 1920x1080: etiquetas, casillas y botones de productos de Mesas (el nombre largo se recorta con «…» y se ve entero al pasar el mouse).
-- Las pantallas abren más rápido: las tablas se miden una sola vez al cargar. Ninguna pasa de 300 ms (Productos bajó de 334 a 141 ms).
+- Muchos menos textos cortados y controles encimados en 1024x768, 1366x768 y 1920x1080 (de 399 a 53 en la revisión automática): etiquetas, casillas y botones de productos de Mesas (el nombre largo se recorta con «…» y se ve entero al pasar el mouse). Ventas en 1024x768 todavía queda apretada.
+- Productos abre más rápido: su tabla se mide una sola vez al cargar (de 334 a 141 ms). Con el equipo libre ninguna pantalla pasó de 300 ms; con el equipo ocupado Ventas llegó a 461 ms.
 - El lema del inicio de sesión tiene más contraste y la carpeta de copias se ve completa.
 
 ### Calidad
 
 - Las pruebas recorren todas las pantallas y diálogos fuera de la vista, en tres tamaños, con base vacía y con datos, y revisan textos cortados, controles encimados, nombres accesibles, orden del Tab y contraste. Las pruebas nunca usan el `config.ini` ni los Documentos de la computadora.
+
 ### Licencia y nombre
 
 - El programa deja de ser de código abierto: la licencia MIT se reemplaza por una propietaria (Copyright (c) 2026 Augusto Melara. Todos los derechos reservados.). Las versiones publicadas antes (1.0.0 a 1.4.0) siguen bajo la licencia MIT con la que salieron.

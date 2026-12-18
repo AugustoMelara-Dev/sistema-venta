@@ -2,11 +2,11 @@
 
 **Rama:** `consolidacion/1.5.0` (desde `main` en `2c38e49`).
 
-**Ola actual:** 1, recorrido de todas las pantallas.
+**Ola actual:** 6, verificación e informe (`docs/consolidacion/informe.md`). Olas 0 a 5 terminadas.
 
-**Siguiente paso exacto:** hacer que todos los diálogos pasen por un solo punto (`Ui.MostrarModal`) para que las pruebas puedan abrirlos fuera de la pantalla, y escribir `Pruebas/PruebasPantallas.vb`.
+**Siguiente paso exacto:** con el OK del dueño, subir la rama `consolidacion/1.5.0` y abrir un PR en borrador contra `main`. Sin merge ni etiqueta.
 
-**Bloqueos:** ninguno.
+**Bloqueos:** el OK del dueño para el push (ver «Bloqueado por mí» en el informe).
 
 ## Línea base (Ola 0)
 

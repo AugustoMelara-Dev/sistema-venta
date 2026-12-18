@@ -49,13 +49,15 @@ Fuente: `Pruebas/PruebasPantallas.vb` [EJECUTADO] `.\verificar.ps1 -Filtro "Full
 - **Real:** «Cotizar / apartar (F10)» se mete en el panel de totales, la etiqueta RTN tapa «Nombre o razón social» y la ayuda de teclas se corta.
 - **Evidencia:** [EJECUTADO] `demo-ventas-1024x768.png`.
 
-## H-006 · P2 · no · varias pantallas · abierto
+## H-006 · P2 · no · varias pantallas · cerrado
 
 - **Real:** 154 campos y tablas sin nombre accesible (todas las grillas, combos de Báscula, montos), 24 saltos de tabulación hacia arriba, contraste 4.24:1 en el lema del Login (pide 4.5:1).
+- **Cerrado en `1a0ab4a`:** campos sin nombre 155 → 0, Tab que sube 24 → 0, contraste bajo 2 → 0 [EJECUTADO: recorrido, `PantallasPendientes.txt` sin esos tipos].
 
-## H-007 · P2 · no · tiempos de apertura · abierto
+## H-007 · P2 · no · tiempos de apertura · parcial
 
 - **Meta:** menos de 300 ms. **Real** [EJECUTADO] con datos de ejemplo: Productos 545, Inventario 527, Inicio 466, Historial 442, Ventas 429, Compras 381, Caja 376, Mesas 325, Usuarios 315, Configuración 315, Clientes 303 ms.
+- **Cerrado en `f4ec453`:** esos números sumaban ~120 ms de pausas del recorrido. Medido hasta que la pantalla carga y se pinta, Productos tardaba 334 ms por medir la tabla después de cada cambio de columna; con `Tema.CargarGrilla` baja a 141 ms y la más lenta es Ventas con 254 ms. Pero varía con la carga del equipo: en otras corridas Ventas midió 338, 341 y 461 ms e Inventario 310 ms [EJECUTADO]. La prueba `NingunaPantallaTardaElDobleDeLaMeta` corta en 600 ms; los 300 ms siguen siendo la meta, no cumplida de forma estable en Ventas.
 
 ## H-008 · P2 · no · `VentanaPrincipal.vb:84` · abierto
 
