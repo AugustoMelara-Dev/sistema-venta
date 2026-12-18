@@ -68,6 +68,10 @@ Public Class Productos
             If _buscador IsNot Nothing Then
                 Ui.PonerAyuda(_buscador, If(_catalogoGrande, "Se muestran los primeros " & Ui.FilasMaximas.ToString("N0") & " productos: escriba para buscar entre todos", AyudaBuscar))
             End If
+            If Not _columnasAlCambiarAncho Then
+                _columnasAlCambiarAncho = True
+                AddHandler DataGridView1.SizeChanged, Sub(s As Object, ev As EventArgs) ColumnasSegunAncho()
+            End If
             Tema.CargarGrilla(DataGridView1, t, Sub()
                 DataGridView1.Columns("Precio").DefaultCellStyle.Format = "N2"
                 DataGridView1.Columns("Género").HeaderText = "Categoría"
@@ -87,6 +91,7 @@ Public Class Productos
                 DataGridView1.Columns("Precio").FillWeight = 70
                 DataGridView1.Columns("Stock").FillWeight = 50
                 DataGridView1.Columns("Estado").FillWeight = 90
+                ColumnasSegunAncho()
                 For Each numerica As String In New String() {"Precio", "Costo", "Margen %", "Stock"}
                     DataGridView1.Columns(numerica).DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight
                     DataGridView1.Columns(numerica).HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight
@@ -450,6 +455,24 @@ Public Class Productos
             Return
         End If
         Util.SoloDigitos(e)
+    End Sub
+
+    ''' <summary>
+    ''' El código de barras, el nombre o modelo y la categoría se ven solo si la tabla tiene lugar (en 1366x768,
+    ''' la descripción va primero): están en la ficha de la izquierda al elegir el producto y la búsqueda los encuentra igual.
+    ''' </summary>
+    Private _columnasAlCambiarAncho As Boolean
+
+    Private Sub ColumnasSegunAncho()
+        If Not DataGridView1.Columns.Contains("Código de barras") Then Return
+        Dim ancho As Integer = DataGridView1.ClientSize.Width
+        Dim esc As Double = DeviceDpi / 96.0
+        Dim conBarras As Boolean = ancho >= CInt(1100 * esc)
+        Dim conNombre As Boolean = ancho >= CInt(980 * esc)
+        Dim conCategoria As Boolean = ancho >= CInt(860 * esc)
+        If DataGridView1.Columns("Código de barras").Visible <> conBarras Then DataGridView1.Columns("Código de barras").Visible = conBarras
+        If DataGridView1.Columns("Nombre").Visible <> conNombre Then DataGridView1.Columns("Nombre").Visible = conNombre
+        If DataGridView1.Columns("Género").Visible <> conCategoria Then DataGridView1.Columns("Género").Visible = conCategoria
     End Sub
 
 End Class

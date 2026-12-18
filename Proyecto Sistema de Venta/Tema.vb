@@ -673,6 +673,7 @@ Public NotInheritable Class Tema
     End Sub
     Private Shared Sub AjustarColumnas(g As DataGridView)
         If g.AutoSizeColumnsMode <> DataGridViewAutoSizeColumnsMode.Fill Then Return
+        TitulosEnteros(g)
         Dim alguna As DataGridViewColumn = Nothing
         Dim largas As Integer = 0
         For Each c As DataGridViewColumn In g.Columns
@@ -686,6 +687,25 @@ Public NotInheritable Class Tema
             End If
         Next
         If largas = 0 AndAlso alguna IsNot Nothing Then alguna.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill
+    End Sub
+
+    ''' <summary>
+    ''' Ninguna columna queda más angosta que su título: si no entran todas, la tabla se desplaza a lo
+    ''' ancho en lugar de mostrar «Descripció» o una columna de 0 px.
+    ''' </summary>
+    Public Shared Sub TitulosEnteros(g As DataGridView)
+        Dim letra As Font = If(g.ColumnHeadersDefaultCellStyle.Font, g.Font)
+        Dim esc As Double = g.DeviceDpi / 96.0
+        For Each c As DataGridViewColumn In g.Columns
+            If Not c.Visible OrElse String.IsNullOrWhiteSpace(c.HeaderText) Then Continue For
+            Dim ajusta As Boolean = c.HeaderCell.InheritedStyle IsNot Nothing AndAlso c.HeaderCell.InheritedStyle.WrapMode = DataGridViewTriState.True
+            Dim texto As Integer = If(ajusta,
+                c.HeaderText.Split({" "c}, StringSplitOptions.RemoveEmptyEntries).Select(Function(x) TextRenderer.MeasureText(x, letra).Width).DefaultIfEmpty(0).Max(),
+                TextRenderer.MeasureText(c.HeaderText, letra).Width)
+            Dim relleno As Integer = If(c.HeaderCell.InheritedStyle Is Nothing, 0, c.HeaderCell.InheritedStyle.Padding.Horizontal)
+            Dim minimo As Integer = texto + relleno + CInt((8 + If(c.SortMode = DataGridViewColumnSortMode.NotSortable, 0, 14)) * esc)
+            If c.MinimumWidth < minimo Then c.MinimumWidth = minimo
+        Next
     End Sub
 
     Private Shared Function EsColumnaCorta(g As DataGridView, c As DataGridViewColumn) As Boolean

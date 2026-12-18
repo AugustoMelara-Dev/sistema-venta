@@ -322,7 +322,7 @@ Partial Class Productos
         Me.btnEtiqueta.Name = "btnEtiqueta"
         Me.btnEtiqueta.Size = New System.Drawing.Size(308, 36)
         Me.btnEtiqueta.TabIndex = 23
-        Me.btnEtiqueta.Text = "Imprimir etiqueta con código de barras"
+        Me.btnEtiqueta.Text = "Imprimir etiqueta"
         '
         'PanelLista
         '
