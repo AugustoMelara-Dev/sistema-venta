@@ -258,7 +258,7 @@ Public Class PantallaFiscal
         Using d As New SaveFileDialog()
             d.Filter = "Libro de Excel (*.xlsx)|*.xlsx|PDF para imprimir (*.pdf)|*.pdf|Texto separado por comas (*.csv)|*.csv"
             d.FileName = "libro_ventas_" & _desde.Value.ToString("yyyyMMdd") & "_" & _hasta.Value.ToString("yyyyMMdd") & ".xlsx"
-            If d.ShowDialog(Me) <> DialogResult.OK Then Return
+            If Ui.MostrarModal(d, Me) <> DialogResult.OK Then Return
             Try
                 If d.FileName.EndsWith(".csv", StringComparison.OrdinalIgnoreCase) Then
                     Util.GuardarCsv(t, d.FileName)
@@ -343,7 +343,7 @@ Public Class PantallaFiscal
             AddHandler f.Shown, Sub(s As Object, ev As EventArgs) txtCai.Focus()
 
             Do
-                If f.ShowDialog(Me) <> DialogResult.OK Then Return Nothing
+                If Ui.MostrarModal(f, Me) <> DialogResult.OK Then Return Nothing
                 Dim desde, hasta As Integer
                 Dim problema As String = ""
                 If Not Fiscal.CaiValido(txtCai.Text) Then
@@ -361,7 +361,7 @@ Public Class PantallaFiscal
                                                 .Desde = desde, .Hasta = hasta, .FechaLimite = fecha.Value.Date,
                                                 .Tipo = If(cmbTipo.SelectedIndex = 1, Fiscal.TipoNotaCredito, Fiscal.TipoFactura)}
                 End If
-                MessageBox.Show(f, problema, "Agregar CAI", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                Ui.Mensaje(f, problema, "Agregar CAI", MessageBoxButtons.OK, MessageBoxIcon.Warning)
             Loop
         End Using
     End Function

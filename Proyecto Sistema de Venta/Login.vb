@@ -79,7 +79,7 @@ Public Class Login
                 Dim mensaje As String = BD.MensajeError(ex)
                 lblEstado.Text = mensaje
                 If TypeOf ex Is InvalidOperationException Then Return
-                MessageBox.Show(Me, mensaje, "Primer uso", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                Ui.Mensaje(Me, mensaje, "Primer uso", MessageBoxButtons.OK, MessageBoxIcon.Warning)
             Finally
                 Cursor = Cursors.Default
             End Try
@@ -164,7 +164,7 @@ Public Class Login
         Using c As New Configuracion()
             c.SoloConexion = True
             c.StartPosition = FormStartPosition.CenterParent
-            c.ShowDialog(Me)
+            Ui.MostrarModal(c, Me)
         End Using
         PrepararBase()
     End Sub

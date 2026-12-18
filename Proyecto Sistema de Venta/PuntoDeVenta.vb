@@ -254,7 +254,7 @@ Public Class PuntoDeVenta
             End If
             If c.Vence < Date.Today Then problemas.Add("La cotización venció el " & c.Vence.ToString("dd/MM/yyyy") & ".")
             If problemas.Count > 0 Then
-                MessageBox.Show("Se cargó la cotización N° " & c.Id & ", pero:" & vbCrLf & String.Join(vbCrLf, problemas), "Cotización",
+                Ui.Mensaje("Se cargó la cotización N° " & c.Id & ", pero:" & vbCrLf & String.Join(vbCrLf, problemas), "Cotización",
                                 MessageBoxButtons.OK, MessageBoxIcon.Warning)
             End If
             Avisar("Cotización N° " & c.Id & " cargada en el carrito.", problemas.Count = 0)
@@ -328,7 +328,7 @@ Public Class PuntoDeVenta
                 BtnBuscar.PerformClick()
             End If
             If problemas.Count > 0 Then
-                MessageBox.Show("Se retomó la venta, pero:" & vbCrLf & String.Join(vbCrLf, problemas), "Venta en espera",
+                Ui.Mensaje("Se retomó la venta, pero:" & vbCrLf & String.Join(vbCrLf, problemas), "Venta en espera",
                                 MessageBoxButtons.OK, MessageBoxIcon.Warning)
             End If
             Avisar("Venta en espera N° " & v.Id & " retomada.", problemas.Count = 0)
@@ -948,7 +948,7 @@ Public Class PuntoDeVenta
             Try
                 numero = Ventas.NumeroPorUid(_ventaUid)
             Catch ex As Exception
-                Return MessageBox.Show("Todavía no se puede saber si el último cobro se guardó (no hay conexión)." & vbCrLf & vbCrLf &
+                Return Ui.Mensaje("Todavía no se puede saber si el último cobro se guardó (no hay conexión)." & vbCrLf & vbCrLf &
                                        "Si descarta el carrito y sí se guardó, la venta queda hecha: revísela en Reportes cuando vuelva la conexión." & vbCrLf & vbCrLf &
                                        "¿Descartar el carrito de todos modos?", "Venta en duda",
                                        MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) = System.Windows.Forms.DialogResult.Yes
@@ -961,7 +961,7 @@ Public Class PuntoDeVenta
             End If
             _verificarCobro = False
         End If
-        If MessageBox.Show("Hay " & _carrito.Rows.Count.ToString() & If(_carrito.Rows.Count = 1, " producto", " productos") &
+        If Ui.Mensaje("Hay " & _carrito.Rows.Count.ToString() & If(_carrito.Rows.Count = 1, " producto", " productos") &
                            " sin cobrar (" & ImpresorTicket.Dinero(_total) & ")." & vbCrLf & "¿Descartar esta venta?", "Venta sin cobrar",
                            MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) <> System.Windows.Forms.DialogResult.Yes Then Return False
         Seguridad.Anotar("Venta descartada", _carrito.Rows.Count.ToString() & " productos por " & ImpresorTicket.Dinero(_total), "")
@@ -1014,7 +1014,7 @@ Public Class PuntoDeVenta
             _comandaId = c.Id
             _mesa = c.Mesa
             If problemas.Count > 0 Then
-                MessageBox.Show("Se pasó la cuenta, pero:" & vbCrLf & String.Join(vbCrLf, problemas), c.Mesa, MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                Ui.Mensaje("Se pasó la cuenta, pero:" & vbCrLf & String.Join(vbCrLf, problemas), c.Mesa, MessageBoxButtons.OK, MessageBoxIcon.Warning)
             End If
             Avisar("Cuenta de " & c.Mesa & ": revise y cobre. Si no la cobra, la mesa sigue abierta.", problemas.Count = 0)
         Catch ex As Exception
@@ -1311,7 +1311,7 @@ Public Class PuntoDeVenta
             Return
         End If
         If _pagosMixtos Is Nothing AndAlso EsEfectivo() AndAlso DetectorRafaga.MontoAbsurdo(recibido, _total) AndAlso
-           MessageBox.Show("¿De verdad recibió " & ImpresorTicket.Dinero(recibido) & " para un total de " & ImpresorTicket.Dinero(_total) & "?" & vbCrLf &
+           Ui.Mensaje("¿De verdad recibió " & ImpresorTicket.Dinero(recibido) & " para un total de " & ImpresorTicket.Dinero(_total) & "?" & vbCrLf &
                            "El cambio sería " & ImpresorTicket.Dinero(recibido - _total) & ".", "Revise el efectivo recibido",
                            MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) <> System.Windows.Forms.DialogResult.Yes Then
             txtr.SelectAll()
@@ -1336,7 +1336,7 @@ Public Class PuntoDeVenta
             Catch ex2 As Exception
                 BD.Registrar(ex2)
             End Try
-            MessageBox.Show(ex.Message & vbCrLf & vbCrLf &
+            Ui.Mensaje(ex.Message & vbCrLf & vbCrLf &
                             "El carrito de la pantalla NO se cobró y se va a vaciar. Si el cliente lleva algo más, cóbrelo en una venta nueva." & vbCrLf &
                             "Puede reimprimir el ticket guardado con ""Reimprimir"".",
                             "Este cobro ya estaba guardado", MessageBoxButtons.OK, MessageBoxIcon.Warning)
@@ -1346,7 +1346,7 @@ Public Class PuntoDeVenta
         Catch ex As PrecioCambiadoException
             ' Un administrador cambió precios mientras el carrito estaba abierto: se ponen los nuevos.
             ActualizarPrecios()
-            MessageBox.Show(ex.Message & vbCrLf & vbCrLf & "Se pusieron los precios nuevos en el carrito. Revise el total y vuelva a cobrar.",
+            Ui.Mensaje(ex.Message & vbCrLf & vbCrLf & "Se pusieron los precios nuevos en el carrito. Revise el total y vuelva a cobrar.",
                             "Cobrar", MessageBoxButtons.OK, MessageBoxIcon.Warning)
             Return
         Catch ex As Exception When TypeOf ex Is InvalidOperationException OrElse TypeOf ex Is ArgumentException OrElse TypeOf ex Is UnauthorizedAccessException
@@ -1357,13 +1357,13 @@ Public Class PuntoDeVenta
             End If
             ' Un pago mixto rechazado se vuelve a escribir (el total pudo cambiar).
             If _pagosMixtos IsNot Nothing Then ElegirPago("Efectivo")
-            MessageBox.Show("No se cobró la venta." & vbCrLf & BD.MensajeError(ex), "Cobrar", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+            Ui.Mensaje("No se cobró la venta." & vbCrLf & BD.MensajeError(ex), "Cobrar", MessageBoxButtons.OK, MessageBoxIcon.Warning)
             Return
         Catch ex As Exception
             ' Se cortó la conexión u otro fallo: no se sabe si se guardó. El carrito se bloquea hasta
             ' saberlo y se conserva el identificador del cobro: reintentar no duplica la venta.
             _verificarCobro = True
-            MessageBox.Show("No se pudo confirmar la venta." & vbCrLf & BD.MensajeError(ex) & vbCrLf & vbCrLf &
+            Ui.Mensaje("No se pudo confirmar la venta." & vbCrLf & BD.MensajeError(ex) & vbCrLf & vbCrLf &
                             "No cambie el carrito. Vuelva a cobrar cuando vuelva la conexión: si ya se había guardado, no se cobrará dos veces.",
                             "Cobrar", MessageBoxButtons.OK, MessageBoxIcon.Error)
             Return

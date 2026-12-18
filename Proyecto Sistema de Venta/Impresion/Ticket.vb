@@ -704,7 +704,7 @@ Public NotInheritable Class ImpresorTicket
                     Try
                         Imprimir(renglones)
                     Catch ex As Exception
-                        MessageBox.Show(f, "No se pudo imprimir." & vbCrLf & BD.MensajeError(ex, "Revise que la impresora esté encendida, conectada y con papel."), "Impresión", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                        Ui.Mensaje(f, "No se pudo imprimir." & vbCrLf & BD.MensajeError(ex, "Revise que la impresora esté encendida, conectada y con papel."), "Impresión", MessageBoxButtons.OK, MessageBoxIcon.Warning)
                     End Try
                 End Sub
 
@@ -713,7 +713,7 @@ Public NotInheritable Class ImpresorTicket
             Dim altoPantalla As Integer = Screen.FromControl(f).WorkingArea.Height - 80
             f.ClientSize = New Size(imagen.Width + 44, Math.Min(imagen.Height + 24 + boton.Height, altoPantalla))
             Tema.Aplicar(f)
-            f.ShowDialog(propietario)
+            Ui.MostrarModal(f, propietario)
             imagen.Dispose()
         End Using
     End Sub

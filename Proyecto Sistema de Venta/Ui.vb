@@ -323,7 +323,7 @@ Public Module Ui
             f.ResumeLayout(False)
             Tema.Aplicar(f)
             f.ActiveControl = If(peligro, cancelar, ok)
-            Return f.ShowDialog(propietario) = System.Windows.Forms.DialogResult.OK
+            Return Ui.MostrarModal(f, propietario) = System.Windows.Forms.DialogResult.OK
         End Using
     End Function
 
@@ -390,7 +390,7 @@ Public Module Ui
                                 End Sub
 
             Do
-                If f.ShowDialog(propietario) <> System.Windows.Forms.DialogResult.OK Then Return Nothing
+                If Ui.MostrarModal(f, propietario) <> System.Windows.Forms.DialogResult.OK Then Return Nothing
                 Dim valor As Decimal
                 ' Una cantidad (kilos, metros) no lleva separador de miles: "1.250" es kilo y cuarto.
                 Dim leido As Boolean = If(esCantidad, Cantidades.Leer(txt.Text, valor), Util.LeerDecimal(txt.Text, valor))
@@ -398,7 +398,7 @@ Public Module Ui
                     conceptoEscrito = txtC.Text.Trim()
                     Return valor
                 End If
-                MessageBox.Show(f, If(esCantidad, "Escriba una cantidad válida, por ejemplo 3 o 1.5 (hasta 3 decimales).", "Escriba un número válido, por ejemplo 150.50"),
+                Ui.Mensaje(f, If(esCantidad, "Escriba una cantidad válida, por ejemplo 3 o 1.5 (hasta 3 decimales).", "Escriba un número válido, por ejemplo 150.50"),
                                 titulo, MessageBoxButtons.OK, MessageBoxIcon.Warning)
             Loop
         End Using
@@ -481,7 +481,7 @@ Public Module Ui
             Tema.Aplicar(f)
             AddHandler f.Shown, Sub(s As Object, e As EventArgs) txt1.Focus()
 
-            If f.ShowDialog(propietario) <> System.Windows.Forms.DialogResult.OK Then
+            If Ui.MostrarModal(f, propietario) <> System.Windows.Forms.DialogResult.OK Then
                 cancelado = True
                 Return Nothing
             End If
@@ -551,7 +551,7 @@ Public Module Ui
             Tema.Aplicar(f)
             AddHandler f.Shown, Sub(s As Object, e As EventArgs) g.Focus()
 
-            If f.ShowDialog(propietario) <> System.Windows.Forms.DialogResult.OK Then Return Nothing
+            If Ui.MostrarModal(f, propietario) <> System.Windows.Forms.DialogResult.OK Then Return Nothing
             Return elegida
         End Using
     End Function
@@ -627,7 +627,7 @@ Public Module Ui
             Tema.Aplicar(f)
             AddHandler f.Shown, Sub(s As Object, e As EventArgs) txt1.Focus()
 
-            If f.ShowDialog(propietario) <> System.Windows.Forms.DialogResult.OK Then Return Nothing
+            If Ui.MostrarModal(f, propietario) <> System.Windows.Forms.DialogResult.OK Then Return Nothing
             Return txt1.Text
         End Using
     End Function
@@ -717,7 +717,7 @@ Public Module Ui
             Tema.Aplicar(f)
             AddHandler f.Shown, Sub(s As Object, e As EventArgs) txtN.Focus()
 
-            If f.ShowDialog(propietario) <> System.Windows.Forms.DialogResult.OK Then Return False
+            If Ui.MostrarModal(f, propietario) <> System.Windows.Forms.DialogResult.OK Then Return False
             nombre = txtN.Text.Trim()
             clave = txt1.Text
             cargarEjemplos = chk.Checked
@@ -751,7 +751,7 @@ Public Module Ui
                 vence = d
                 Exit Do
             End If
-            MessageBox.Show("Escriba la fecha como día/mes/año, por ejemplo 31/12/2027.", "Vencimiento", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+            Ui.Mensaje("Escriba la fecha como día/mes/año, por ejemplo 31/12/2027.", "Vencimiento", MessageBoxButtons.OK, MessageBoxIcon.Warning)
         Loop
         lote = l
         Return True
@@ -826,7 +826,7 @@ Public Module Ui
             f.ResumeLayout(False)
             Tema.Aplicar(f)
             AddHandler f.Shown, Sub() txt.Focus()
-            If f.ShowDialog(propietario) <> DialogResult.OK Then Return Nothing
+            If Ui.MostrarModal(f, propietario) <> DialogResult.OK Then Return Nothing
             Return resultado
         End Using
     End Function
@@ -867,7 +867,7 @@ Public Module Ui
             f.ResumeLayout(False)
             Tema.Aplicar(f)
             AddHandler f.Shown, Sub(s As Object, e As EventArgs) txt.Focus()
-            If f.ShowDialog(propietario) <> System.Windows.Forms.DialogResult.OK Then Return Nothing
+            If Ui.MostrarModal(f, propietario) <> System.Windows.Forms.DialogResult.OK Then Return Nothing
             Return txt.Text
         End Using
     End Function
@@ -977,7 +977,7 @@ Public Module Ui
             f.ResumeLayout(False)
             Tema.Aplicar(f)
             AddHandler f.Shown, Sub(s As Object, e As EventArgs) cantidades(Caja.Denominaciones(0)).Focus()
-            If f.ShowDialog(propietario) <> System.Windows.Forms.DialogResult.OK Then Return Nothing
+            If Ui.MostrarModal(f, propietario) <> System.Windows.Forms.DialogResult.OK Then Return Nothing
             Return New ConteoEfectivo() With {.Contado = total, .Conteo = texto, .Fondo = fondo.Value, .Nota = nota.Text.Trim()}
         End Using
     End Function
@@ -1086,7 +1086,7 @@ Public Module Ui
             f.ResumeLayout(False)
             Tema.Aplicar(f)
             AddHandler f.Shown, Sub(s As Object, e As EventArgs) montos("Tarjeta").Focus()
-            If f.ShowDialog(propietario) <> System.Windows.Forms.DialogResult.OK Then Return Nothing
+            If Ui.MostrarModal(f, propietario) <> System.Windows.Forms.DialogResult.OK Then Return Nothing
             Return armar()
         End Using
     End Function
@@ -1167,8 +1167,60 @@ Public Module Ui
             f.AutoScaleMode = AutoScaleMode.Dpi
             f.ResumeLayout(False)
             Tema.Aplicar(f)
-            Return f.ShowDialog(propietario) = System.Windows.Forms.DialogResult.OK
+            Return Ui.MostrarModal(f, propietario) = System.Windows.Forms.DialogResult.OK
         End Using
+    End Function
+
+    ' ------------------------------------------------------------------ ventanas modales y mensajes
+
+    ' Todas las ventanas modales y los mensajes del programa pasan por aquí, en lugar de llamar
+    ' directo a ShowDialog o a MessageBox.Show. En el programa se comportan igual; las pruebas
+    ' ponen un interceptor para revisar cada ventana fuera de la pantalla sin bloquear nada.
+
+    ''' <summary>
+    ''' Si no es Nothing, recibe cada ventana modal (un Form o un CommonDialog) en lugar de mostrarla,
+    ''' y su resultado es el que devuelve MostrarModal. Solo lo usan las pruebas.
+    ''' </summary>
+    Public Property InterceptorModal As Func(Of Object, DialogResult)
+
+    ''' <summary>
+    ''' Si no es Nothing, recibe cada mensaje (texto, título, botones) en lugar de mostrarlo,
+    ''' y su resultado es el que devuelve Mensaje. Solo lo usan las pruebas.
+    ''' </summary>
+    Public Property InterceptorMensaje As Func(Of String, String, MessageBoxButtons, DialogResult)
+
+    Public Function MostrarModal(f As Form, Optional propietario As IWin32Window = Nothing) As DialogResult
+        If InterceptorModal IsNot Nothing Then Return InterceptorModal(f)
+        Return If(propietario Is Nothing, f.ShowDialog(), f.ShowDialog(propietario))
+    End Function
+
+    Public Function MostrarModal(d As CommonDialog, Optional propietario As IWin32Window = Nothing) As DialogResult
+        If InterceptorModal IsNot Nothing Then Return InterceptorModal(d)
+        Return If(propietario Is Nothing, d.ShowDialog(), d.ShowDialog(propietario))
+    End Function
+
+    Public Function Mensaje(texto As String) As DialogResult
+        Return MensajeEn(Nothing, texto, "", MessageBoxButtons.OK, MessageBoxIcon.None, MessageBoxDefaultButton.Button1)
+    End Function
+
+    Public Function Mensaje(texto As String, titulo As String, Optional botones As MessageBoxButtons = MessageBoxButtons.OK,
+                            Optional icono As MessageBoxIcon = MessageBoxIcon.None,
+                            Optional predeterminado As MessageBoxDefaultButton = MessageBoxDefaultButton.Button1) As DialogResult
+        Return MensajeEn(Nothing, texto, titulo, botones, icono, predeterminado)
+    End Function
+
+    Public Function Mensaje(propietario As IWin32Window, texto As String, Optional titulo As String = "",
+                            Optional botones As MessageBoxButtons = MessageBoxButtons.OK,
+                            Optional icono As MessageBoxIcon = MessageBoxIcon.None,
+                            Optional predeterminado As MessageBoxDefaultButton = MessageBoxDefaultButton.Button1) As DialogResult
+        Return MensajeEn(propietario, texto, titulo, botones, icono, predeterminado)
+    End Function
+
+    Private Function MensajeEn(propietario As IWin32Window, texto As String, titulo As String, botones As MessageBoxButtons,
+                               icono As MessageBoxIcon, predeterminado As MessageBoxDefaultButton) As DialogResult
+        If InterceptorMensaje IsNot Nothing Then Return InterceptorMensaje(texto, titulo, botones)
+        If propietario Is Nothing Then Return MessageBox.Show(texto, titulo, botones, icono, predeterminado)
+        Return MessageBox.Show(propietario, texto, titulo, botones, icono, predeterminado)
     End Function
 
 End Module

@@ -1,4 +1,4 @@
-Imports System.IO
+﻿Imports System.IO
 
 ''' <summary>
 ''' "Acerca de": versión del programa y de la base, y un botón para guardar el diagnóstico (.zip)
@@ -72,14 +72,14 @@ Public Module AcercaDe
             f.ResumeLayout(False)
             Tema.Aplicar(f)
             f.ActiveControl = cerrar
-            f.ShowDialog(propietario)
+            Ui.MostrarModal(f, propietario)
             If instalador = "" Then Return
         End Using
         ' Se cierra el programa (si queda una venta a medias, el cajero puede cancelar) y se instala.
         Dim salir As New System.ComponentModel.CancelEventArgs()
         Application.Exit(salir)
         If salir.Cancel Then
-            MessageBox.Show(propietario, "La actualización quedó descargada; se instalará la próxima vez que la pida.",
+            Ui.Mensaje(propietario, "La actualización quedó descargada; se instalará la próxima vez que la pida.",
                             "Actualización", MessageBoxButtons.OK, MessageBoxIcon.Information)
             Return
         End If
@@ -87,7 +87,7 @@ Public Module AcercaDe
             Actualizaciones.Instalar(instalador)
         Catch ex As Exception
             BD.Registrar(ex)
-            MessageBox.Show("No se pudo abrir el instalador: " & ex.Message & Environment.NewLine & instalador,
+            Ui.Mensaje("No se pudo abrir el instalador: " & ex.Message & Environment.NewLine & instalador,
                             "Actualización", MessageBoxButtons.OK, MessageBoxIcon.Warning)
         End Try
     End Sub
@@ -103,14 +103,14 @@ Public Module AcercaDe
             nueva = Actualizaciones.Buscar()
         Catch ex As Exception
             f.Cursor = Cursors.Default
-            MessageBox.Show(f, "No se pudo preguntar por versiones nuevas (¿hay internet?)." & Environment.NewLine & ex.Message,
+            Ui.Mensaje(f, "No se pudo preguntar por versiones nuevas (¿hay internet?)." & Environment.NewLine & ex.Message,
                             "Actualizaciones", MessageBoxButtons.OK, MessageBoxIcon.Warning)
             Return ""
         End Try
         f.Cursor = Cursors.Default
         Actualizaciones.Disponible = nueva
         If nueva Is Nothing Then
-            MessageBox.Show(f, "Ya tiene la última versión (" & Actualizaciones.VersionActual().ToString(3) & ").",
+            Ui.Mensaje(f, "Ya tiene la última versión (" & Actualizaciones.VersionActual().ToString(3) & ").",
                             "Actualizaciones", MessageBoxButtons.OK, MessageBoxIcon.Information)
             Return ""
         End If
@@ -121,7 +121,7 @@ Public Module AcercaDe
                                  If(notas = "", "", notas & Environment.NewLine & Environment.NewLine) &
                                  "Antes de actualizar conviene sacar una copia de seguridad. Al instalar, el programa se cierra y vuelve a abrir solo." &
                                  Environment.NewLine & Environment.NewLine & "¿Descargar e instalar ahora?"
-        If MessageBox.Show(f, pregunta, "Actualizaciones", MessageBoxButtons.YesNo, MessageBoxIcon.Question) <> DialogResult.Yes Then Return ""
+        If Ui.Mensaje(f, pregunta, "Actualizaciones", MessageBoxButtons.YesNo, MessageBoxIcon.Question) <> DialogResult.Yes Then Return ""
         f.Cursor = Cursors.WaitCursor
         f.Enabled = False
         Try
@@ -131,7 +131,7 @@ Public Module AcercaDe
             f.Enabled = True
             f.Cursor = Cursors.Default
             Dim mas As String = If(nueva.Pagina <> "", Environment.NewLine & Environment.NewLine & "Página de la versión: " & nueva.Pagina, "")
-            MessageBox.Show(f, ex.Message & mas, "Actualizaciones", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+            Ui.Mensaje(f, ex.Message & mas, "Actualizaciones", MessageBoxButtons.OK, MessageBoxIcon.Warning)
             Return ""
         Finally
             f.Enabled = True
@@ -145,17 +145,17 @@ Public Module AcercaDe
             d.Filter = "Archivo comprimido (*.zip)|*.zip"
             d.FileName = "diagnostico-" & Environment.MachineName & "-" & DateTime.Now.ToString("yyyyMMdd-HHmm") & ".zip"
             d.InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.Desktop)
-            If d.ShowDialog(propietario) <> DialogResult.OK Then Return
+            If Ui.MostrarModal(d, propietario) <> DialogResult.OK Then Return
             Try
                 propietario.Cursor = Cursors.WaitCursor
                 Diagnostico.Guardar(d.FileName)
                 propietario.Cursor = Cursors.Default
-                MessageBox.Show(propietario, "Diagnóstico guardado en:" & Environment.NewLine & d.FileName, "Diagnóstico",
+                Ui.Mensaje(propietario, "Diagnóstico guardado en:" & Environment.NewLine & d.FileName, "Diagnóstico",
                                 MessageBoxButtons.OK, MessageBoxIcon.Information)
             Catch ex As Exception
                 propietario.Cursor = Cursors.Default
                 BD.Registrar(ex)
-                MessageBox.Show(propietario, "No se pudo guardar el diagnóstico: " & ex.Message, "Diagnóstico",
+                Ui.Mensaje(propietario, "No se pudo guardar el diagnóstico: " & ex.Message, "Diagnóstico",
                                 MessageBoxButtons.OK, MessageBoxIcon.Warning)
             End Try
         End Using
