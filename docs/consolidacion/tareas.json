@@ -1,0 +1,34 @@
+[
+  {
+    "id": "O0-01",
+    "ola": 0,
+    "descripcion": "Las pruebas usan una carpeta de configuración temporal (SISTEMAVENTA_CONFIG) y una base con nombre configurable (SISTEMAVENTA_PRUEBAS_BASE)",
+    "archivos": ["Proyecto Sistema de Venta/Datos/AppConfig.vb", "Pruebas/Entorno.vb", "Pruebas/PruebasBaseDeDatos.vb"],
+    "comando_verificacion": ".\\verificar.ps1 -Rapido -Filtro \"FullyQualifiedName~PruebasEntorno\"",
+    "estado": "hecha"
+  },
+  {
+    "id": "O0-02",
+    "ola": 0,
+    "descripcion": "verificar.ps1: MSBuild con vswhere, pruebas con MySQL obligatorio, revisión de secretos y resumen",
+    "archivos": ["verificar.ps1", ".gitignore"],
+    "comando_verificacion": ".\\verificar.ps1",
+    "estado": "hecha"
+  },
+  {
+    "id": "O0-03",
+    "ola": 0,
+    "descripcion": "bible.md, AGENTS.md y archivos de docs/consolidacion",
+    "archivos": ["bible.md", "AGENTS.md", "docs/consolidacion/*"],
+    "comando_verificacion": "Test-Path bible.md, AGENTS.md, docs/consolidacion/MISION.md",
+    "estado": "hecha"
+  },
+  {
+    "id": "O1-01",
+    "ola": 1,
+    "descripcion": "Arnés de pantallas fuera de la pantalla: abrir cada pantalla y diálogo con datos de demostración, capturas en 3 tamaños y comprobaciones automáticas",
+    "archivos": ["Pruebas/PruebasPantallas.vb", "Proyecto Sistema de Venta/Ui.vb"],
+    "comando_verificacion": ".\\verificar.ps1 -Filtro \"FullyQualifiedName~PruebasPantallas\"",
+    "estado": "pendiente"
+  }
+]
