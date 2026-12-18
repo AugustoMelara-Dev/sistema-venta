@@ -27,4 +27,9 @@
     <ProjectReference Include="..\Proyecto Sistema de Venta\Proyecto Sistema de Venta.vbproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Base armada con la versión 1.4.0 de verdad (esquema 15) para probar la actualización. -->
+    <None Include="Datos\base-1.4.0.sql" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
