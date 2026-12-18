@@ -53,6 +53,6 @@
     "descripcion": "H-004: en Usuarios se ven Bitácora, Permisos por rol y la ayuda completa",
     "archivos": ["Proyecto Sistema de Venta/Usuarios.vb", "Pruebas/PantallasPendientes.txt"],
     "comando_verificacion": ".\\verificar.ps1 -Filtro \"FullyQualifiedName~PruebasPantallas\"",
-    "estado": "pendiente"
+    "estado": "hecha"
   }
 ]
