@@ -33,8 +33,7 @@ Public Class PruebasAcomodo
                       f.ClientSize = New Size(950, 650)
                       f.AcomodarResumen()
                       Assert.IsTrue(f.lblResumen.Width < ancho, "En 950 px el resumen debería angostarse para no tapar los filtros.")
-                      ' Bien ancha: en 1120 px, con otra letra (la de GitHub Actions) los filtros ocupan más y el resumen no cabe entero.
-                      f.ClientSize = New Size(1400, 650)
+                      f.ClientSize = New Size(1120, 650)
                       f.AcomodarResumen()
                       Assert.AreEqual(ancho, f.lblResumen.Width, "Con la ventana grande otra vez, el resumen vuelve a su ancho.")
                   End Using
