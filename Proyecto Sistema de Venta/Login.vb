@@ -21,10 +21,19 @@ Public Class Login
     End Sub
 
     ''' <summary>El aviso (errores, intentos) va debajo de Ingresar y del mismo ancho, en cualquier escala.</summary>
-    Private Sub AlinearAviso()
+    Friend Sub AlinearAviso()
+        ' Siempre desde el alto de diseño (en la escala actual): si se achicó por falta de lugar, lo recupera.
+        If _altoAviso = 0 Then
+            _altoAviso = lblEstado.Height
+            _dpiAviso = DeviceDpi
+        End If
+        Dim alto As Integer = CInt(Math.Round(_altoAviso * DeviceDpi / CDbl(_dpiAviso)))
         lblEstado.SetBounds(BtnIngresar.Left, lblEstado.Top, BtnIngresar.Width,
-                            Math.Max(lblEstado.Height \ 2, Math.Min(lblEstado.Height, btnConexion.Top - lblEstado.Top - 2)))
+                            Math.Max(alto \ 2, Math.Min(alto, btnConexion.Top - lblEstado.Top - 2)))
     End Sub
+
+    Private _altoAviso As Integer
+    Private _dpiAviso As Integer
 
     ''' <summary>Crea la base y las tablas si hace falta. Devuelve False si no hay conexión.</summary>
     Private Function PrepararBase() As Boolean

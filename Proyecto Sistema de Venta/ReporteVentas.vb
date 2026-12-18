@@ -160,11 +160,7 @@ Public Class ReporteVentas
     ''' (total primero, luego por forma de pago); el resumen completo se ve al pasar el mouse.
     ''' </summary>
     Private Sub MostrarResumen()
-        Dim derecha As Integer = lblResumen.Right
-        Dim filtros As Integer = PanelFiltro.Controls.Cast(Of Control)().
-            Where(Function(x) x IsNot lblResumen AndAlso x.Visible AndAlso x.Left < derecha).Select(Function(x) x.Right).DefaultIfEmpty(0).Max()
-        Dim izquierda As Integer = Math.Max(lblResumen.Left, filtros + CInt(Math.Round(12 * DeviceDpi / 96.0)))
-        If izquierda < derecha Then lblResumen.SetBounds(izquierda, lblResumen.Top, derecha - izquierda, lblResumen.Height)
+        AcomodarResumen()
         Dim lineas As New List(Of String)(_resumen.Where(Function(x) x <> ""))
         Dim medida As New Size(Math.Max(1, lblResumen.Width), Integer.MaxValue)
         Do While lineas.Count > 1 AndAlso
@@ -173,6 +169,27 @@ Public Class ReporteVentas
         Loop
         lblResumen.Text = String.Join(vbCrLf, lineas)
         _ayudaResumen.SetToolTip(lblResumen, String.Join(vbCrLf, _resumen.Where(Function(x) x <> "")))
+    End Sub
+
+    ' Ancho de diseño del resumen y la escala en que se tomó: al agrandar la ventana vuelve a él.
+    Private _anchoResumen As Integer
+    Private _dpiResumen As Integer
+
+    ''' <summary>
+    ''' El resumen ocupa a la derecha el lugar que dejan libre los filtros, hasta su ancho de diseño;
+    ''' se calcula siempre desde ese ancho para que, al achicar y volver a agrandar la ventana, lo recupere.
+    ''' </summary>
+    Friend Sub AcomodarResumen()
+        If _anchoResumen = 0 Then
+            _anchoResumen = lblResumen.Width
+            _dpiResumen = DeviceDpi
+        End If
+        Dim anchoMaximo As Integer = CInt(Math.Round(_anchoResumen * DeviceDpi / CDbl(_dpiResumen)))
+        Dim derecha As Integer = lblResumen.Right
+        Dim filtros As Integer = PanelFiltro.Controls.Cast(Of Control)().
+            Where(Function(x) x IsNot lblResumen AndAlso (x.Visible OrElse Not PanelFiltro.Visible) AndAlso x.Left < derecha).Select(Function(x) x.Right).DefaultIfEmpty(0).Max()
+        Dim izquierda As Integer = Math.Max(derecha - anchoMaximo, filtros + CInt(Math.Round(12 * DeviceDpi / 96.0)))
+        If izquierda < derecha Then lblResumen.SetBounds(izquierda, lblResumen.Top, derecha - izquierda, lblResumen.Height)
     End Sub
 
     Private Sub ReporteVentas_Disposed(sender As Object, e As EventArgs) Handles Me.Disposed
