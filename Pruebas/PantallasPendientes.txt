@@ -19,12 +19,8 @@ Categorias [vacia 1366x768] | campo sin nombre accesible | PanelLista > DataGrid
 Categorias [vacia 1920x1080] | campo sin nombre accesible | PanelForm > txtnombre
 Categorias [vacia 1920x1080] | campo sin nombre accesible | PanelLista > DataGridView1
 Clientes [demo 1024x768] | campo sin nombre accesible | PanelLista > DTCLIENTES
-Clientes [demo 1024x768] | encimados | PanelForm > Button«Crédito y abonos…»
-Clientes [demo 1024x768] | encimados | PanelForm > Button«Lista de precios…»
 Clientes [demo 1024x768] | texto cortado | PanelForm > CheckBox«Exento de ISV (orden de compra»
 Clientes [demo 1366x768] | campo sin nombre accesible | PanelLista > DTCLIENTES
-Clientes [demo 1366x768] | encimados | PanelForm > Button«Crédito y abonos…»
-Clientes [demo 1366x768] | encimados | PanelForm > Button«Lista de precios…»
 Clientes [demo 1366x768] | texto cortado | PanelForm > CheckBox«Exento de ISV (orden de compra»
 Clientes [demo 1920x1080] | campo sin nombre accesible | PanelForm > txtcelular
 Clientes [demo 1920x1080] | campo sin nombre accesible | PanelForm > txtcodigo
@@ -33,8 +29,6 @@ Clientes [demo 1920x1080] | campo sin nombre accesible | PanelForm > txtmail
 Clientes [demo 1920x1080] | campo sin nombre accesible | PanelForm > txtnombre
 Clientes [demo 1920x1080] | campo sin nombre accesible | PanelForm > txtruc
 Clientes [demo 1920x1080] | campo sin nombre accesible | PanelLista > DTCLIENTES
-Clientes [demo 1920x1080] | encimados | PanelForm > Button«Crédito y abonos…»
-Clientes [demo 1920x1080] | encimados | PanelForm > Button«Lista de precios…»
 Clientes [demo 1920x1080] | encimados | PanelForm > Label1
 Clientes [demo 1920x1080] | encimados | PanelForm > label12
 Clientes [demo 1920x1080] | encimados | PanelForm > txtcelular
@@ -44,12 +38,8 @@ Clientes [demo 1920x1080] | se sale del contenedor | PanelForm > Label1
 Clientes [demo 1920x1080] | se sale del contenedor | PanelForm > label12
 Clientes [demo 1920x1080] | texto cortado | PanelForm > CheckBox«Exento de ISV (orden de compra»
 Clientes [vacia 1024x768] | campo sin nombre accesible | PanelLista > DTCLIENTES
-Clientes [vacia 1024x768] | encimados | PanelForm > Button«Crédito y abonos…»
-Clientes [vacia 1024x768] | encimados | PanelForm > Button«Lista de precios…»
 Clientes [vacia 1024x768] | texto cortado | PanelForm > CheckBox«Exento de ISV (orden de compra»
 Clientes [vacia 1366x768] | campo sin nombre accesible | PanelLista > DTCLIENTES
-Clientes [vacia 1366x768] | encimados | PanelForm > Button«Crédito y abonos…»
-Clientes [vacia 1366x768] | encimados | PanelForm > Button«Lista de precios…»
 Clientes [vacia 1366x768] | texto cortado | PanelForm > CheckBox«Exento de ISV (orden de compra»
 Clientes [vacia 1920x1080] | campo sin nombre accesible | PanelForm > txtcelular
 Clientes [vacia 1920x1080] | campo sin nombre accesible | PanelForm > txtcodigo
@@ -58,8 +48,6 @@ Clientes [vacia 1920x1080] | campo sin nombre accesible | PanelForm > txtmail
 Clientes [vacia 1920x1080] | campo sin nombre accesible | PanelForm > txtnombre
 Clientes [vacia 1920x1080] | campo sin nombre accesible | PanelForm > txtruc
 Clientes [vacia 1920x1080] | campo sin nombre accesible | PanelLista > DTCLIENTES
-Clientes [vacia 1920x1080] | encimados | PanelForm > Button«Crédito y abonos…»
-Clientes [vacia 1920x1080] | encimados | PanelForm > Button«Lista de precios…»
 Clientes [vacia 1920x1080] | encimados | PanelForm > Label1
 Clientes [vacia 1920x1080] | encimados | PanelForm > label12
 Clientes [vacia 1920x1080] | encimados | PanelForm > txtcelular

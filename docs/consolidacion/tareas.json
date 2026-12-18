@@ -37,7 +37,7 @@
     "descripcion": "H-002: en Clientes se ven Eliminar y Crédito y abonos (no quedan debajo de Lista de precios)",
     "archivos": ["Proyecto Sistema de Venta/Clientes.vb", "Pruebas/PantallasPendientes.txt"],
     "comando_verificacion": ".\\verificar.ps1 -Filtro \"FullyQualifiedName~PruebasPantallas\"",
-    "estado": "pendiente"
+    "estado": "hecha"
   },
   {
     "id": "O2-02",

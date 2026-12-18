@@ -51,24 +51,30 @@ Public Class Clientes
         buttonNuevo.Text = "Nuevo"
         buttonNuevo.Location = BTNACTUALIZAR.Location
         buttonEliminar.SetBounds(buttonGuardar.Left, buttonEliminar.Top, BTNACTUALIZAR.Right - buttonGuardar.Left, buttonEliminar.Height)
-        buttonEliminar.Visible = Seguridad.Puede(Permiso.EliminarClientes)
-        If Not buttonEliminar.Visible Then PanelForm.Height -= (buttonEliminar.Bottom - buttonNuevo.Bottom)
+        ' Se decide con los permisos: Visible vale False mientras el formulario no se muestra (H-002).
+        Dim puedeEliminar As Boolean = Seguridad.Puede(Permiso.EliminarClientes)
+        buttonEliminar.Visible = puedeEliminar
+        If Not puedeEliminar Then PanelForm.Height -= (buttonEliminar.Bottom - buttonNuevo.Bottom)
+        _ultimoBoton = If(puedeEliminar, CType(buttonEliminar, Control), buttonNuevo)
+        ' Espacio entre filas de botones: Nuevo ya subió a la fila de Guardar, Eliminar sigue en la segunda.
+        _separacion = buttonEliminar.Top - buttonGuardar.Bottom
 
         ' Crédito: límite, estado de cuenta y abonos (debajo de los demás botones).
         If Seguridad.Puede(Permiso.Credito) OrElse Seguridad.Puede(Permiso.Vender) Then
-            Dim ultimo As Control = If(buttonEliminar.Visible, CType(buttonEliminar, Control), buttonNuevo)
-            Dim separacion As Integer = buttonNuevo.Top - buttonGuardar.Bottom
+            Dim ultimo As Control = _ultimoBoton
+            Dim separacion As Integer = _separacion
             Dim btnCredito As Button = Ui.Boton("Crédito y abonos…", Ui.EstiloBoton.Secundario, 0, BTNACTUALIZAR.Right - buttonGuardar.Left)
             btnCredito.SetBounds(buttonGuardar.Left, ultimo.Bottom + separacion, BTNACTUALIZAR.Right - buttonGuardar.Left, buttonGuardar.Height)
             ultimo.Parent.Controls.Add(btnCredito)
             PanelForm.Height += btnCredito.Height + separacion
+            _ultimoBoton = btnCredito
             AddHandler btnCredito.Click, AddressOf AbrirCredito
         End If
 
         ' Listas de precio (Mayorista, Distribuidor...): quien maneja el inventario.
         If Seguridad.Puede(Permiso.Inventario) Then
-            Dim ultimo As Control = ultimoBoton()
-            Dim separacion As Integer = buttonNuevo.Top - buttonGuardar.Bottom
+            Dim ultimo As Control = _ultimoBoton
+            Dim separacion As Integer = _separacion
             Dim btnListas As Button = Ui.Boton("Lista de precios…", Ui.EstiloBoton.Secundario, 0, BTNACTUALIZAR.Right - buttonGuardar.Left)
             btnListas.SetBounds(buttonGuardar.Left, ultimo.Bottom + separacion, BTNACTUALIZAR.Right - buttonGuardar.Left, buttonGuardar.Height)
             ultimo.Parent.Controls.Add(btnListas)
@@ -77,14 +83,9 @@ Public Class Clientes
         End If
     End Sub
 
-    ''' <summary>El botón más bajo del formulario (para poner otro debajo).</summary>
-    Private Function ultimoBoton() As Control
-        Dim abajo As Control = buttonNuevo
-        For Each c As Control In buttonGuardar.Parent.Controls
-            If TypeOf c Is Button AndAlso c.Visible AndAlso c.Bottom > abajo.Bottom Then abajo = c
-        Next
-        Return abajo
-    End Function
+    ''' <summary>El botón más bajo del formulario, para poner otro debajo.</summary>
+    Private _ultimoBoton As Control
+    Private _separacion As Integer
 
     Private Sub AbrirListas(sender As Object, e As EventArgs)
         DialogoListasPrecio.Mostrar(Me, If(_editando, txtcodigo.Text.Trim(), ""), txtnombre.Text.Trim())
