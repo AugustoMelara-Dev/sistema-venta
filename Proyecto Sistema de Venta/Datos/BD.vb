@@ -1040,6 +1040,9 @@ Public Module BD
     ''' <summary>Usuario de MySQL que crea el programa para no trabajar con root.</summary>
     Public Const UsuarioPropio As String = "pos_app"
 
+    ''' <summary>Con False, UsarUsuarioPropio no crea usuarios en el servidor. Las pruebas lo apagan.</summary>
+    Public Property PermitirUsuarioPropio As Boolean = True
+
     ''' <summary>
     ''' Si el programa se conecta como root a un MySQL de esta misma computadora, crea el usuario
     ''' "pos_app" con una clave aleatoria y permisos solo sobre la base del sistema (no puede borrar
@@ -1048,6 +1051,7 @@ Public Module BD
     ''' Devuelve True si se cambió la conexión.
     ''' </summary>
     Public Function UsarUsuarioPropio() As Boolean
+        If Not PermitirUsuarioPropio Then Return False
         If Not String.Equals(AppConfig.BdUsuario, "root", StringComparison.OrdinalIgnoreCase) Then Return False
         Dim servidor As String = AppConfig.BdServidor.Trim().ToLowerInvariant()
         If servidor <> "localhost" AndAlso servidor <> "127.0.0.1" AndAlso servidor <> "::1" Then Return False

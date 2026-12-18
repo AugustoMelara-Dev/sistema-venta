@@ -21,7 +21,7 @@ jobs:
     name: Pruebas en ${{ matrix.servidor.distribucion }} ${{ matrix.servidor.version }}
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - uses: microsoft/setup-msbuild@v2
 
@@ -50,7 +50,7 @@ jobs:
 
       - name: Publicar el programa compilado
         if: matrix.servidor.distribucion == 'mariadb' && matrix.servidor.version == '10.4'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: SistemaDeVenta-${{ github.sha }}
           path: |
