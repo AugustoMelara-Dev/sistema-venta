@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://sistema-venta.up.railway.app/sitemap.xml
