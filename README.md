@@ -40,6 +40,7 @@ Hecho en **VB.NET** (WinForms, .NET Framework 4.8.1) con **MySQL o MariaDB**. Gr
 | [Seguridad](docs/seguridad.md) | Permisos, contraseñas y modelo de amenazas |
 | [Facturación con CAI](docs/facturacion.md) | Facturas del SAR (Honduras): CAI, numeración, ISV 15/18 % y exentos |
 | [Pruebas](docs/pruebas.md) | Las 798 pruebas automáticas y cómo correrlas |
+| [Firma de código](docs/firma.md) | Política de firma y cómo se firma gratis con SignPath Foundation |
 | [Cambios](CHANGELOG.md) | Qué cambió en cada versión |
 
 ## Capturas

@@ -21,6 +21,9 @@ jobs:
     env:
       # "true" solo si el repositorio tiene los dos secretos de la firma de código.
       FIRMAR: ${{ secrets.CODESIGN_CERT != '' && secrets.CODESIGN_PASSWORD != '' }}
+      # "true" si el proyecto tiene la firma gratis de SignPath Foundation (vea docs/firma.md):
+      # el secreto SIGNPATH_API_TOKEN y la variable SIGNPATH_ORGANIZATION_ID.
+      SIGNPATH: ${{ secrets.SIGNPATH_API_TOKEN != '' && vars.SIGNPATH_ORGANIZATION_ID != '' }}
       DESCARGAS: AugustoMelara-Dev/sistema-venta-pos
     steps:
       - uses: actions/checkout@v4
@@ -97,6 +100,30 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "signtool no pudo firmar el programa." }
           if ((Get-AuthenticodeSignature $exe).Status -ne "Valid") { throw "La firma del programa no es válida." }
 
+      # Firma con SignPath Foundation (opcional, gratis para código abierto). El programa se manda a
+      # firmar, vuelve firmado y recién entonces se arma el instalador; después se firma el instalador.
+      - name: "SignPath: subir el programa sin firmar"
+        id: programa-sin-firmar
+        if: env.SIGNPATH == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: programa-sin-firmar
+          path: Proyecto Sistema de Venta/bin/Release/Proyecto Sistema de Venta.exe
+          if-no-files-found: error
+
+      - name: "SignPath: firmar el programa"
+        if: env.SIGNPATH == 'true'
+        uses: signpath/github-action-submit-signing-request@v2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'sistema-venta' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: programa
+          github-artifact-id: ${{ steps.programa-sin-firmar.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: Proyecto Sistema de Venta/bin/Release
+
       - name: Instalar Inno Setup
         run: choco install innosetup -y --no-progress
 
@@ -115,6 +142,38 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup falló" }
           if ($env:FIRMAR -eq "true" -and (Get-AuthenticodeSignature "installer\Output\SistemaDeVenta-Setup-$env:VERSION.exe").Status -ne "Valid") {
             throw "La firma del instalador no es válida."
+          }
+
+      - name: "SignPath: subir el instalador sin firmar"
+        id: instalador-sin-firmar
+        if: env.SIGNPATH == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: instalador-sin-firmar
+          path: installer/Output/SistemaDeVenta-Setup-${{ env.VERSION }}.exe
+          if-no-files-found: error
+
+      - name: "SignPath: firmar el instalador"
+        if: env.SIGNPATH == 'true'
+        uses: signpath/github-action-submit-signing-request@v2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'sistema-venta' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: instalador
+          github-artifact-id: ${{ steps.instalador-sin-firmar.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: installer/Output
+
+      - name: "SignPath: comprobar las firmas"
+        if: env.SIGNPATH == 'true'
+        shell: pwsh
+        run: |
+          foreach ($archivo in "Proyecto Sistema de Venta/bin/Release/Proyecto Sistema de Venta.exe", "installer/Output/SistemaDeVenta-Setup-$env:VERSION.exe") {
+            $firma = Get-AuthenticodeSignature $archivo
+            if ($firma.Status -ne "Valid") { throw "La firma de $archivo no es válida: $($firma.StatusMessage)" }
+            "$archivo firmado por $($firma.SignerCertificate.Subject)"
           }
 
       - name: "Firma: quitar el certificado del equipo"
