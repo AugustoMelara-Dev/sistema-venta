@@ -14,10 +14,15 @@ Todos los cambios importantes del proyecto. El formato sigue [Keep a Changelog](
 
 ### Rapidez
 
-- Cambiar de pantalla no espera a liberar la anterior, y Ventas, Inventario, Inicio y Caja arman sus tablas de una vez. Con el equipo tranquilo, todas abren en menos de 300 ms (mediana de cinco aperturas).
+- Cambiar de pantalla no espera a liberar la anterior, y Ventas, Inventario, Inicio y Caja arman sus tablas de una vez. Todas abren en menos de 300 ms (mediana de cinco aperturas: de 74 ms en Categorías a 272 ms en Historial, con el procesador al 53-60 % por otros programas); con el equipo más cargado pueden pasar de 400 ms.
+
+### Calidad
+
+- 796 pruebas (antes 251): cálculos de ISV y redondeo, montos en letras, cantidades y básculas, tickets y facturas en 58 y 80 mm, PDF, contraseñas y textos de la interfaz.
 
 ### Correcciones
 
+- Una contraseña guardada con una sal corta (dato dañado en la base) daba un error técnico al iniciar sesión; ahora se rechaza como clave incorrecta.
 - «Más vendidos del mes» en Inicio mostraba un producto renombrado dos veces (o su código): ahora una fila por producto, con su nombre actual.
 ## [1.5.0] — 2026-12-18
 
