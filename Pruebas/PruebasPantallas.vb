@@ -53,6 +53,12 @@ Public Class PruebasPantallas
     Private Shared _focoRobado As New List(Of String)()
     Private Shared _actual As Revision
     Private Shared _fallaRecorrido As String = Nothing
+    Private Shared _ultimoPaso As String = "(ninguno)"
+
+    ''' <summary>Anota qué está haciendo el recorrido, para saber dónde quedó si se cuelga.</summary>
+    Private Shared Sub Paso(texto As String)
+        _ultimoPaso = DateTime.Now.ToString("HH:mm:ss") & " " & texto & If(_actual Is Nothing, "", " · " & _actual.Pantalla & " [" & _actual.Estado & " " & _actual.Tamano & "]")
+    End Sub
 
     Private Shared Function Variable(nombre As String, defecto As String) As String
         Dim v As String = Environment.GetEnvironmentVariable("SISTEMAVENTA_PRUEBAS_" & nombre)
@@ -293,10 +299,16 @@ Public Class PruebasPantallas
                                        End Try
                                    End Sub)
             hilo.SetApartmentState(ApartmentState.STA)
+            ' Si algo se queda esperando en el escritorio aparte (nadie lo ve para cerrarlo), la prueba
+            ' no puede colgarse: a los 6 minutos falla diciendo el último paso.
+            hilo.IsBackground = True
             hilo.Start()
-            hilo.Join()
-        Finally
+            If Not hilo.Join(TimeSpan.FromMinutes(6)) Then
+                _fallaRecorrido = "El recorrido no terminó en 6 minutos. Último paso: " & _ultimoPaso
+                Return
+            End If
             CloseDesktop(escritorio)
+        Finally
         End Try
         If falla IsNot Nothing Then _fallaRecorrido = falla.ToString()
     End Sub
@@ -569,12 +581,14 @@ Public Class PruebasPantallas
         Dim r As New Revision() With {.Pantalla = pantalla, .Estado = estado, .Tamano = tamano}
         _revisiones.Add(r)
         _actual = r
+        Paso("abre")
         Return r
     End Function
 
     ''' <summary>Revisa, captura y anota lo que quedó en errores.log desde que se abrió.</summary>
     Private Shared Sub Terminar(r As Revision, ventana As Form, contenido As Control, ms As Long, largoLog As Long)
         r.Milisegundos = ms
+        Paso("revisa")
         Try
             r.Problemas = RevisorPantallas.Revisar(contenido)
         Catch ex As Exception
@@ -582,7 +596,9 @@ Public Class PruebasPantallas
         End Try
         Dim nuevo As String = ErroresDesde(largoLog)
         If nuevo <> "" Then r.Errores.Add("error guardado en errores.log: " & nuevo)
+        Paso("captura")
         r.Captura = Capturar(ventana, r)
+        Paso("capturada")
     End Sub
 
     Private Shared Sub AnotarError(texto As String)
@@ -607,6 +623,7 @@ Public Class PruebasPantallas
 
     ''' <summary>Deja que la pantalla termine de cargar y de dibujarse, y revisa que no haya tomado el foco.</summary>
     Private Shared Sub Bombear()
+        Paso("bombea")
         For i As Integer = 1 To 8
             Application.DoEvents()
             Thread.Sleep(10)

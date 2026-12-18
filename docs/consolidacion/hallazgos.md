@@ -17,13 +17,13 @@ Severidad: **P0** rompe, pierde datos o dinero, o expone a otros · **P1** falla
 
 Fuente: `Pruebas/PruebasPantallas.vb` [EJECUTADO] `.\verificar.ps1 -Filtro "FullyQualifiedName~PruebasPantallas"` → 3 de 3, 42 pantallas y diálogos, 114 capturas, 0 errores al abrir, 0 ventanas en primer plano, 399 problemas de calidad (lista completa en `Pruebas/PantallasPendientes.txt`). 1024×768 y 1366×768 al 100 %; 1920×1080 al 125 %, como esta laptop.
 
-## H-002 · P1 · sí · `Clientes.vb:55-75` · abierto
+## H-002 · P1 · sí · `Clientes.vb:55-75` · cerrado
 
 - **Esperado:** el administrador ve Guardar, Nuevo, Eliminar, Crédito y abonos y Lista de precios.
 - **Real:** solo se ven Guardar, Nuevo y Lista de precios. Lista de precios queda encima de Crédito y abonos, y los dos encima de Eliminar.
 - **Evidencia:** [EJECUTADO] captura `demo-clientes-*.png`, problema «encimados | PanelForm > Button«Lista de precios…»» en los 3 tamaños y los 2 estados. [LEÍDO] el constructor pregunta `buttonEliminar.Visible` y `c.Visible`, que valen False mientras el formulario no se muestra.
 - **Impacto:** desde Clientes no se puede borrar un cliente ni abrir su crédito y abonos.
-- **Corrección mínima:** decidir con los permisos (`Seguridad.Puede`), no con `Visible`.
+- **Corrección:** decidir con los permisos (`Seguridad.Puede`), no con `Visible`, y medir el espacio entre filas contra Eliminar: se medía contra Nuevo cuando ya había subido a la fila de Guardar (daba -36 px y cada botón nuevo caía encima del anterior).
 - **Prueba de cierre:** quitar las líneas «encimados» de Clientes de `PantallasPendientes.txt` (la prueba falla) y que vuelva a pasar con el arreglo.
 
 ## H-003 · P1 · no · `PantallaInventario.vb:41-80` · abierto
