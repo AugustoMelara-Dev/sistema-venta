@@ -10,8 +10,11 @@
 		Permissions-Policy "camera=(), microphone=(), geolocation=()"
 		-Server
 	}
+	# Los archivos llevan ?v=versión en la página: una hora de caché basta y un cambio se ve enseguida.
 	@estaticos path *.png *.svg *.css
-	header @estaticos Cache-Control "public, max-age=604800"
+	header @estaticos Cache-Control "public, max-age=3600"
+	@paginas path / *.html
+	header @paginas Cache-Control "no-cache"
 
 	handle_errors {
 		rewrite * /404.html
