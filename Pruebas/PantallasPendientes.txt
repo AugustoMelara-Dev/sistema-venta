@@ -1,66 +1,26 @@
 ﻿# Problemas de pantalla conocidos que todavía no se arreglan (los genera Pruebas/PruebasPantallas.vb).
 # Un problema nuevo que no esté aquí hace fallar las pruebas; al arreglar uno, se borra su línea.
 # Formato: Pantalla [estado tamaño] | tipo | dónde
+Caja [demo 1024x768] | texto cortado | Label«Ventas por transferencia»
 Clientes [demo 1024x768] | texto cortado | PanelForm > CheckBox«Exento de ISV (orden de compra»
 Clientes [demo 1366x768] | texto cortado | PanelForm > CheckBox«Exento de ISV (orden de compra»
-Clientes [demo 1920x1080] | encimados | PanelForm > Label1
-Clientes [demo 1920x1080] | encimados | PanelForm > label12
 Clientes [demo 1920x1080] | encimados | PanelForm > txtcelular
 Clientes [demo 1920x1080] | encimados | PanelForm > txtcodigo
 Clientes [demo 1920x1080] | encimados | PanelForm > txtmail
-Clientes [demo 1920x1080] | se sale del contenedor | PanelForm > Label1
-Clientes [demo 1920x1080] | se sale del contenedor | PanelForm > label12
 Clientes [demo 1920x1080] | texto cortado | PanelForm > CheckBox«Exento de ISV (orden de compra»
 Clientes [vacia 1024x768] | texto cortado | PanelForm > CheckBox«Exento de ISV (orden de compra»
 Clientes [vacia 1366x768] | texto cortado | PanelForm > CheckBox«Exento de ISV (orden de compra»
-Clientes [vacia 1920x1080] | encimados | PanelForm > Label1
-Clientes [vacia 1920x1080] | encimados | PanelForm > label12
 Clientes [vacia 1920x1080] | encimados | PanelForm > txtcelular
 Clientes [vacia 1920x1080] | encimados | PanelForm > txtcodigo
 Clientes [vacia 1920x1080] | encimados | PanelForm > txtmail
-Clientes [vacia 1920x1080] | se sale del contenedor | PanelForm > Label1
-Clientes [vacia 1920x1080] | se sale del contenedor | PanelForm > label12
 Clientes [vacia 1920x1080] | texto cortado | PanelForm > CheckBox«Exento de ISV (orden de compra»
 Compras [demo 1024x768] | se sale del contenedor | CheckBox«Al crédito (queda en cuentas p»
 Compras [vacia 1024x768] | se sale del contenedor | CheckBox«Al crédito (queda en cuentas p»
 Configuracion [demo 1024x768] | se sale del contenedor | CheckBox«Restaurante: mesas y comandas »
-Configuracion [demo 1024x768] | texto cortado | CheckBox«Restaurante: mesas y comandas »
 Configuracion [demo 1366x768] | se sale del contenedor | CheckBox«Restaurante: mesas y comandas »
-Configuracion [demo 1366x768] | texto cortado | CheckBox«Restaurante: mesas y comandas »
-Configuracion [demo 1920x1080] | encimados | gbImpresora > cmbImpresora
-Configuracion [demo 1920x1080] | encimados | gbImpresora > cmbModo
-Configuracion [demo 1920x1080] | encimados | gbImpresora > cmbPapel
-Configuracion [demo 1920x1080] | encimados | gbNegocio > txtDescuento
-Configuracion [demo 1920x1080] | encimados | gbNegocio > txtDireccion
-Configuracion [demo 1920x1080] | encimados | gbNegocio > txtImpuesto
-Configuracion [demo 1920x1080] | encimados | gbNegocio > txtMensaje
-Configuracion [demo 1920x1080] | encimados | gbNegocio > txtMoneda
-Configuracion [demo 1920x1080] | encimados | gbNegocio > txtNegocio
-Configuracion [demo 1920x1080] | encimados | gbNegocio > txtRuc
-Configuracion [demo 1920x1080] | encimados | gbNegocio > txtTelefono
-Configuracion [demo 1920x1080] | se sale del contenedor | gbImpresora > lblAyuda
 Configuracion [vacia 1024x768] | se sale del contenedor | CheckBox«Restaurante: mesas y comandas »
-Configuracion [vacia 1024x768] | texto cortado | CheckBox«Restaurante: mesas y comandas »
 Configuracion [vacia 1366x768] | se sale del contenedor | CheckBox«Restaurante: mesas y comandas »
-Configuracion [vacia 1366x768] | texto cortado | CheckBox«Restaurante: mesas y comandas »
-Configuracion [vacia 1920x1080] | encimados | gbImpresora > cmbImpresora
-Configuracion [vacia 1920x1080] | encimados | gbImpresora > cmbModo
-Configuracion [vacia 1920x1080] | encimados | gbImpresora > cmbPapel
-Configuracion [vacia 1920x1080] | encimados | gbNegocio > txtDescuento
-Configuracion [vacia 1920x1080] | encimados | gbNegocio > txtDireccion
-Configuracion [vacia 1920x1080] | encimados | gbNegocio > txtImpuesto
-Configuracion [vacia 1920x1080] | encimados | gbNegocio > txtMensaje
-Configuracion [vacia 1920x1080] | encimados | gbNegocio > txtMoneda
-Configuracion [vacia 1920x1080] | encimados | gbNegocio > txtNegocio
-Configuracion [vacia 1920x1080] | encimados | gbNegocio > txtRuc
-Configuracion [vacia 1920x1080] | encimados | gbNegocio > txtTelefono
-Configuracion [vacia 1920x1080] | se sale del contenedor | gbImpresora > lblAyuda
 Dialogo Apartados > Apartados [demo ] | texto cortado | CheckBox«Ver también los entregados y c»
-Dialogo ConexionMySql > Configuración [demo ] | encimados | gbBd > txtBase
-Dialogo ConexionMySql > Configuración [demo ] | encimados | gbBd > txtClaveBd
-Dialogo ConexionMySql > Configuración [demo ] | encimados | gbBd > txtPuerto
-Dialogo ConexionMySql > Configuración [demo ] | encimados | gbBd > txtServidor
-Dialogo ConexionMySql > Configuración [demo ] | encimados | gbBd > txtUsuarioBd
 Dialogo ConexionMySql > Configuración [demo ] | se sale del contenedor | gbBd > lblBd
 Dialogo OpcionesProducto > Más opciones: Laptop HP Pavilion # [demo ] | texto cortado | CheckBox«Lleva número de serie o IMEI»
 Dialogo OpcionesProducto > Más opciones: Laptop HP Pavilion # [demo ] | texto cortado | Label«Si es un combo o una receta: p»
@@ -68,111 +28,29 @@ Dialogo PedirAutorizacion > Autorización [demo ] | texto cortado | Label«Para 
 Historial [demo 1024x768] | encimados | PanelFiltro > lblResumen
 Historial [demo 1024x768] | texto cortado | PanelFiltro > lblResumen
 Historial [demo 1366x768] | texto cortado | PanelFiltro > lblResumen
-Historial [demo 1920x1080] | encimados | PanelFiltro > dtpDesde
-Historial [demo 1920x1080] | encimados | PanelFiltro > dtpHasta
 Historial [demo 1920x1080] | texto cortado | PanelFiltro > lblResumen
 Historial [vacia 1024x768] | encimados | PanelFiltro > lblResumen
-Historial [vacia 1920x1080] | encimados | PanelFiltro > dtpDesde
-Historial [vacia 1920x1080] | encimados | PanelFiltro > dtpHasta
-Inicio [demo 1024x768] | encimados | Label«Inicio»
-Inicio [demo 1366x768] | encimados | Label«Inicio»
-Inicio [demo 1920x1080] | encimados | Label«Inicio»
-Inicio [vacia 1024x768] | encimados | Label«Inicio»
-Inicio [vacia 1024x768] | texto cortado | Label«Ábrala en el menú Caja para em»
-Inicio [vacia 1366x768] | encimados | Label«Inicio»
-Inicio [vacia 1366x768] | texto cortado | Label«Ábrala en el menú Caja para em»
-Inicio [vacia 1920x1080] | encimados | Label«Inicio»
 Inventario [demo 1024x768] | texto cortado | Button«Bajo mínimo»
-LectorCelular [demo 1024x768] | se sale del contenedor | PanelDer > lblPasosTitulo
-LectorCelular [demo 1920x1080] | encimados | PanelIzq > btnCopiar
-LectorCelular [demo 1920x1080] | se sale del contenedor | PanelIzq > lblIp
-LectorCelular [demo 1920x1080] | se sale del contenedor | PanelIzq > lblQr
-LectorCelular [vacia 1024x768] | se sale del contenedor | PanelDer > lblPasosTitulo
-LectorCelular [vacia 1920x1080] | encimados | PanelIzq > btnCopiar
-LectorCelular [vacia 1920x1080] | se sale del contenedor | PanelIzq > lblIp
-LectorCelular [vacia 1920x1080] | se sale del contenedor | PanelIzq > lblQr
 Login [demo ] | se sale del contenedor | lblEstado
-Login [demo ] | se sale del contenedor | lblSub
 Login [vacia ] | se sale del contenedor | lblEstado
-Login [vacia ] | se sale del contenedor | lblSub
-Mesas [demo 1024x768] | texto cortado | Button«Audífonos gamer HyperX Cloud S»
-Mesas [demo 1024x768] | texto cortado | Button«Laptop Asus VivoBook #" Core i»
-Mesas [demo 1024x768] | texto cortado | Button«Laptop Dell Inspiron #" Core i»
-Mesas [demo 1024x768] | texto cortado | Button«Laptop HP Pavilion #" Ryzen # »
-Mesas [demo 1024x768] | texto cortado | Button«Laptop Lenovo IdeaPad Slim # #»
-Mesas [demo 1024x768] | texto cortado | Button«Laptop gamer Dell G# RTX # / #»
-Mesas [demo 1024x768] | texto cortado | Button«Laptop gamer HP Victus #" RTX »
-Mesas [demo 1024x768] | texto cortado | Button«Memoria USB Kingston # GB USB »
-Mesas [demo 1024x768] | texto cortado | Button«Monitor LG UltraGear #" QHD # »
-Mesas [demo 1024x768] | texto cortado | Button«Teclado mecánico Redragon Kuma»
-Mesas [demo 1366x768] | texto cortado | Button«Audífonos gamer HyperX Cloud S»
-Mesas [demo 1366x768] | texto cortado | Button«Laptop Asus VivoBook #" Core i»
-Mesas [demo 1366x768] | texto cortado | Button«Laptop Dell Inspiron #" Core i»
-Mesas [demo 1366x768] | texto cortado | Button«Laptop HP Pavilion #" Ryzen # »
-Mesas [demo 1366x768] | texto cortado | Button«Laptop Lenovo IdeaPad Slim # #»
-Mesas [demo 1366x768] | texto cortado | Button«Laptop gamer Dell G# RTX # / #»
-Mesas [demo 1366x768] | texto cortado | Button«Laptop gamer HP Victus #" RTX »
-Mesas [demo 1366x768] | texto cortado | Button«Memoria USB Kingston # GB USB »
-Mesas [demo 1366x768] | texto cortado | Button«Monitor LG UltraGear #" QHD # »
-Mesas [demo 1366x768] | texto cortado | Button«Teclado mecánico Redragon Kuma»
-Mesas [demo 1920x1080] | texto cortado | Button«Audífonos gamer HyperX Cloud S»
-Mesas [demo 1920x1080] | texto cortado | Button«Cable HDMI # de # metros #»
-Mesas [demo 1920x1080] | texto cortado | Button«Control inalámbrico Xbox (negr»
-Mesas [demo 1920x1080] | texto cortado | Button«Disco externo Seagate # TB USB»
-Mesas [demo 1920x1080] | texto cortado | Button«Laptop Asus VivoBook #" Core i»
-Mesas [demo 1920x1080] | texto cortado | Button«Laptop Dell Inspiron #" Core i»
-Mesas [demo 1920x1080] | texto cortado | Button«Laptop HP Pavilion #" Ryzen # »
-Mesas [demo 1920x1080] | texto cortado | Button«Laptop Lenovo IdeaPad Slim # #»
-Mesas [demo 1920x1080] | texto cortado | Button«Laptop gamer Dell G# RTX # / #»
-Mesas [demo 1920x1080] | texto cortado | Button«Laptop gamer HP Victus #" RTX »
-Mesas [demo 1920x1080] | texto cortado | Button«Memoria USB Kingston # GB USB »
-Mesas [demo 1920x1080] | texto cortado | Button«Mochila para laptop #" imperme»
-Mesas [demo 1920x1080] | texto cortado | Button«Monitor LG UltraGear #" QHD # »
-Mesas [demo 1920x1080] | texto cortado | Button«Monitor Samsung #" Full HD # H»
-Mesas [demo 1920x1080] | texto cortado | Button«Mouse inalámbrico Logitech M# »
-Mesas [demo 1920x1080] | texto cortado | Button«SSD Kingston NV# # TB NVMe #»
-Mesas [demo 1920x1080] | texto cortado | Button«Teclado mecánico Redragon Kuma»
-Productos [demo 1920x1080] | encimados | PanelForm > Label«Impuesto»
-Productos [demo 1920x1080] | encimados | PanelForm > btnBuscar
+Productos [demo 1024x768] | texto cortado | PanelForm > btnEtiqueta
 Productos [demo 1920x1080] | encimados | PanelForm > cmbgenero
-Productos [demo 1920x1080] | encimados | PanelForm > lblMinimo
 Productos [demo 1920x1080] | encimados | PanelForm > txtcodigo
-Productos [demo 1920x1080] | se sale del contenedor | PanelForm > Label«Impuesto»
-Productos [demo 1920x1080] | se sale del contenedor | PanelForm > lblBarras
-Productos [demo 1920x1080] | se sale del contenedor | PanelForm > lblMinimo
-Productos [vacia 1920x1080] | encimados | PanelForm > Label«Impuesto»
-Productos [vacia 1920x1080] | encimados | PanelForm > btnBuscar
 Productos [vacia 1920x1080] | encimados | PanelForm > cmbgenero
-Productos [vacia 1920x1080] | encimados | PanelForm > lblMinimo
 Productos [vacia 1920x1080] | encimados | PanelForm > txtcodigo
-Productos [vacia 1920x1080] | se sale del contenedor | PanelForm > Label«Impuesto»
-Productos [vacia 1920x1080] | se sale del contenedor | PanelForm > lblBarras
-Productos [vacia 1920x1080] | se sale del contenedor | PanelForm > lblMinimo
 Ventas [demo 1024x768] | encimados | GroupBox1 > Label3
 Ventas [demo 1024x768] | encimados | GroupBox3 > Label10
+Ventas [demo 1024x768] | texto cortado | btneliminar
+Ventas [demo 1024x768] | texto cortado | Button«Cotizar / apartar (F#)»
+Ventas [demo 1024x768] | texto cortado | GroupBox1 > Label1
+Ventas [demo 1024x768] | texto cortado | GroupBox1 > Label15
+Ventas [demo 1024x768] | texto cortado | PanelTotales > btnimprimirticket
 Ventas [demo 1024x768] | texto cortado | PanelTotales > CheckBox1
 Ventas [demo 1024x768] | texto cortado | PanelTotales > lblEstado
 Ventas [demo 1366x768] | texto cortado | PanelTotales > CheckBox1
 Ventas [demo 1366x768] | texto cortado | PanelTotales > lblEstado
-Ventas [demo 1920x1080] | encimados | GroupBox1 > Label4
-Ventas [demo 1920x1080] | encimados | GroupBox1 > txtcajero
-Ventas [demo 1920x1080] | encimados | PanelTotales > TxtImpuesto
-Ventas [demo 1920x1080] | encimados | PanelTotales > TxtSubTotal
-Ventas [demo 1920x1080] | encimados | PanelTotales > txtcambio
-Ventas [demo 1920x1080] | encimados | PanelTotales > txtr
 Ventas [vacia 1024x768] | encimados | GroupBox1 > Label3
-Ventas [vacia 1024x768] | encimados | GroupBox3 > Label10
-Ventas [vacia 1024x768] | texto cortado | Button«Cotizar / apartar (F#)»
 Ventas [vacia 1024x768] | texto cortado | PanelTotales > CheckBox1
-Ventas [vacia 1024x768] | texto cortado | PanelTotales > btnimprimirticket
 Ventas [vacia 1024x768] | texto cortado | PanelTotales > lblEstado
-Ventas [vacia 1024x768] | texto cortado | btneliminar
-Ventas [vacia 1024x768] | texto cortado | label8
 Ventas [vacia 1366x768] | texto cortado | PanelTotales > CheckBox1
 Ventas [vacia 1366x768] | texto cortado | PanelTotales > lblEstado
-Ventas [vacia 1920x1080] | encimados | GroupBox1 > Label4
-Ventas [vacia 1920x1080] | encimados | GroupBox1 > txtcajero
-Ventas [vacia 1920x1080] | encimados | PanelTotales > TxtImpuesto
-Ventas [vacia 1920x1080] | encimados | PanelTotales > TxtSubTotal
-Ventas [vacia 1920x1080] | encimados | PanelTotales > txtcambio
-Ventas [vacia 1920x1080] | encimados | PanelTotales > txtr

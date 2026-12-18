@@ -43,6 +43,31 @@ Public Module Ui
         Return l
     End Function
 
+    ''' <summary>
+    ''' El texto recortado por palabras (con "…") para que entre en el ancho y las líneas dadas.
+    ''' Para botones de producto: el nombre completo va en la ayuda emergente y en el nombre accesible.
+    ''' </summary>
+    Public Function TextoQueCabe(texto As String, letra As Font, ancho As Integer, lineas As Integer) As String
+        Dim flags As TextFormatFlags = TextFormatFlags.WordBreak Or TextFormatFlags.TextBoxControl Or TextFormatFlags.NoPrefix
+        Dim altoMaximo As Integer = TextRenderer.MeasureText("Ag", letra, New Size(ancho, Integer.MaxValue), flags).Height * lineas
+        Dim cabe As Func(Of String, Boolean) =
+            Function(s) TextRenderer.MeasureText(s, letra, New Size(ancho, Integer.MaxValue), flags).Height <= altoMaximo AndAlso
+                        s.Split(" "c).All(Function(w) TextRenderer.MeasureText(w, letra).Width <= ancho)
+        If cabe(texto) Then Return texto
+        Dim palabras As List(Of String) = texto.Split({" "c}, StringSplitOptions.RemoveEmptyEntries).ToList()
+        Do While palabras.Count > 1
+            palabras.RemoveAt(palabras.Count - 1)
+            Dim corto As String = String.Join(" ", palabras).TrimEnd(","c, "-"c, "/"c, "("c) & "…"
+            If cabe(corto) Then Return corto
+        Loop
+        ' Una sola palabra que no entra: se corta por letras.
+        Dim p As String = If(palabras.Count = 0, "", palabras(0))
+        Do While p.Length > 1 AndAlso Not cabe(p & "…")
+            p = p.Substring(0, p.Length - 1)
+        Loop
+        Return p & "…"
+    End Function
+
     Public Function Etiqueta(texto As String, Optional tenue As Boolean = True, Optional tamano As Single = 9.0F,
                              Optional negrita As Boolean = False) As Label
         Dim l As New Label()

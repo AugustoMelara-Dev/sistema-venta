@@ -196,12 +196,69 @@ Public NotInheritable Class Tema
 
     Private Shared Sub NombrarTodo(raiz As Control)
         OrdenarTabulacion(raiz)
+        AjustarEtiquetas(raiz)
         For Each c As Control In raiz.Controls
             NombrarAccesible(c)
             If c.HasChildren Then NombrarTodo(c)
         Next
     End Sub
 
+    ''' <summary>
+    ''' Con escalado (125 %, 150 %) la caja de una etiqueta fija puede quedar más alta o más ancha que su texto
+    ''' y pisar el campo de abajo o salirse del contenedor. Se achica la caja, nunca el texto: solo si sigue cabiendo.
+    ''' </summary>
+    Friend Shared Sub AjustarEtiquetas(contenedor As Control)
+        If TypeOf contenedor Is FlowLayoutPanel OrElse TypeOf contenedor Is TableLayoutPanel Then Return
+        Dim hermanos As List(Of Control) = contenedor.Controls.Cast(Of Control)().Where(Function(x) x.Visible).ToList()
+        CrecerSiHayLugar(contenedor, hermanos)
+        For Each lbl As Label In hermanos.OfType(Of Label)().ToList()
+            If lbl.AutoSize OrElse lbl.Dock <> DockStyle.None OrElse lbl.Text.Trim() = "" Then Continue For
+            ' Más ancha que el contenedor: se recorta al borde si el texto entra igual.
+            Dim borde As Integer = contenedor.ClientSize.Width - contenedor.Padding.Right
+            If lbl.Right > borde AndAlso lbl.Left < borde Then
+                Dim ancho As Integer = borde - lbl.Left - 2
+                If TextRenderer.MeasureText(lbl.Text, lbl.Font).Width + lbl.Padding.Horizontal + 4 <= ancho Then lbl.Width = ancho
+            End If
+            ' Pisa lo que tiene a la derecha en la misma fila: se acorta si el texto entra igual.
+            Dim derecha As Control = hermanos.Where(Function(x) x IsNot lbl AndAlso x.Left > lbl.Left AndAlso x.Left < lbl.Right AndAlso
+                                                        x.Top < lbl.Bottom AndAlso x.Bottom > lbl.Top AndAlso
+                                                        (x.Top >= lbl.Top - 4 OrElse TypeOf x IsNot Label)).
+                                          OrderBy(Function(x) x.Left).FirstOrDefault()
+            If derecha IsNot Nothing Then
+                Dim ancho As Integer = derecha.Left - lbl.Left - 2
+                If ancho > 0 AndAlso TextRenderer.MeasureText(lbl.Text, lbl.Font).Width + lbl.Padding.Horizontal + 4 <= ancho Then lbl.Width = ancho
+            End If
+            ' Pisa el campo que tiene debajo: se baja el borde inferior si el texto entra igual.
+            Dim debajo As Control = hermanos.Where(Function(x) x IsNot lbl AndAlso Not TypeOf x Is Label AndAlso
+                                                       x.Top > lbl.Top AndAlso x.Top < lbl.Bottom AndAlso
+                                                       x.Left < lbl.Right AndAlso x.Right > lbl.Left).
+                                         OrderBy(Function(x) x.Top).FirstOrDefault()
+            If debajo IsNot Nothing Then
+                Dim alto As Integer = debajo.Top - lbl.Top - 1
+                If alto > 0 AndAlso lbl.GetPreferredSize(New Size(lbl.Width, 0)).Height <= alto Then lbl.Height = alto
+            End If
+        Next
+    End Sub
+    ''' <summary>
+    ''' Una etiqueta o casilla de tamaño fijo cuyo texto necesita otra línea crece hacia abajo,
+    ''' pero solo si ese lugar está libre dentro del contenedor (no empuja ni tapa a nadie).
+    ''' </summary>
+    Private Shared Sub CrecerSiHayLugar(contenedor As Control, hermanos As List(Of Control))
+        For Each c As Control In hermanos
+            If c.AutoSize OrElse c.Dock <> DockStyle.None OrElse c.Text.Trim() = "" Then Continue For
+            If Not (TypeOf c Is Label OrElse TypeOf c Is CheckBox OrElse TypeOf c Is RadioButton) Then Continue For
+            Dim ancho As Integer = c.ClientSize.Width - c.Padding.Horizontal - If(TypeOf c Is Label, 0, CInt(20 * c.DeviceDpi / 96.0))
+            If ancho <= 0 Then Continue For
+            Dim flags As TextFormatFlags = TextFormatFlags.WordBreak Or TextFormatFlags.TextBoxControl Or TextFormatFlags.NoPrefix
+            Dim necesita As Integer = TextRenderer.MeasureText(c.Text, c.Font, New Size(ancho, Integer.MaxValue), flags).Height + c.Padding.Vertical + 4
+            If necesita <= c.Height Then Continue For
+            Dim nuevo As New Rectangle(c.Left, c.Top, c.Width, necesita)
+            If nuevo.Bottom > contenedor.ClientSize.Height Then Continue For
+            Dim otro As Control = c
+            If hermanos.Any(Function(x) x IsNot otro AndAlso x.Bounds.IntersectsWith(nuevo) AndAlso Not x.Bounds.IntersectsWith(otro.Bounds)) Then Continue For
+            c.Height = necesita
+        Next
+    End Sub
     Private Shared Function Enfocable(c As Control) As Boolean
         If Not c.Visible OrElse Not c.Enabled OrElse Not c.TabStop Then Return False
         Return TypeOf c Is ButtonBase OrElse TypeOf c Is TextBoxBase OrElse TypeOf c Is ComboBox OrElse TypeOf c Is NumericUpDown OrElse
