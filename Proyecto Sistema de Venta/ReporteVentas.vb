@@ -152,7 +152,35 @@ Public Class ReporteVentas
         End Try
     End Sub
 
+    Private _resumen As New List(Of String)()
+    Private ReadOnly _ayudaResumen As New ToolTip()
+
+    ''' <summary>
+    ''' El resumen va a la derecha de los filtros, sin taparlos, con los renglones que caben enteros
+    ''' (total primero, luego por forma de pago); el resumen completo se ve al pasar el mouse.
+    ''' </summary>
+    Private Sub MostrarResumen()
+        Dim derecha As Integer = lblResumen.Right
+        Dim filtros As Integer = PanelFiltro.Controls.Cast(Of Control)().
+            Where(Function(x) x IsNot lblResumen AndAlso x.Visible AndAlso x.Left < derecha).Select(Function(x) x.Right).DefaultIfEmpty(0).Max()
+        Dim izquierda As Integer = Math.Max(lblResumen.Left, filtros + CInt(Math.Round(12 * DeviceDpi / 96.0)))
+        If izquierda < derecha Then lblResumen.SetBounds(izquierda, lblResumen.Top, derecha - izquierda, lblResumen.Height)
+        Dim lineas As New List(Of String)(_resumen.Where(Function(x) x <> ""))
+        Dim medida As New Size(Math.Max(1, lblResumen.Width), Integer.MaxValue)
+        Do While lineas.Count > 1 AndAlso
+                 TextRenderer.MeasureText(String.Join(vbCrLf, lineas), lblResumen.Font, medida, TextFormatFlags.WordBreak).Height > lblResumen.Height
+            lineas.RemoveAt(lineas.Count - 1)
+        Loop
+        lblResumen.Text = String.Join(vbCrLf, lineas)
+        _ayudaResumen.SetToolTip(lblResumen, String.Join(vbCrLf, _resumen.Where(Function(x) x <> "")))
+    End Sub
+
+    Private Sub ReporteVentas_Disposed(sender As Object, e As EventArgs) Handles Me.Disposed
+        _ayudaResumen.Dispose()
+    End Sub
+
     Private Sub ReporteVentas_Load(sender As Object, e As EventArgs) Handles MyBase.Load
+        AddHandler PanelFiltro.Resize, Sub(s As Object, ev As EventArgs) MostrarResumen()
         Util.PrepararGrilla(dgvVentas)
         Util.PrepararGrilla(dgvDetalle)
         Tema.MensajeVacia(dgvVentas, "No hay ventas en esas fechas.")
@@ -224,10 +252,12 @@ Public Class ReporteVentas
                 porMetodo.TryGetValue(m, v)
                 If v <> 0 Then partes.Add(m & " " & ImpresorTicket.Dinero(v))
             Next
-            lblResumen.Text = validas.ToString() & If(validas = 1, " venta", " ventas") &
-                              If(anuladas > 0, " (" & anuladas.ToString() & If(anuladas = 1, " anulada)", " anuladas)"), "") & "  ·  Total: " & ImpresorTicket.Dinero(total) &
-                              If(hayMas, "  ·  En la lista, las " & FilasHistorial.ToString("N0") & " más recientes (Exportar las trae todas)", "") &
-                              vbCrLf & String.Join("  ·  ", partes)
+            _resumen = New List(Of String) From {
+                validas.ToString() & If(validas = 1, " venta", " ventas") &
+                If(anuladas > 0, " (" & anuladas.ToString() & If(anuladas = 1, " anulada)", " anuladas)"), "") & "  ·  Total: " & ImpresorTicket.Dinero(total),
+                String.Join("  ·  ", partes)}
+            If hayMas Then _resumen.Add("En la lista, las " & FilasHistorial.ToString("N0") & " más recientes (Exportar las trae todas)")
+            MostrarResumen()
             If t.Rows.Count = 0 Then dgvDetalle.DataSource = Nothing
         Catch ex As Exception
             Util.Advertir(BD.MensajeError(ex), "Reporte de ventas")

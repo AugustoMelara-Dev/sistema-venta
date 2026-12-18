@@ -41,7 +41,7 @@ Public Module DialogoOpcionesProducto
             Dim txtUnidad As New TextBox() With {.Text = o.Unidad, .Dock = DockStyle.Fill, .MaxLength = 10}
             Dim chkLotes As New CheckBox() With {.Text = "Lleva lotes con vencimiento (medicinas, alimentos)",
                                                  .Checked = o.UsaLotes, .AutoSize = False, .Dock = DockStyle.Fill}
-            Dim chkSeries As New CheckBox() With {.Text = "Lleva número de serie o IMEI", .Checked = o.UsaSeries, .AutoSize = False, .Dock = DockStyle.Fill}
+            Dim chkSeries As New CheckBox() With {.Text = "Lleva serie o IMEI", .Checked = o.UsaSeries, .AutoSize = False, .Dock = DockStyle.Fill}
             Dim txtGarantia As New TextBox() With {.Text = If(o.GarantiaMeses > 0, o.GarantiaMeses.ToString(), ""), .Width = 60,
                                                    .TextAlign = HorizontalAlignment.Right, .MaxLength = 3, .Margin = New Padding(0, 4, 0, 0)}
             Dim lblGarantia As Label = Ui.Etiqueta("Garantía (meses)", True, 9.0F)
@@ -69,7 +69,7 @@ Public Module DialogoOpcionesProducto
             tabla.Controls.Add(lblCodigos, 0, 6) : tabla.SetColumnSpan(lblCodigos, 2)
             tabla.Controls.Add(txtCodigos, 0, 7) : tabla.SetColumnSpan(txtCodigos, 2)
             tabla.Controls.Add(chkLotes, 0, 8) : tabla.SetColumnSpan(chkLotes, 2)
-            Dim lblCombo As Label = Ui.Etiqueta("Si es un combo o una receta: productos que lleva (código y cantidad por renglón, por ejemplo: AC001 2 o CARNE 0.150)", True, 9.0F)
+            Dim lblCombo As Label = Ui.Etiqueta("Combo o receta: un producto por renglón, código y cantidad (ej.: AC001 2)", True, 9.0F)
             tabla.Controls.Add(chkSeries, 0, 9)
             tabla.Controls.Add(filaGarantia, 1, 9)
             tabla.Controls.Add(lblCombo, 0, 10) : tabla.SetColumnSpan(lblCombo, 2)

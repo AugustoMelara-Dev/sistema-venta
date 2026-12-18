@@ -17,7 +17,7 @@ Public Module DialogoApartados
             f.ClientSize = New Size(900, 600)
             f.MinimumSize = New Size(760, 480)
 
-            Dim chkTodos As New CheckBox() With {.Text = "Ver también los entregados y cancelados", .AutoSize = True, .Margin = New Padding(0, 8, 0, 0)}
+            Dim chkTodos As New CheckBox() With {.Text = "Incluir entregados y cancelados", .AutoSize = True, .Margin = New Padding(0, 8, 0, 0)}
             Dim filaArriba As FlowLayoutPanel = Ui.Fila(36, chkTodos)
 
             Dim gLista As DataGridView = Ui.Grilla()

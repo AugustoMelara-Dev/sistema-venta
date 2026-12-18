@@ -7,7 +7,7 @@ Public Class PantallaCompras
 
     Private ReadOnly _proveedor As New ComboBox() With {.DropDownStyle = ComboBoxStyle.DropDownList, .Width = 260}
     Private ReadOnly _factura As New TextBox() With {.Width = 150}
-    Private ReadOnly _alCredito As New CheckBox() With {.Text = "Al crédito (queda en cuentas por pagar)", .AutoSize = True, .Margin = New Padding(6, 8, 0, 0)}
+    Private ReadOnly _alCredito As New CheckBox() With {.Text = "Al crédito", .AccessibleDescription = "Queda en cuentas por pagar", .AutoSize = True, .Margin = New Padding(6, 8, 0, 0)}
     Private ReadOnly _codigo As New TextBox() With {.Width = 200}
     Private ReadOnly _cantidad As New TextBox() With {.Width = 70, .Text = "1", .TextAlign = HorizontalAlignment.Right}
     Private ReadOnly _costo As New TextBox() With {.Width = 100, .TextAlign = HorizontalAlignment.Right}
