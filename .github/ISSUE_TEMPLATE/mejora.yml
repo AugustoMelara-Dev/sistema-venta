@@ -1,0 +1,20 @@
+name: Mejora
+description: Una idea para que el sistema sirva mejor en la tienda
+labels: ["mejora"]
+body:
+  - type: textarea
+    id: problema
+    attributes:
+      label: Qué problema resuelve
+      description: Cuente la situación de la tienda, no solo la solución.
+      placeholder: "Al cerrar la caja tengo que sumar a mano los vales…"
+    validations:
+      required: true
+  - type: textarea
+    id: propuesta
+    attributes:
+      label: Cómo se imagina la solución
+  - type: textarea
+    id: alternativas
+    attributes:
+      label: Qué hace hoy para resolverlo
