@@ -299,30 +299,20 @@ Productos [vacia 1920x1080] | se sale del contenedor | PanelForm > lblBarras
 Productos [vacia 1920x1080] | se sale del contenedor | PanelForm > lblMinimo
 Productos [vacia 1920x1080] | tabulación sube | PanelForm > Button«Más opciones…»
 Usuarios [demo 1024x768] | campo sin nombre accesible | PanelLista > dgvUsuarios
-Usuarios [demo 1024x768] | se sale del contenedor | PanelForm > lblAyuda
-Usuarios [demo 1024x768] | se sale del contenedor | PanelLista > Button«Bitácora»
-Usuarios [demo 1024x768] | se sale del contenedor | PanelLista > Button«Permisos por rol»
 Usuarios [demo 1024x768] | tabulación sube | PanelLista > Button«PIN de autorización»
 Usuarios [demo 1366x768] | campo sin nombre accesible | PanelLista > dgvUsuarios
-Usuarios [demo 1366x768] | se sale del contenedor | PanelForm > lblAyuda
 Usuarios [demo 1366x768] | tabulación sube | PanelLista > Button«PIN de autorización»
 Usuarios [demo 1920x1080] | campo sin nombre accesible | PanelForm > cmbtipousuario
 Usuarios [demo 1920x1080] | campo sin nombre accesible | PanelForm > txtnombreusuario
 Usuarios [demo 1920x1080] | campo sin nombre accesible | PanelLista > dgvUsuarios
-Usuarios [demo 1920x1080] | se sale del contenedor | PanelForm > lblAyuda
 Usuarios [demo 1920x1080] | tabulación sube | PanelLista > Button«PIN de autorización»
 Usuarios [vacia 1024x768] | campo sin nombre accesible | PanelLista > dgvUsuarios
-Usuarios [vacia 1024x768] | se sale del contenedor | PanelForm > lblAyuda
-Usuarios [vacia 1024x768] | se sale del contenedor | PanelLista > Button«Bitácora»
-Usuarios [vacia 1024x768] | se sale del contenedor | PanelLista > Button«Permisos por rol»
 Usuarios [vacia 1024x768] | tabulación sube | PanelLista > Button«PIN de autorización»
 Usuarios [vacia 1366x768] | campo sin nombre accesible | PanelLista > dgvUsuarios
-Usuarios [vacia 1366x768] | se sale del contenedor | PanelForm > lblAyuda
 Usuarios [vacia 1366x768] | tabulación sube | PanelLista > Button«PIN de autorización»
 Usuarios [vacia 1920x1080] | campo sin nombre accesible | PanelForm > cmbtipousuario
 Usuarios [vacia 1920x1080] | campo sin nombre accesible | PanelForm > txtnombreusuario
 Usuarios [vacia 1920x1080] | campo sin nombre accesible | PanelLista > dgvUsuarios
-Usuarios [vacia 1920x1080] | se sale del contenedor | PanelForm > lblAyuda
 Usuarios [vacia 1920x1080] | tabulación sube | PanelLista > Button«PIN de autorización»
 Ventas [demo 1024x768] | campo sin nombre accesible | PanelCarrito > DataGridView1
 Ventas [demo 1024x768] | encimados | GroupBox1 > Label3

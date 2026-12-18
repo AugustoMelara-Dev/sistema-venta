@@ -44,8 +44,54 @@ Public Class Usuarios
         AddHandler _btnBitacora.Click, AddressOf RevisarBitacora
         AddHandler _btnPin.Click, AddressOf CambiarPin
         AddHandler _btnPermisos.Click, Sub(s As Object, ev As EventArgs) Ui.EditarPermisos(Me)
+        ' Los botones y la ayuda se acomodan al ancho real (H-004): en 1024 no cabían en una fila.
+        AddHandler PanelLista.Resize, Sub(s As Object, ev As EventArgs)
+                                          AcomodarBotones()
+                                          AcomodarAyuda()
+                                      End Sub
+        AddHandler PanelForm.Resize, Sub(s As Object, ev As EventArgs) AcomodarAyuda()
         CargarLista()
         Limpiar()
+    End Sub
+
+    ''' <summary>Pone los botones de la lista en filas que quepan en el panel y la tabla debajo.</summary>
+    Private Sub AcomodarBotones()
+        Dim izquierda As Integer = dgvUsuarios.Left
+        Dim derecha As Integer = PanelLista.ClientSize.Width - dgvUsuarios.Left
+        Dim espacio As Integer = CInt(Math.Round(10 * DeviceDpi / 96.0))
+        Dim x As Integer = izquierda
+        Dim y As Integer = btnEstado.Top
+        For Each b As Button In New Button() {btnEstado, _btnPin, _btnPermisos, _btnBitacora}
+            If x > izquierda AndAlso x + b.Width > derecha Then
+                x = izquierda
+                y += b.Height + espacio \ 2
+            End If
+            b.Location = New Point(x, y)
+            x += b.Width + espacio
+        Next
+        Dim arriba As Integer = y + btnEstado.Height + espacio + 2
+        If dgvUsuarios.Top <> arriba Then
+            dgvUsuarios.SetBounds(dgvUsuarios.Left, arriba, dgvUsuarios.Width, Math.Max(0, PanelLista.ClientSize.Height - arriba - espacio))
+        End If
+    End Sub
+
+    ''' <summary>La ayuda de roles toma el alto que necesita su texto y el panel crece con ella.</summary>
+    Private _acomodando As Boolean
+    Private Sub AcomodarAyuda()
+        If _acomodando Then Return
+        _acomodando = True
+        Try
+            ' Mismo ancho que los campos de arriba (al 125 % quedaba más ancha que el panel).
+            Dim ancho As Integer = txtnombreusuario.Right - lblAyuda.Left
+            If ancho > 0 AndAlso lblAyuda.Width <> ancho Then lblAyuda.Width = ancho
+            ' La medida del propio Label: corta las líneas igual que cuando se dibuja.
+            Dim alto As Integer = lblAyuda.GetPreferredSize(New Size(lblAyuda.Width, 0)).Height + 2
+            If lblAyuda.Height <> alto Then lblAyuda.Height = alto
+            Dim panel As Integer = lblAyuda.Bottom + CInt(Math.Round(16 * DeviceDpi / 96.0))
+            If PanelForm.Height <> panel Then PanelForm.Height = panel
+        Finally
+            _acomodando = False
+        End Try
     End Sub
 
     Private Sub CargarLista()

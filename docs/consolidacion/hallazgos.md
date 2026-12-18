@@ -35,12 +35,13 @@ Fuente: `Pruebas/PruebasPantallas.vb` [EJECUTADO] `.\verificar.ps1 -Filtro "Full
 - **Corrección:** la barra de la derecha mide lo que necesita (no 660 px fijos) y, si no cabe junto a los filtros, baja a una segunda fila.
 - **Prueba de cierre:** las líneas de Inventario salen de `PantallasPendientes.txt`.
 
-## H-004 · P1 · no · `Usuarios` · abierto
+## H-004 · P1 · no · `Usuarios.vb` · cerrado
 
 - **Esperado:** se ven todos los botones de la lista y la ayuda completa.
 - **Real:** en 1024×768 «Bitácora» y «Permisos por rol» quedan fuera del panel; en los 3 tamaños la ayuda de roles se corta («deje la contraseña…»).
 - **Evidencia:** [EJECUTADO] `demo-usuarios-1366x768.png`, «se sale del contenedor | PanelLista > Button«Bitácora»».
 - **Impacto:** en una caja de 1024 no se llega a la bitácora ni a los permisos.
+- **Corrección:** los botones pasan a una segunda fila cuando no caben y la tabla baja con ellos; la ayuda toma el ancho de los campos y el alto que pide el propio Label.
 - **Prueba de cierre:** las líneas de Usuarios salen de `PantallasPendientes.txt`.
 
 ## H-005 · P2 · sí · `PuntoDeVenta` en 1024×768 · abierto
@@ -60,3 +61,8 @@ Fuente: `Pruebas/PruebasPantallas.vb` [EJECUTADO] `.\verificar.ps1 -Filtro "Full
 
 - **Real:** el menú se pliega según el ancho del monitor al abrir, no según el de la ventana: en un monitor ancho con la ventana angosta queda desplegado y le quita lugar a Ventas.
 - **Evidencia:** [LEÍDO] `Screen.FromControl(Me).WorkingArea.Width < 1280`.
+
+## H-009 · P2 · no · `Pruebas/RevisorPantallas.vb` · abierto
+
+- **Real:** el revisor de «texto cortado» mide con `TextRenderer` y no con la medida del control: no vio que la ayuda de Usuarios cortaba «vacía» en 1024×768. Se vio en la captura.
+- **Corrección mínima:** para Label y CheckBox sin AutoSize, comparar con `GetPreferredSize(New Size(ancho, 0))`.
